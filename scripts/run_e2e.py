@@ -76,27 +76,6 @@ def _append_promotion_to_changelog(
     changelog_md.write_text(existing + sep + entry, encoding="utf-8")
 
 
-def _merge_scored_jsonl(paths: list[Path], out_path: Path) -> int:
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    seen_ids: set[str] = set()
-    written = 0
-    with out_path.open("w", encoding="utf-8") as handle:
-        for src in paths:
-            for raw_line in src.read_text(encoding="utf-8").splitlines():
-                stripped = raw_line.strip()
-                if not stripped:
-                    continue
-                rec = json.loads(stripped)
-                rec_id = str(rec.get("id", "")).strip()
-                if rec_id and rec_id in seen_ids:
-                    continue
-                if rec_id:
-                    seen_ids.add(rec_id)
-                handle.write(stripped + "\n")
-                written += 1
-    return written
-
-
 def run_pipeline(
     work_dir: Path,
     *,
@@ -258,15 +237,19 @@ def run_bridge_pipeline(
 ) -> dict[str, Any]:
     """Run a 2-version bridge workflow: v(N) -> add batch as v(N+1) with frozen test -> continue-train with replay -> pairwise eval."""
     next_count = count if bridge_count is None else bridge_count
-    next_version = _bump_minor(version) if bridge_version is None else bridge_version
+    expected_minor = _bump_minor(version)
+    next_version = expected_minor if bridge_version is None else bridge_version
     next_seed = seed + 1 if bridge_seed is None else bridge_seed
 
     if count < _MIN_E2E_COUNT:
         raise ValueError(f"count must be >= {_MIN_E2E_COUNT}, got {count}")
     if next_count < _MIN_E2E_COUNT:
         raise ValueError(f"bridge_count must be >= {_MIN_E2E_COUNT}, got {next_count}")
-    if next_version == version:
-        raise ValueError(f"bridge_version must differ from version ({version!r})")
+    if next_version != expected_minor:
+        raise ValueError(
+            f"bridge_version must be the next minor after {version!r} ({expected_minor!r}), "
+            f"got {next_version!r}"
+        )
     if not (0.0 <= replay_ratio <= 1.0):
         raise ValueError(f"replay_ratio must be in [0.0, 1.0], got {replay_ratio}")
     if not (0.0 <= min_win_rate <= 1.0):
@@ -338,7 +321,6 @@ def run_bridge_pipeline(
     v2_batch_clean_report = work_dir / "processed" / f"v{next_version}_processing_report.json"
     v2_batch_scored = work_dir / "scored" / f"v{next_version}_batch_scored.jsonl"
     v2_batch_score_report = work_dir / "scored" / f"v{next_version}_quality_report.json"
-    v2_combined_scored = work_dir / "scored" / f"v{next_version}_combined_scored.jsonl"
     v2_model_dir = work_dir / "models" / f"v{next_version}-baseline"
     v2_eval_report = work_dir / "eval" / f"v{next_version}-eval.json"
     v2_deploy_dir = work_dir / "deploy" / f"v{next_version}"
@@ -354,16 +336,18 @@ def run_bridge_pipeline(
     ])
     _run([py, "-m", "scripts.cleaner", "--input", str(v2_batch_raw), "--output", str(v2_batch_clean), "--report", str(v2_batch_clean_report)])
     _run([py, "-m", "scripts.scorer", "--input", str(v2_batch_clean), "--output", str(v2_batch_scored), "--report", str(v2_batch_score_report), "--threshold", str(threshold)])
-    _merge_scored_jsonl([v1_scored, v2_batch_scored], v2_combined_scored)
+    v2_kept_count = json.loads(v2_batch_score_report.read_text(encoding="utf-8"))["kept"]
 
+    # Version v(N+1) from the new scored batch while preserving v(N)'s frozen test set;
+    # prior v(N) training records enter v(N+1) training through the trainer's replay buffer.
     _run([
         py, "-m", "scripts.versioner",
-        "--input", str(v2_combined_scored),
+        "--input", str(v2_batch_scored),
         "--output-dir", str(v2_dir),
         "--version", next_version,
         "--frozen-test", str(v1_dir / "test.jsonl"),
         "--changelog", str(changelog_md),
-        "--note", f"Bridge candidate v{next_version} (+{next_count} batch, frozen test from v{version})",
+        "--note", f"Bridge candidate v{next_version} (+{v2_kept_count} kept batch, frozen test from v{version})",
         "--seed", str(seed),
     ])
     _run([

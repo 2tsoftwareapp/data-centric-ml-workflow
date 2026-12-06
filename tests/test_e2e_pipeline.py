@@ -172,7 +172,7 @@ def test_bridge_e2e_keep_preserves_frozen_test_uses_replay_and_deploys(tmp_path:
             "--count",
             "150",
             "--bridge-count",
-            "300",
+            "450",
         ],
         cwd=_REPO_ROOT,
         capture_output=True,
@@ -190,11 +190,17 @@ def test_bridge_e2e_keep_preserves_frozen_test_uses_replay_and_deploys(tmp_path:
     cand_manifest = summary["candidate_run"]["manifest"]
     assert cand_manifest["frozen_test_preserved"] is True
     assert cand_manifest["split_sha256"]["test"] == base_manifest["split_sha256"]["test"]
+    assert (
+        (work_dir / "versions" / f"v{summary['version']}" / "test.jsonl").read_bytes()
+        == (work_dir / "versions" / f"v{summary['baseline_version']}" / "test.jsonl").read_bytes()
+    )
 
     cand_meta = summary["candidate_run"]["checkpoint_meta"]
     assert cand_meta["replay_ratio"] == params["train"]["replay_ratio"]
     assert cand_meta["previous_checkpoint"] is not None
-    assert cand_meta["replay_samples"] >= 0
+    expected_replay = max(1, int(round(cand_meta["train_samples"] * params["train"]["replay_ratio"])))
+    assert cand_meta["replay_samples"] > 0
+    assert cand_meta["replay_samples"] <= expected_replay
 
     bridge = summary["evaluation"]["bridge"]
     assert isinstance(bridge, dict)
@@ -236,6 +242,7 @@ def test_bridge_e2e_discard_on_unmet_win_rate_skips_deploy(tmp_path: Path) -> No
 
     summary = json.loads((work_dir / "e2e_summary.json").read_text(encoding="utf-8"))
     assert isinstance(summary["evaluation"]["bridge"], dict)
+    assert summary["candidate_run"]["checkpoint_meta"]["replay_samples"] > 0
     assert summary["evaluation"]["promotion"]["decision"] == "DISCARD"
     assert any("candidate_win_rate" in r for r in summary["evaluation"]["promotion"]["reasons"])
     assert summary["deployed"] is False
@@ -246,35 +253,91 @@ def test_bridge_e2e_discard_on_unmet_win_rate_skips_deploy(tmp_path: Path) -> No
     assert "**Promotion (`v1.2.0`)**: `DISCARD`" in changelog_text
 
 
+def test_bridge_e2e_rejects_non_minor_bridge_version(tmp_path: Path) -> None:
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.run_e2e",
+            "--work-dir",
+            str(tmp_path / "bad_minor"),
+            "--bridge",
+            "--version",
+            "1.1.0",
+            "--bridge-version",
+            "2.0.0",
+        ],
+        cwd=_REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 1
+    assert "next minor" in proc.stderr
+
+
 def test_bridge_keep_and_discard_on_committed_v1_1_0_frozen_test(tmp_path: Path) -> None:
-    """Prove real KEEP (more data + replay) and real DISCARD (degraded/forgetting) on v1.1.0/test.jsonl."""
+    """Prove real KEEP (disjoint new batch + replay) and DISCARD (forgetting) on v1.1.0/test.jsonl."""
+    import hashlib
+
+    def _write_version_dir(dest: Path, version: str, train_l: list[str], val_l: list[str], test_b: bytes) -> None:
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "train.jsonl").write_text("\n".join(train_l) + "\n", encoding="utf-8")
+        (dest / "val.jsonl").write_text("\n".join(val_l) + "\n", encoding="utf-8")
+        (dest / "test.jsonl").write_bytes(test_b)
+        manifest = {
+            "version": version,
+            "frozen_test_preserved": True,
+            "counts": {
+                "train": len(train_l),
+                "val": len(val_l),
+                "test": len(test_b.decode("utf-8").splitlines()),
+                "total": len(train_l) + len(val_l) + len(test_b.decode("utf-8").splitlines()),
+            },
+            "split_sha256": {
+                name: hashlib.sha256((dest / f"{name}.jsonl").read_bytes()).hexdigest()
+                for name in ("train", "val", "test")
+            },
+        }
+        (dest / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
     v110 = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.1.0"
     train_lines = (v110 / "train.jsonl").read_text(encoding="utf-8").splitlines()
     val_lines = (v110 / "val.jsonl").read_text(encoding="utf-8").splitlines()
     test_bytes = (v110 / "test.jsonl").read_bytes()
-    manifest_text = (v110 / "manifest.json").read_text(encoding="utf-8")
 
-    small_dir = tmp_path / "v_small"
-    small_dir.mkdir(parents=True)
-    (small_dir / "train.jsonl").write_text("\n".join(train_lines[:250]) + "\n", encoding="utf-8")
-    (small_dir / "val.jsonl").write_text("\n".join(val_lines) + "\n", encoding="utf-8")
-    (small_dir / "test.jsonl").write_bytes(test_bytes)
-    (small_dir / "manifest.json").write_text(manifest_text, encoding="utf-8")
+    # Disjoint batches sharing the exact committed v1.1.0 frozen test set.
+    v_base_dir = tmp_path / "v_base"
+    v_new_dir = tmp_path / "v_new"
+    v_forget_dir = tmp_path / "v_forget"
+    _write_version_dir(v_base_dir, "1.1.0", train_lines[:200], val_lines, test_bytes)
+    _write_version_dir(v_new_dir, "1.2.0", train_lines[200:], val_lines, test_bytes)
+    # Catastrophic-forgetting batch: only 60 single-tone samples with replay_ratio=0.0.
+    formal_only = [l for l in train_lines[200:] if '"tone": "formal"' in l][:60]
+    _write_version_dir(v_forget_dir, "1.2.0", formal_only, val_lines, test_bytes)
 
-    m_small = tmp_path / "m_small"
-    m_full = tmp_path / "m_full"
+    m_base = tmp_path / "m_base"
+    m_new = tmp_path / "m_new"
+    m_forget = tmp_path / "m_forget"
     subprocess.run(
-        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(small_dir), "--output-dir", str(m_small), "--backend", "baseline", "--seed", "42"],
+        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(v_base_dir), "--output-dir", str(m_base), "--backend", "baseline", "--seed", "42"],
         cwd=_REPO_ROOT, check=True, capture_output=True, text=True,
     )
     subprocess.run(
-        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(v110), "--output-dir", str(m_full), "--backend", "baseline", "--previous-checkpoint", str(m_small), "--replay-ratio", "0.10", "--seed", "42"],
+        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(v_new_dir), "--output-dir", str(m_new), "--backend", "baseline", "--previous-checkpoint", str(m_base), "--replay-ratio", "0.10", "--seed", "42"],
+        cwd=_REPO_ROOT, check=True, capture_output=True, text=True,
+    )
+    new_meta = json.loads((m_new / "checkpoint_meta.json").read_text(encoding="utf-8"))
+    assert new_meta["replay_samples"] > 0
+
+    subprocess.run(
+        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(v_forget_dir), "--output-dir", str(m_forget), "--backend", "baseline", "--previous-checkpoint", str(m_base), "--replay-ratio", "0.0", "--seed", "42"],
         cwd=_REPO_ROOT, check=True, capture_output=True, text=True,
     )
 
     keep_out = tmp_path / "keep_eval.json"
     keep_proc = subprocess.run(
-        [sys.executable, "-m", "scripts.evaluator", "--checkpoint", str(m_full), "--baseline-checkpoint", str(m_small), "--test", str(v110 / "test.jsonl"), "--output", str(keep_out), "--max-dup-rate", "0.10", "--min-win-rate", "0.55"],
+        [sys.executable, "-m", "scripts.evaluator", "--checkpoint", str(m_new), "--baseline-checkpoint", str(m_base), "--test", str(v110 / "test.jsonl"), "--output", str(keep_out), "--max-dup-rate", "0.10", "--min-win-rate", "0.55"],
         cwd=_REPO_ROOT, capture_output=True, text=True, check=False,
     )
     assert keep_proc.returncode == 0, keep_proc.stderr
@@ -285,7 +348,7 @@ def test_bridge_keep_and_discard_on_committed_v1_1_0_frozen_test(tmp_path: Path)
 
     disc_out = tmp_path / "discard_eval.json"
     disc_proc = subprocess.run(
-        [sys.executable, "-m", "scripts.evaluator", "--checkpoint", str(m_small), "--baseline-checkpoint", str(m_full), "--test", str(v110 / "test.jsonl"), "--output", str(disc_out), "--max-dup-rate", "0.10", "--min-win-rate", "0.55"],
+        [sys.executable, "-m", "scripts.evaluator", "--checkpoint", str(m_forget), "--baseline-checkpoint", str(m_new), "--test", str(v110 / "test.jsonl"), "--output", str(disc_out), "--max-dup-rate", "0.10", "--min-win-rate", "0.55"],
         cwd=_REPO_ROOT, capture_output=True, text=True, check=False,
     )
     assert disc_proc.returncode == 2, disc_proc.stderr

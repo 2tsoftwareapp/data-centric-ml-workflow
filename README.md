@@ -112,7 +112,7 @@ python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
 
 Or run the 2-version bridge flow (train `v(N)`, add a new scored batch as `v(N+1)` preserving the frozen test set, continue-train with replay from `params.yaml`, and evaluate pairwise win-rate `>= 55%` via `--baseline-checkpoint`):
 ```bash
-python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-bridge --bridge --count 150 --bridge-count 300
+python3 -m scripts.run_e2e --work-dir "$(mktemp -d /tmp/mvp-e2e-bridge.XXXXXX)" --bridge --count 150 --bridge-count 450
 ```
 
 Or reproduce the full 7-stage DVC pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) from `params.yaml` and `dvc.yaml` (install DVC first if not already available):
