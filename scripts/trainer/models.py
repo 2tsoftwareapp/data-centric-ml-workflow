@@ -83,6 +83,7 @@ class TrainMetadata:
     training_time_sec: float
     created_at: str
     artifact_files: tuple[str, ...]
+    code_version: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -91,6 +92,7 @@ class TrainMetadata:
             "data_dir": self.data_dir,
             "output_dir": self.output_dir,
             "dataset_version": self.dataset_version,
+            "code_version": self.code_version,
             "train_samples": self.train_samples,
             "val_samples": self.val_samples,
             "replay_samples": self.replay_samples,

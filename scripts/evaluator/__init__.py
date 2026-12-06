@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .engine import decide_promotion, evaluate_checkpoint, load_checkpoint_model
+from .engine import UnslothModel, decide_promotion, evaluate_checkpoint, load_checkpoint_model
 from .models import (
     BridgeComparison,
     EvalConfig,
@@ -15,6 +15,7 @@ __all__ = [
     "EvalMetrics",
     "EvalReport",
     "PromotionDecision",
+    "UnslothModel",
     "decide_promotion",
     "evaluate_checkpoint",
     "load_checkpoint_model",

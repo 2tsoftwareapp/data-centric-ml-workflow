@@ -6,10 +6,12 @@ import json
 import math
 import random
 import re
+import subprocess
 import time
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timezone
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -20,16 +22,24 @@ _TIME_RE = re.compile(r"\b\d{1,2}h(?:\d{2})?\b", re.IGNORECASE)
 _AMOUNT_RE = re.compile(r"\b\d+\s*(?:nghìn|ngàn|triệu|tr|k)\b", re.IGNORECASE)
 _PERSON_RE = re.compile(r"\b(?:bạn|anh|chị)\s+[A-ZÀ-Ỹ][a-zà-ỹ]+\b")
 
-_TONE_INSTRUCTIONS: dict[str, str] = {
+TONE_INSTRUCTIONS: dict[str, str] = {
     "formal": "Trả lời lịch sự, rõ ràng, phù hợp trao đổi công việc.",
     "informal": "Trả lời tự nhiên, thân thiện như đồng nghiệp trong nhóm chat.",
     "teencode": "Trả lời ngắn gọn, tự nhiên theo phong cách chat thân mật có dùng teencode nhẹ.",
 }
 
-_DEFAULT_SYSTEM_PROMPT = (
+DEFAULT_SYSTEM_PROMPT = (
     "Bạn là thành viên trong một nhóm chat tiếng Việt. "
     "Hãy đọc ngữ cảnh và câu hỏi rồi trả lời ngắn gọn, đúng trọng tâm và tự nhiên."
 )
+
+
+def build_system_prompt(tone: str | None = None) -> str:
+    """Build the Vietnamese group-chat system prompt with optional tone guidance."""
+    norm_tone = tone.strip().lower() if isinstance(tone, str) and tone.strip() else None
+    if norm_tone and norm_tone in TONE_INSTRUCTIONS:
+        return f"{DEFAULT_SYSTEM_PROMPT} {TONE_INSTRUCTIONS[norm_tone]}"
+    return DEFAULT_SYSTEM_PROMPT
 
 
 def _tokenize(text: str) -> list[str]:
@@ -83,9 +93,7 @@ def format_chat_sample(record: dict[str, Any]) -> dict[str, Any]:
     reply = _extract_field(record, ("reply", "output", "response"))
     tone = _extract_tone(record)
 
-    system_content = _DEFAULT_SYSTEM_PROMPT
-    if tone and tone in _TONE_INSTRUCTIONS:
-        system_content = f"{_DEFAULT_SYSTEM_PROMPT} {_TONE_INSTRUCTIONS[tone]}"
+    system_content = build_system_prompt(tone)
 
     user_parts: list[str] = []
     if context:
@@ -103,35 +111,48 @@ def format_chat_sample(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _normalize_reply(record: dict[str, Any]) -> str:
+    reply = _extract_field(record, ("reply", "output", "response"))
+    return " ".join(reply.lower().split())
+
+
+def _extract_id(record: dict[str, Any]) -> str:
+    raw_id = record.get("id")
+    return str(raw_id).strip() if raw_id is not None else ""
+
+
 def _select_replay_records(
     train_records: Sequence[dict[str, Any]],
     replay_records: Sequence[dict[str, Any]] | None,
     replay_ratio: float,
     seed: int,
+    excluded_records: Sequence[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     if not replay_records or replay_ratio <= 0.0:
         return []
 
-    existing_keys = {
-        (
-            _extract_field(rec, ("context",)),
-            _extract_field(rec, ("question", "input", "prompt")),
-            _extract_field(rec, ("reply", "output", "response")),
-        )
-        for rec in train_records
-    }
-    candidates = [
-        dict(rec)
-        for rec in replay_records
-        if (
-            _extract_field(rec, ("context",)),
-            _extract_field(rec, ("question", "input", "prompt")),
-            _extract_field(rec, ("reply", "output", "response")),
-        )
-        not in existing_keys
-    ]
+    excluded_ids: set[str] = set()
+    excluded_replies: set[str] = set()
+    for rec in chain(train_records, excluded_records or ()):
+        rec_id = _extract_id(rec)
+        if rec_id:
+            excluded_ids.add(rec_id)
+        norm_reply = _normalize_reply(rec)
+        if norm_reply:
+            excluded_replies.add(norm_reply)
+
+    candidates: list[dict[str, Any]] = []
+    for rec in replay_records:
+        rec_id = _extract_id(rec)
+        if rec_id and rec_id in excluded_ids:
+            continue
+        norm_reply = _normalize_reply(rec)
+        if norm_reply and norm_reply in excluded_replies:
+            continue
+        candidates.append(dict(rec))
+
     if not candidates:
-        candidates = [dict(rec) for rec in replay_records]
+        return []
 
     target_count = max(1, int(round(len(train_records) * replay_ratio)))
     target_count = min(target_count, len(candidates))
@@ -161,6 +182,7 @@ class BaselineModel:
         replay_records: Sequence[dict[str, Any]] | None = None,
         replay_ratio: float = 0.1,
         seed: int = 42,
+        excluded_records: Sequence[dict[str, Any]] | None = None,
     ) -> BaselineModel:
         if not train_records:
             raise ValueError("train_records must not be empty")
@@ -170,6 +192,7 @@ class BaselineModel:
             replay_records=replay_records,
             replay_ratio=replay_ratio,
             seed=seed,
+            excluded_records=excluded_records,
         )
         self.replay_count = len(selected_replay)
         self.seed = seed
@@ -406,12 +429,44 @@ def _load_dataset_version(data_dir: Path) -> str | None:
     return str(version) if version is not None else None
 
 
+def _get_code_version() -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    version = result.stdout.strip()
+    return version or None
+
+
 def _train_unsloth(
     config: TrainConfig,
     train_records: list[dict[str, Any]],
     val_records: list[dict[str, Any]],
     replay_records: list[dict[str, Any]],
+    excluded_records: Sequence[dict[str, Any]] | None = None,
 ) -> tuple[int, list[str]]:
+    has_existing_adapter = False
+    if config.previous_checkpoint is not None:
+        prev_dir = Path(config.previous_checkpoint)
+        prev_meta_path = prev_dir / "checkpoint_meta.json"
+        if prev_meta_path.exists():
+            with prev_meta_path.open("r", encoding="utf-8") as handle:
+                prev_meta = json.load(handle)
+            if isinstance(prev_meta, dict) and prev_meta.get("backend") == "baseline":
+                raise ValueError(
+                    "Cannot continue-train 'unsloth' backend from a 'baseline' checkpoint: "
+                    f"{prev_dir}"
+                )
+        has_existing_adapter = (prev_dir / "adapter_config.json").exists()
+
     required_packages = ("unsloth", "trl", "peft", "datasets")
     missing = [pkg for pkg in required_packages if importlib.util.find_spec(pkg) is None]
     if missing:
@@ -429,6 +484,7 @@ def _train_unsloth(
         replay_records=replay_records,
         replay_ratio=config.replay_ratio,
         seed=config.seed,
+        excluded_records=excluded_records,
     )
     effective_train = list(train_records) + selected_replay
 
@@ -439,23 +495,24 @@ def _train_unsloth(
         dtype=None,
         load_in_4bit=True,
     )
-    model = FastLanguageModel.get_peft_model(
-        model,
-        r=config.lora_r,
-        target_modules=[
-            "q_proj",
-            "k_proj",
-            "v_proj",
-            "o_proj",
-            "gate_proj",
-            "up_proj",
-            "down_proj",
-        ],
-        lora_alpha=config.lora_r,
-        lora_dropout=0.0,
-        bias="none",
-        random_state=config.seed,
-    )
+    if not has_existing_adapter:
+        model = FastLanguageModel.get_peft_model(
+            model,
+            r=config.lora_r,
+            target_modules=[
+                "q_proj",
+                "k_proj",
+                "v_proj",
+                "o_proj",
+                "gate_proj",
+                "up_proj",
+                "down_proj",
+            ],
+            lora_alpha=config.lora_r,
+            lora_dropout=0.0,
+            bias="none",
+            random_state=config.seed,
+        )
 
     def _to_text(rec: dict[str, Any]) -> dict[str, str]:
         chat = format_chat_sample(rec)
@@ -467,9 +524,7 @@ def _train_unsloth(
         return {"text": text}
 
     train_dataset = Dataset.from_list([_to_text(rec) for rec in effective_train])
-    eval_dataset = (
-        Dataset.from_list([_to_text(rec) for rec in val_records]) if val_records else None
-    )
+    val_ds = Dataset.from_list([_to_text(rec) for rec in val_records]) if val_records else None
 
     out_path = Path(config.output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
@@ -478,7 +533,8 @@ def _train_unsloth(
         output_dir=str(out_path),
         num_train_epochs=config.epochs,
         learning_rate=config.learning_rate,
-        max_seq_length=config.max_seq_length,
+        max_length=config.max_seq_length,
+        dataset_text_field="text",
         seed=config.seed,
         per_device_train_batch_size=2,
         gradient_accumulation_steps=4,
@@ -486,14 +542,15 @@ def _train_unsloth(
         save_strategy="no",
         report_to="none",
     )
-    trainer = SFTTrainer(
-        model=model,
-        tokenizer=tokenizer,
-        train_dataset=train_dataset,
-        eval_dataset=eval_dataset,
-        dataset_text_field="text",
-        args=sft_args,
-    )
+    trainer_kwargs: dict[str, Any] = {
+        "model": model,
+        "processing_class": tokenizer,
+        "train_dataset": train_dataset,
+        "args": sft_args,
+    }
+    if val_ds is not None:
+        trainer_kwargs["eval_dataset"] = val_ds
+    trainer = SFTTrainer(**trainer_kwargs)
     trainer.train()
 
     model.save_pretrained(str(out_path))
@@ -515,6 +572,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     data_dir = Path(config.data_dir)
     train_path = data_dir / "train.jsonl"
     val_path = data_dir / "val.jsonl"
+    test_path = data_dir / "test.jsonl"
 
     if not train_path.exists():
         raise FileNotFoundError(f"Training split not found: {train_path}")
@@ -524,6 +582,8 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         raise ValueError(f"Training split is empty: {train_path}")
 
     val_records = _load_jsonl(val_path) if val_path.exists() else []
+    test_records = _load_jsonl(test_path) if test_path.exists() else []
+    excluded_records = val_records + test_records
     dataset_version = _load_dataset_version(data_dir)
     replay_records = _load_previous_replay_records(config.previous_checkpoint)
 
@@ -536,6 +596,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             replay_records=replay_records,
             replay_ratio=config.replay_ratio,
             seed=config.seed,
+            excluded_records=excluded_records,
         )
         model.save(out_dir)
         replay_used = model.replay_count
@@ -546,6 +607,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             train_records=train_records,
             val_records=val_records,
             replay_records=replay_records,
+            excluded_records=excluded_records,
         )
         artifacts = sorted(set(unsloth_artifacts) | {"checkpoint_meta.json"})
     else:
@@ -572,6 +634,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         training_time_sec=elapsed_sec,
         created_at=datetime.now(timezone.utc).isoformat(),
         artifact_files=tuple(artifacts),
+        code_version=_get_code_version(),
     )
 
     meta_path = out_dir / "checkpoint_meta.json"

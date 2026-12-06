@@ -124,11 +124,15 @@ class EvalReport:
     metrics: EvalMetrics
     promotion: PromotionDecision
     bridge: BridgeComparison | None = None
+    test_sha256: str = ""
+    frozen_test_verified: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "checkpoint_dir": self.checkpoint_dir,
             "test_path": self.test_path,
+            "test_sha256": self.test_sha256,
+            "frozen_test_verified": self.frozen_test_verified,
             "metrics": self.metrics.to_dict(),
             "bridge": self.bridge.to_dict() if self.bridge is not None else None,
             "promotion": self.promotion.to_dict(),

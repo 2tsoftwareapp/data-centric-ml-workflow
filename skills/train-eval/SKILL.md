@@ -53,12 +53,16 @@ python3 -m scripts.evaluator \
 `scripts/evaluator/engine.py` (`decide_promotion`) returns `KEEP` only when every gate passes:
 1. **Latency gate:** `latency_p95_ms < 1500.0`.
 2. **Guardrails:** `empty_rate <= 0.01`, `off_topic_rate <= 0.05`, `dup_rate <= 0.03`.
-3. **Quality gate:**
-   - Bridge run (`--baseline-checkpoint` set): `candidate_win_rate >= 0.55` on the frozen test set.
-   - Initial baseline (no prior checkpoint): `mean_quality_score >= 0.65`.
+3. **Quality floor (always enforced):** `mean_quality_score >= 0.65` (including bridge runs).
+4. **Bridge win-rate gate (when `--baseline-checkpoint` is set):** `candidate_win_rate >= 0.55` on the frozen test set, where ties count as `0.5` (`(candidate_wins + 0.5 * ties) / total`).
 
-If any gate fails, the decision is `DISCARD` with concrete failure reasons.
+If any gate fails, the decision is `DISCARD` with concrete failure reasons, and `python3 -m scripts.evaluator` exits with code **`2`** (after writing `--output` and printing the JSON report) so CI/automation fails closed on rejected checkpoints. Exit code `0` indicates `KEEP`; exit code `1` indicates a runtime/input error.
+
+## Provenance & Frozen Test Note
+- `checkpoint_meta.json` records `code_version` (short Git SHA) alongside `dataset_version`, hyperparameters, and artifact files.
+- Evaluation reports record `test_sha256` (raw bytes SHA-256 of `--test`) and `frozen_test_verified` (comparing `test_sha256` against `manifest.json["split_sha256"]["test"]` from the checkpoint's `data_dir`).
+- Note: `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; production promotion requires `>= 200` frozen test turns per `examples/vn-groupchat-mvp/README.md`.
 
 ## Output
 - Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`)
-- Evaluation report JSON (`metrics`, optional `bridge`, and `promotion` decision)
+- Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `metrics`, optional `bridge`, and `promotion` decision)

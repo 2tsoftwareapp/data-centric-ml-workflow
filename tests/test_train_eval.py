@@ -14,11 +14,15 @@ from scripts.evaluator import (
     PromotionDecision,
     decide_promotion,
     evaluate_checkpoint,
+    load_checkpoint_model,
 )
 from scripts.trainer import (
+    DEFAULT_SYSTEM_PROMPT,
+    TONE_INSTRUCTIONS,
     BaselineModel,
     TrainConfig,
     TrainMetadata,
+    build_system_prompt,
     format_chat_sample,
     train_model,
 )
@@ -137,6 +141,9 @@ class TestConfigsAndFormatting:
         assert "messages" in formatted
         roles = [msg["role"] for msg in formatted["messages"]]
         assert roles == ["system", "user", "assistant"]
+        assert formatted["messages"][0]["content"] == build_system_prompt("formal")
+        assert DEFAULT_SYSTEM_PROMPT in build_system_prompt(None)
+        assert TONE_INSTRUCTIONS["formal"] in build_system_prompt("formal")
         assert "Ngữ cảnh:" in formatted["messages"][1]["content"]
         assert "Câu hỏi:" in formatted["messages"][1]["content"]
         assert formatted["messages"][2]["content"] == sample["reply"]
@@ -161,6 +168,8 @@ class TestTrainer:
         assert meta.train_samples == 5
         assert meta.val_samples == 3
         assert meta.replay_samples == 0
+        assert isinstance(meta.code_version, str) and len(meta.code_version) >= 7
+        assert meta.to_dict()["code_version"] == meta.code_version
         assert (ckpt_dir / "model.json").exists()
         assert (ckpt_dir / "checkpoint_meta.json").exists()
 
@@ -229,6 +238,73 @@ class TestTrainer:
         loaded_v2 = BaselineModel.load(ckpt_v2)
         assert len(loaded_v2.entries) == 3
         assert sum(1 for e in loaded_v2.entries if e.get("is_replay")) == 1
+
+    def test_replay_excludes_val_and_test_overlap(self, tmp_path: Path) -> None:
+        v1_dir = tmp_path / "v1"
+        v2_dir = tmp_path / "v2"
+        ckpt_v1 = tmp_path / "ckpt_v1"
+        ckpt_v2 = tmp_path / "ckpt_v2"
+
+        v1_records = _sample_train_records()[:3]  # s-1, s-2, s-3
+        _write_jsonl(v1_dir / "train.jsonl", v1_records)
+        train_model(TrainConfig(data_dir=str(v1_dir), output_dir=str(ckpt_v1)))
+
+        # v2 has new train record; s-1 overlaps val by id, s-2 overlaps test by normalized reply.
+        # Only s-3 is safe to replay.
+        v2_train = [_sample_train_records()[3]]
+        v2_val = [
+            {
+                "id": "s-1",
+                "context": "Different context",
+                "question": "Different question",
+                "reply": "Different reply for val overlap by id.",
+                "tone": "informal",
+            }
+        ]
+        v2_test = [
+            {
+                "id": "new-test-id",
+                "context": "Different context",
+                "question": "Different question",
+                "reply": "  " + v1_records[1]["reply"].upper() + "  ",
+                "tone": "formal",
+            }
+        ]
+        _write_jsonl(v2_dir / "train.jsonl", v2_train)
+        _write_jsonl(v2_dir / "val.jsonl", v2_val)
+        _write_jsonl(v2_dir / "test.jsonl", v2_test)
+
+        meta_v2 = train_model(
+            TrainConfig(
+                data_dir=str(v2_dir),
+                output_dir=str(ckpt_v2),
+                previous_checkpoint=str(ckpt_v1),
+                replay_ratio=1.0,
+                seed=42,
+            )
+        )
+        assert meta_v2.replay_samples == 1
+        loaded_v2 = BaselineModel.load(ckpt_v2)
+        replay_entries = [e for e in loaded_v2.entries if e.get("is_replay")]
+        assert len(replay_entries) == 1
+        assert replay_entries[0]["id"] == "s-3"
+
+    def test_unsloth_continue_training_rejects_baseline_checkpoint(self, tmp_path: Path) -> None:
+        v1_dir = tmp_path / "v1"
+        ckpt_v1 = tmp_path / "ckpt_v1"
+        ckpt_v2 = tmp_path / "ckpt_v2"
+        _write_jsonl(v1_dir / "train.jsonl", _sample_train_records())
+        train_model(TrainConfig(data_dir=str(v1_dir), output_dir=str(ckpt_v1), backend="baseline"))
+
+        with pytest.raises(ValueError, match="baseline"):
+            train_model(
+                TrainConfig(
+                    data_dir=str(v1_dir),
+                    output_dir=str(ckpt_v2),
+                    backend="unsloth",
+                    previous_checkpoint=str(ckpt_v1),
+                )
+            )
 
     def test_unsloth_backend_raises_clear_error_when_missing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -322,7 +398,7 @@ class TestEvaluator:
 
         train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
 
-        # Identical candidate vs baseline -> 100% ties -> 0.0 win rate < 0.55 -> DISCARD
+        # Identical candidate vs baseline -> 100% ties -> 0.50 win rate < 0.55 -> DISCARD
         tie_report = evaluate_checkpoint(
             EvalConfig(
                 checkpoint_dir=str(ckpt_dir),
@@ -332,10 +408,49 @@ class TestEvaluator:
             )
         )
         assert tie_report.bridge is not None
-        assert tie_report.bridge.candidate_win_rate == 0.0
+        assert tie_report.bridge.candidate_win_rate == 0.5
+        assert tie_report.bridge.baseline_win_rate == 0.5
         assert tie_report.bridge.tie_rate == 1.0
         assert tie_report.promotion.decision == "DISCARD"
         assert any("candidate_win_rate" in reason for reason in tie_report.promotion.reasons)
+
+        # Bridge run must still enforce min_quality_score floor even when win rate >= min_win_rate
+        low_quality_metrics = EvalMetrics(
+            num_samples=10,
+            mean_quality_score=0.50,
+            mean_token_f1=0.40,
+            dimension_means={"relevance": 0.5, "completeness": 0.5, "uniqueness": 0.5, "style": 0.5},
+            empty_rate=0.0,
+            off_topic_rate=0.0,
+            dup_rate=0.0,
+            latency_p50_ms=10.0,
+            latency_p95_ms=20.0,
+        )
+        winning_bridge = BridgeComparison(
+            baseline_checkpoint_dir="old",
+            baseline_metrics=low_quality_metrics,
+            candidate_wins=9,
+            baseline_wins=0,
+            ties=1,
+            candidate_win_rate=0.95,
+            baseline_win_rate=0.05,
+            tie_rate=0.1,
+            quality_delta=0.10,
+            token_f1_delta=0.10,
+        )
+        floor_decision = decide_promotion(
+            low_quality_metrics,
+            EvalConfig(
+                checkpoint_dir="new",
+                test_path="test.jsonl",
+                baseline_checkpoint_dir="old",
+                min_quality_score=0.65,
+                min_win_rate=0.55,
+            ),
+            bridge=winning_bridge,
+        )
+        assert floor_decision.decision == "DISCARD"
+        assert any("mean_quality_score" in reason for reason in floor_decision.reasons)
 
         # Synthetic latency gate failure via decide_promotion
         slow_metrics = EvalMetrics(
@@ -376,6 +491,43 @@ class TestEvaluator:
         assert decision.decision == "DISCARD"
         assert any("latency_p95_ms" in reason for reason in decision.reasons)
 
+    def test_unsloth_checkpoint_eval_raises_clear_error_when_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ckpt_dir = tmp_path / "ckpt_unsloth"
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        (ckpt_dir / "checkpoint_meta.json").write_text(
+            json.dumps({"backend": "unsloth"}), encoding="utf-8"
+        )
+        monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
+
+        with pytest.raises(RuntimeError) as exc_info:
+            load_checkpoint_model(ckpt_dir)
+        msg = str(exc_info.value).lower()
+        assert "unsloth" in msg
+        assert "pip install" in msg
+
+    def test_frozen_test_verified_against_manifest(self, tmp_path: Path) -> None:
+        import hashlib
+
+        data_dir = tmp_path / "v1"
+        ckpt_dir = tmp_path / "ckpt_v1"
+        test_path = data_dir / "test.jsonl"
+        _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+        _write_jsonl(test_path, _sample_test_records())
+        expected_sha = hashlib.sha256(test_path.read_bytes()).hexdigest()
+        (data_dir / "manifest.json").write_text(
+            json.dumps({"version": "1.0.0", "split_sha256": {"test": expected_sha}}),
+            encoding="utf-8",
+        )
+
+        train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
+        report = evaluate_checkpoint(
+            EvalConfig(checkpoint_dir=str(ckpt_dir), test_path=str(test_path))
+        )
+        assert report.test_sha256 == expected_sha
+        assert report.frozen_test_verified is True
+
 
 class TestCLIEndToEnd:
     def test_trainer_and_evaluator_cli_on_mvp_v1(self, tmp_path: Path) -> None:
@@ -404,7 +556,8 @@ class TestCLIEndToEnd:
         assert train_proc.returncode == 0, train_proc.stderr
         train_meta = json.loads(train_proc.stdout)
         assert train_meta["dataset_version"] == "1.0.0"
-        assert train_meta["train_samples"] == 421
+        assert train_meta["train_samples"] == 428
+        assert train_meta["code_version"]
         assert (ckpt_dir / "model.json").exists()
         assert (ckpt_dir / "checkpoint_meta.json").exists()
 
@@ -429,10 +582,67 @@ class TestCLIEndToEnd:
             text=True,
             check=False,
         )
-        assert eval_proc.returncode == 0, eval_proc.stderr
+        assert eval_proc.returncode == 2, eval_proc.stderr
         assert report_path.exists()
         eval_report = json.loads(report_path.read_text(encoding="utf-8"))
-        assert eval_report["metrics"]["num_samples"] == 90
+        assert eval_report["metrics"]["num_samples"] == 91
+        assert eval_report["frozen_test_verified"] is True
+        assert eval_report["test_sha256"]
         assert eval_report["metrics"]["latency_p95_ms"] < 1500.0
         assert eval_report["metrics"]["mean_quality_score"] >= 0.65
-        assert eval_report["promotion"]["decision"] == "KEEP"
+        assert eval_report["promotion"]["decision"] == "DISCARD"
+
+    def test_evaluator_cli_keep_and_discard_exit_codes(self, tmp_path: Path) -> None:
+        data_dir = tmp_path / "v1"
+        ckpt_dir = tmp_path / "ckpt_v1"
+        test_path = data_dir / "test.jsonl"
+        keep_report = tmp_path / "keep.json"
+        discard_report = tmp_path / "discard.json"
+
+        _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+        _write_jsonl(test_path, _sample_test_records())
+        train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
+
+        keep_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "scripts.evaluator",
+                "--checkpoint",
+                str(ckpt_dir),
+                "--test",
+                str(test_path),
+                "--output",
+                str(keep_report),
+            ],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert keep_proc.returncode == 0, keep_proc.stderr
+        assert json.loads(keep_report.read_text(encoding="utf-8"))["promotion"]["decision"] == "KEEP"
+
+        discard_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "scripts.evaluator",
+                "--checkpoint",
+                str(ckpt_dir),
+                "--baseline-checkpoint",
+                str(ckpt_dir),
+                "--test",
+                str(test_path),
+                "--output",
+                str(discard_report),
+            ],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert discard_proc.returncode == 2, discard_proc.stderr
+        discard_data = json.loads(discard_report.read_text(encoding="utf-8"))
+        assert discard_data["promotion"]["decision"] == "DISCARD"
+        assert discard_data["bridge"]["candidate_win_rate"] == 0.5

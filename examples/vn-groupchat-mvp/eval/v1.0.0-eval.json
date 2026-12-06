@@ -1,27 +1,29 @@
 {
   "checkpoint_dir": "examples/vn-groupchat-mvp/models/v1.0.0-baseline",
   "test_path": "examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl",
+  "test_sha256": "56e74f0237a078b611995500a625e9b6a128fffcf1fb3d4b9c96ee9418ab8137",
+  "frozen_test_verified": true,
   "metrics": {
-    "num_samples": 90,
-    "mean_quality_score": 0.8718,
-    "mean_token_f1": 0.3595,
+    "num_samples": 91,
+    "mean_quality_score": 0.8678,
+    "mean_token_f1": 0.3703,
     "dimension_means": {
-      "relevance": 0.7583,
+      "relevance": 0.7637,
       "completeness": 1.0,
-      "uniqueness": 0.7822,
+      "uniqueness": 0.7527,
       "style": 1.0
     },
     "empty_rate": 0.0,
     "off_topic_rate": 0.0,
-    "dup_rate": 0.0222,
-    "latency_p50_ms": 0.9316,
-    "latency_p95_ms": 1.665
+    "dup_rate": 0.0769,
+    "latency_p50_ms": 0.8319,
+    "latency_p95_ms": 1.5976
   },
   "bridge": null,
   "promotion": {
-    "decision": "KEEP",
+    "decision": "DISCARD",
     "reasons": [
-      "Passed latency (1.67ms < 1500.00ms), guardrails, and baseline quality (0.8718 >= 0.6500)"
+      "dup_rate (0.0769) > max_dup_rate (0.0300)"
     ]
   }
 }

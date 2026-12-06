@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import importlib.util
 import json
 import math
 import re
@@ -11,7 +13,12 @@ from typing import Any, Protocol
 
 from scripts.scorer.engine import score_samples
 from scripts.scorer.models import DEFAULT_DIMENSION_FLOORS, Sample
-from scripts.trainer.backends import BaselineModel
+from scripts.trainer.backends import (
+    BaselineModel,
+    _extract_field,
+    build_system_prompt,
+    format_chat_sample,
+)
 
 from .models import (
     BridgeComparison,
@@ -88,12 +95,46 @@ def _load_jsonl(path: str | Path) -> list[dict[str, Any]]:
     return records
 
 
-def _extract_field(record: dict[str, Any], keys: tuple[str, ...]) -> str:
-    for key in keys:
-        value = record.get(key)
-        if value is not None:
-            return str(value).strip()
-    return ""
+def _sha256_file(path: str | Path) -> str:
+    hasher = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _verify_frozen_test(checkpoint_dir: str | Path, test_sha256: str) -> bool | None:
+    ckpt_path = Path(checkpoint_dir)
+    meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
+    if meta_path is None or not meta_path.exists():
+        return None
+    try:
+        with meta_path.open("r", encoding="utf-8") as handle:
+            meta = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(meta, dict):
+        return None
+    data_dir = meta.get("data_dir")
+    if not isinstance(data_dir, str) or not data_dir.strip():
+        return None
+    manifest_path = Path(data_dir) / "manifest.json"
+    if not manifest_path.exists():
+        return None
+    try:
+        with manifest_path.open("r", encoding="utf-8") as handle:
+            manifest = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    split_sha256 = manifest.get("split_sha256")
+    if not isinstance(split_sha256, dict):
+        return None
+    expected_sha256 = split_sha256.get("test")
+    if not isinstance(expected_sha256, str) or not expected_sha256.strip():
+        return None
+    return test_sha256 == expected_sha256.strip()
 
 
 def _extract_tone(record: dict[str, Any]) -> str | None:
@@ -102,6 +143,72 @@ def _extract_tone(record: dict[str, Any]) -> str | None:
         return None
     tone = str(raw_tone).strip()
     return tone or None
+
+
+class UnslothModel:
+    """Inference wrapper around an Unsloth/PEFT checkpoint."""
+
+    def __init__(
+        self,
+        model: Any,
+        tokenizer: Any,
+        *,
+        torch_module: Any = None,
+        max_new_tokens: int = 128,
+    ) -> None:
+        self.model = model
+        self.tokenizer = tokenizer
+        self._torch = torch_module
+        self.max_new_tokens = max_new_tokens
+
+    @classmethod
+    def load(cls, checkpoint_dir: str | Path) -> UnslothModel:
+        required_packages = ("unsloth", "torch")
+        missing = [pkg for pkg in required_packages if importlib.util.find_spec(pkg) is None]
+        if missing:
+            raise RuntimeError(
+                f"Evaluating 'unsloth' checkpoints requires optional GPU inference packages "
+                f"({', '.join(missing)}). Install them with: pip install unsloth torch"
+            )
+
+        import torch  # type: ignore[import-not-found]
+        from unsloth import FastLanguageModel  # type: ignore[import-not-found]
+
+        model, tokenizer = FastLanguageModel.from_pretrained(str(checkpoint_dir))
+        FastLanguageModel.for_inference(model)
+        return cls(model=model, tokenizer=tokenizer, torch_module=torch)
+
+    def predict(self, context: str, question: str, tone: str | None = None) -> str:
+        chat = format_chat_sample(
+            {"context": context, "question": question, "reply": "", "tone": tone}
+        )
+        prompt_messages = [
+            {"role": "system", "content": build_system_prompt(tone)},
+            chat["messages"][1],
+        ]
+        prompt_text = self.tokenizer.apply_chat_template(
+            prompt_messages,
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+        inputs = self.tokenizer(prompt_text, return_tensors="pt")
+        device = getattr(self.model, "device", None)
+        if device is not None:
+            inputs = {k: v.to(device) for k, v in inputs.items()}
+
+        torch_mod = self._torch
+        if torch_mod is None:
+            import torch as torch_mod  # type: ignore[import-not-found]
+
+        with torch_mod.no_grad():
+            output_ids = self.model.generate(
+                **inputs,
+                max_new_tokens=self.max_new_tokens,
+                do_sample=False,
+            )
+        prompt_len = inputs["input_ids"].shape[-1]
+        generated_ids = output_ids[0][prompt_len:]
+        return str(self.tokenizer.decode(generated_ids, skip_special_tokens=True)).strip()
 
 
 def load_checkpoint_model(checkpoint_dir: str | Path) -> Predictor:
@@ -121,11 +228,7 @@ def load_checkpoint_model(checkpoint_dir: str | Path) -> Predictor:
         return BaselineModel.load(ckpt_path)
 
     if backend == "unsloth":
-        raise RuntimeError(
-            "Evaluating 'unsloth' checkpoints requires optional GPU inference packages "
-            "(unsloth, transformers, torch). Install them on a GPU host or evaluate a "
-            "'baseline' checkpoint."
-        )
+        return UnslothModel.load(ckpt_path)
 
     raise ValueError(f"Unsupported checkpoint backend: {backend!r}")
 
@@ -226,18 +329,17 @@ def decide_promotion(
             f"dup_rate ({metrics.dup_rate:.4f}) > max_dup_rate ({config.max_dup_rate:.4f})"
         )
 
-    if bridge is not None:
-        if bridge.candidate_win_rate < config.min_win_rate:
-            failures.append(
-                f"candidate_win_rate ({bridge.candidate_win_rate:.4f}) < "
-                f"min_win_rate ({config.min_win_rate:.4f})"
-            )
-    else:
-        if metrics.mean_quality_score < config.min_quality_score:
-            failures.append(
-                f"mean_quality_score ({metrics.mean_quality_score:.4f}) < "
-                f"min_quality_score ({config.min_quality_score:.4f})"
-            )
+    if metrics.mean_quality_score < config.min_quality_score:
+        failures.append(
+            f"mean_quality_score ({metrics.mean_quality_score:.4f}) < "
+            f"min_quality_score ({config.min_quality_score:.4f})"
+        )
+
+    if bridge is not None and bridge.candidate_win_rate < config.min_win_rate:
+        failures.append(
+            f"candidate_win_rate ({bridge.candidate_win_rate:.4f}) < "
+            f"min_win_rate ({config.min_win_rate:.4f})"
+        )
 
     if failures:
         return PromotionDecision(decision="DISCARD", reasons=tuple(failures))
@@ -245,8 +347,8 @@ def decide_promotion(
     if bridge is not None:
         pass_reason = (
             f"Passed latency ({metrics.latency_p95_ms:.2f}ms < {config.max_p95_latency_ms:.2f}ms), "
-            f"guardrails, and bridge win-rate "
-            f"({bridge.candidate_win_rate:.4f} >= {config.min_win_rate:.4f})"
+            f"guardrails, quality floor ({metrics.mean_quality_score:.4f} >= {config.min_quality_score:.4f}), "
+            f"and bridge win-rate ({bridge.candidate_win_rate:.4f} >= {config.min_win_rate:.4f})"
         )
     else:
         pass_reason = (
@@ -262,6 +364,9 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
     test_records = _load_jsonl(config.test_path)
     if not test_records:
         raise ValueError(f"Test dataset is empty: {config.test_path}")
+
+    test_sha256 = _sha256_file(config.test_path)
+    frozen_test_verified = _verify_frozen_test(config.checkpoint_dir, test_sha256)
 
     candidate_model = load_checkpoint_model(config.checkpoint_dir)
     cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
@@ -297,8 +402,8 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
             candidate_wins=cand_wins,
             baseline_wins=base_wins,
             ties=ties,
-            candidate_win_rate=cand_wins / total,
-            baseline_win_rate=base_wins / total,
+            candidate_win_rate=(cand_wins + 0.5 * ties) / total,
+            baseline_win_rate=(base_wins + 0.5 * ties) / total,
             tie_rate=ties / total,
             quality_delta=cand_metrics.mean_quality_score - base_metrics.mean_quality_score,
             token_f1_delta=cand_metrics.mean_token_f1 - base_metrics.mean_token_f1,
@@ -311,4 +416,6 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         metrics=cand_metrics,
         promotion=promotion,
         bridge=bridge,
+        test_sha256=test_sha256,
+        frozen_test_verified=frozen_test_verified,
     )

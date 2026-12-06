@@ -103,4 +103,4 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    return 0
+    return 0 if report.promotion.decision == "KEEP" else 2
