@@ -132,6 +132,8 @@ def test_run_e2e_defaults_match_params_yaml() -> None:
     assert run_e2e._DEFAULT_VERSION == str(params["data"]["version"])
     assert run_e2e._DEFAULT_SEED == params["data"]["seed"]
     assert run_e2e._DEFAULT_MAX_P95_LATENCY_MS == params["evaluate"]["max_p95_latency_ms"]
+    assert run_e2e._DEFAULT_REPLAY_RATIO == params["train"]["replay_ratio"]
+    assert run_e2e._DEFAULT_MIN_WIN_RATE == params["evaluate"]["min_bridge_win_rate"]
 
 
 def test_evaluator_no_fail_on_discard_preserves_report_and_logs_decision(tmp_path: Path) -> None:

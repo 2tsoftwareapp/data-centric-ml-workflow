@@ -110,6 +110,11 @@ Run the entire pipeline from synthetic data generation through deployment benchm
 python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
 ```
 
+Or run the 2-version bridge flow (train `v(N)`, add a new scored batch as `v(N+1)` preserving the frozen test set, continue-train with replay from `params.yaml`, and evaluate pairwise win-rate `>= 55%` via `--baseline-checkpoint`):
+```bash
+python3 -m scripts.run_e2e --work-dir "$(mktemp -d /tmp/mvp-e2e-bridge.XXXXXX)" --bridge --count 150 --bridge-count 450
+```
+
 Or reproduce the full 7-stage DVC pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) from `params.yaml` and `dvc.yaml` (install DVC first if not already available):
 ```bash
 python3 -m pip install dvc
@@ -151,7 +156,6 @@ CI runs `dvc status --json | python3 -m scripts.check_dvc_lock` and fails when `
 ### Known limitations
 - **Baseline vs GPU fine-tuning (#22):** Under the strict MVP gate (`--threshold 0.85`, `max_dup_rate=0.03`), the pure-stdlib TF-IDF `BaselineModel` returns `DISCARD` (exit code `2`) on `v1.1.0` due to retrieval collision dynamics documented in `examples/vn-groupchat-mvp/scored/TUNING.md`. Passing the strict gate requires a model with higher reply diversity, such as a fine-tuned 1.5B–3B model via `--backend unsloth` on a GPU host.
 - **GGUF / Ollama packaging (#24):** `convert_and_quantize.sh` requires a merged Hugging Face checkpoint exported from `--backend unsloth`; `--backend local` benchmarks the TF-IDF baseline lookup (`model_type: "baseline-tfidf-lookup"`).
-- **Bridge evaluation in E2E (#23):** `scripts/run_e2e.py` currently evaluates a standalone baseline without `--baseline-checkpoint`; pairwise bridge win-rate (`>= 55%`) is exercised in `scripts/evaluator` and `tests/test_train_eval.py` once a prior checkpoint exists.
 - **DVC remote reproducibility (#21):** `params.yaml` and `dvc.yaml` cover all 7 stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`), with a persistent local `localstore` remote by default; switching to a shared cloud remote requires the repo owner to provide its URL and CI secret (see Data & artifact workflow).
 
 ## Tech Stack

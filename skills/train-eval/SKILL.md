@@ -60,7 +60,8 @@ python3 -m scripts.evaluator \
 If any gate fails, the decision is `DISCARD` with concrete failure reasons, and `python3 -m scripts.evaluator` exits with code **`2`** (after writing `--output` and printing the JSON report) so CI/automation fails closed on rejected checkpoints. Exit code `0` indicates `KEEP`; exit code `1` indicates a runtime/input error.
 
 ## Provenance & Frozen Test Note
-- `checkpoint_meta.json` records `code_version` (short Git SHA) alongside `dataset_version`, hyperparameters, and artifact files.
+- `scripts/run_e2e.py --bridge` exercises the full 2-version bridge loop end-to-end (`v(N)` → `v(N+1)` with `--frozen-test` → continue-train with `train.replay_ratio` from `params.yaml` → pairwise `--baseline-checkpoint` evaluation with `evaluate.min_bridge_win_rate >= 0.55` → Keep/Discard recorded in `CHANGELOG.md`).
+- `checkpoint_meta.json` records `code_version` (short Git SHA) alongside `dataset_version`, hyperparameters, `replay_ratio`, `replay_samples`, `previous_checkpoint`, and artifact files.
 - Evaluation reports record `test_sha256` (raw bytes SHA-256 of `--test`) and `frozen_test_verified`.
 - **Committed MVP baseline status:** Under the strict MVP gate (`max_dup_rate=0.03`), `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates `v1.0.0-baseline` as **`DISCARD`** (`dup_rate=0.0769 > 0.03`, `mean_quality_score=0.8678`, `latency_p95_ms` is a few ms wall-clock per run), demonstrating fail-closed promotion gating until replaced by a GPU `--backend unsloth` model.
 - Manual release check (not enforced in `EvalConfig`): `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; before a production release, manually confirm the frozen test set has at least 200 turns per `examples/vn-groupchat-mvp/README.md`.

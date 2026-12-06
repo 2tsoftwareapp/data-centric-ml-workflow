@@ -15,6 +15,7 @@
   - `train`: formal=137, informal=155, teencode=136
   - `val`: formal=30, informal=33, teencode=29
   - `test`: formal=29, informal=33, teencode=29
+- **Promotion (`v1.0.0-baseline`)**: `DISCARD` (`eval/v1.0.0-eval.json`: `mean_quality=0.8678`, `dup_rate=0.0769 > 0.0300`)
 
 ## v1.1.0
 
@@ -31,3 +32,4 @@
   - `train`: formal=324, informal=352, teencode=332
   - `val`: formal=69, informal=76, teencode=71
   - `test`: formal=69, informal=75, teencode=71
+- **Promotion (`v1.1.0-baseline`)**: `DISCARD` (`eval/v1.1.0-eval.json`: `mean_quality=0.8632`, `dup_rate=0.0372 > 0.0300`)
