@@ -6,22 +6,35 @@ description: Clean, normalize, and prepare raw data for quality scoring. Handles
 # Data Process Skill
 
 ## When to use
-After raw data has been collected, before quality scoring.
+After raw data has been collected (`skills/data-collection`), before running `skills/quality-score`.
 
-## Common steps
-1. Encoding normalization (e.g. Unicode NFC).
-2. Remove or mask PII.
-3. Deduplicate (exact + near-duplicate).
-4. Fix formatting, missing fields, invalid values.
-5. Language / domain filtering if needed.
-6. Standardize to the defined schema.
-7. Save cleaned dataset.
+## Implementation
+Core cleaner package: `scripts/cleaner/` (pure Python stdlib, runnable as `python3 -m scripts.cleaner`).
+
+### Processing steps enforced
+1. **Schema enforcement** — validates dict records and required non-empty fields (`context`, `question`, `reply`), normalizes `input`/`prompt` and `output`/`response` aliases, and validates optional `tone` against `informal`, `formal`, `teencode` without inventing missing values.
+2. **Unicode normalization** — converts text fields to Unicode NFC, strips C0 control and zero-width characters, and collapses repeated whitespace.
+3. **PII masking** — masks emails (`[EMAIL]`), Vietnamese/international phone numbers (`[PHONE]`), and standalone 9 to 12 digit ID numbers (`[ID]`).
+4. **Deduplication** — removes exact duplicates and shingle-based near-duplicates (`--near-dedup-threshold`, default `0.50`) while keeping the first occurrence.
+
+## CLI Usage
+```bash
+python3 -m scripts.cleaner \
+  --input examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl \
+  --output examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl \
+  --report examples/vn-groupchat-mvp/processed/processing_report.json \
+  --near-dedup-threshold 0.50
+```
+
+Optional flags:
+- `--no-pii-mask` — skip PII regex masking.
+- `--no-nfc` — skip Unicode NFC normalization.
 
 ## Rules
-- Keep a record of what was removed or changed.
-- Do not invent labels or content.
-- Output should be ready for scoring.
+- Keep a processing report recording dropped counts, reasons, PII mask counts, and dedup stats.
+- Never invent missing labels or content.
+- Output JSONL ready for `python3 -m scripts.scorer`.
 
 ## Output
-- Cleaned data path
-- Processing report (dropped count, reasons, stats)
+- Cleaned JSONL path (`--output`)
+- Processing report JSON (`--report`)
