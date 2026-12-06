@@ -7,7 +7,23 @@ import sys
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from scripts.common.params import load_params  # noqa: E402
+
 _MIN_E2E_COUNT = 20
+_PARAMS = load_params()
+_DEFAULT_COUNT = int(_PARAMS["smoke_test"]["count"])
+_DEFAULT_VERSION = str(_PARAMS["data"]["version"])
+_DEFAULT_THRESHOLD = float(_PARAMS["smoke_test"]["threshold"])
+_DEFAULT_SEED = int(_PARAMS["data"]["seed"])
+_DEFAULT_MAX_DUP_RATE = float(_PARAMS["smoke_test"]["max_dup_rate"])
+_DEFAULT_MIN_QUALITY_SCORE = float(_PARAMS["smoke_test"]["min_quality_score"])
+_DEFAULT_MAX_P95_LATENCY_MS = float(_PARAMS["evaluate"]["max_p95_latency_ms"])
+_DEFAULT_BENCHMARK_LIMIT = int(_PARAMS["smoke_test"]["benchmark_limit"])
+_DEFAULT_TRAIN_BACKEND = str(_PARAMS["train"]["backend"])
+_DEFAULT_BENCHMARK_BACKEND = str(_PARAMS["deploy"]["benchmark_backend"])
 
 
 def _run(cmd: list[str], *, allowed_codes: tuple[int, ...] = (0,)) -> int:
@@ -23,12 +39,12 @@ def _run(cmd: list[str], *, allowed_codes: tuple[int, ...] = (0,)) -> int:
 def run_pipeline(
     work_dir: Path,
     *,
-    count: int = 150,
-    version: str = "1.0.0",
-    threshold: float = 0.83,
-    seed: int = 42,
-    max_dup_rate: float = 0.10,
-    min_quality_score: float = 0.65,
+    count: int = _DEFAULT_COUNT,
+    version: str = _DEFAULT_VERSION,
+    threshold: float = _DEFAULT_THRESHOLD,
+    seed: int = _DEFAULT_SEED,
+    max_dup_rate: float = _DEFAULT_MAX_DUP_RATE,
+    min_quality_score: float = _DEFAULT_MIN_QUALITY_SCORE,
 ) -> dict[str, object]:
     if count < _MIN_E2E_COUNT:
         raise ValueError(
@@ -100,7 +116,7 @@ def run_pipeline(
             py, "-m", "scripts.trainer",
             "--data-dir", str(version_dir),
             "--output-dir", str(model_dir),
-            "--backend", "baseline",
+            "--backend", _DEFAULT_TRAIN_BACKEND,
             "--seed", str(seed),
         ]
     )
@@ -112,6 +128,7 @@ def run_pipeline(
             "--output", str(eval_report),
             "--max-dup-rate", str(max_dup_rate),
             "--min-quality-score", str(min_quality_score),
+            "--max-p95-latency-ms", str(_DEFAULT_MAX_P95_LATENCY_MS),
         ],
         allowed_codes=(0, 2),
     )
@@ -133,11 +150,12 @@ def run_pipeline(
         _run(
             [
                 py, "-m", "scripts.deployer", "benchmark",
-                "--backend", "local",
+                "--backend", _DEFAULT_BENCHMARK_BACKEND,
                 "--checkpoint", str(model_dir),
                 "--input", str(version_dir / "test.jsonl"),
                 "--output", str(latency_report),
-                "--limit", "20",
+                "--limit", str(_DEFAULT_BENCHMARK_LIMIT),
+                "--target-p95-ms", str(_DEFAULT_MAX_P95_LATENCY_MS),
             ]
         )
         latency_data = json.loads(latency_report.read_text(encoding="utf-8"))
@@ -170,28 +188,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--count",
         type=int,
-        default=150,
-        help="Number of synthetic samples (default: 150, minimum: 20).",
+        default=_DEFAULT_COUNT,
+        help=f"Number of synthetic samples (default: {_DEFAULT_COUNT} from params.yaml, minimum: 20).",
     )
-    parser.add_argument("--version", default="1.0.0", help="Semantic dataset version (default: 1.0.0).")
+    parser.add_argument(
+        "--version",
+        default=_DEFAULT_VERSION,
+        help=f"Semantic dataset version (default: {_DEFAULT_VERSION} from params.yaml).",
+    )
     parser.add_argument(
         "--threshold",
         type=float,
-        default=0.83,
-        help="Quality score smoke-test threshold (default: 0.83; strict MVP tuned threshold is 0.85).",
+        default=_DEFAULT_THRESHOLD,
+        help=f"Quality score smoke-test threshold (default: {_DEFAULT_THRESHOLD} from params.yaml; strict MVP is {_PARAMS['data']['threshold']}).",
     )
-    parser.add_argument("--seed", type=int, default=42, help="Random seed (default: 42).")
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=_DEFAULT_SEED,
+        help=f"Random seed (default: {_DEFAULT_SEED} from params.yaml).",
+    )
     parser.add_argument(
         "--max-dup-rate",
         type=float,
-        default=0.10,
-        help="Maximum allowed duplicate prediction rate for evaluator smoke-test gate (default: 0.10; strict MVP gate is 0.03).",
+        default=_DEFAULT_MAX_DUP_RATE,
+        help=f"Maximum allowed duplicate prediction rate (default: {_DEFAULT_MAX_DUP_RATE} from params.yaml; strict MVP is {_PARAMS['evaluate']['max_dup_rate']}).",
     )
     parser.add_argument(
         "--min-quality-score",
         type=float,
-        default=0.65,
-        help="Minimum mean quality score for evaluator gate (default: 0.65).",
+        default=_DEFAULT_MIN_QUALITY_SCORE,
+        help=f"Minimum mean quality score for evaluator gate (default: {_DEFAULT_MIN_QUALITY_SCORE} from params.yaml).",
     )
     args = parser.parse_args(argv)
 

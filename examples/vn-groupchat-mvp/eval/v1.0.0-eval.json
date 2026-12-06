@@ -16,8 +16,8 @@
     "empty_rate": 0.0,
     "off_topic_rate": 0.0,
     "dup_rate": 0.0769,
-    "latency_p50_ms": 0.8319,
-    "latency_p95_ms": 1.5976
+    "latency_p50_ms": 0.7081,
+    "latency_p95_ms": 1.5337
   },
   "bridge": null,
   "promotion": {

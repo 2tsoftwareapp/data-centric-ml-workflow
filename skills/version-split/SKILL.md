@@ -9,7 +9,17 @@ description: Version the scored dataset with DVC + Git, create immutable snapsho
 After `skills/quality-score` has produced a filtered, high-quality JSONL dataset.
 
 ## Implementation
-Core versioning and splitting package: `scripts/versioner/` (pure Python stdlib, runnable as `python3 -m scripts.versioner`), paired with `dvc.yaml` and `.dvc/config` at the repo root.
+Core versioning and splitting package: `scripts/versioner/` (pure Python stdlib, runnable as `python3 -m scripts.versioner`), paired with `params.yaml`, `dvc.yaml`, `dvc.lock`, and `.dvc/config` at the repo root.
+
+## Reproducing the Full Pipeline with DVC
+All tunable pipeline parameters (`data`, `train`, `evaluate`, `deploy`, `smoke_test`) live in `params.yaml` and are tracked by `dvc.yaml` across all seven stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`):
+
+```bash
+dvc dag
+dvc repro
+```
+
+Changing a single parameter in `params.yaml` (for example `data.threshold` or `evaluate.max_dup_rate`) re-runs only the affected downstream stages. The `evaluate` stage passes `--no-fail-on-discard` so `dvc repro` records `v<version>-eval.json` and logs any `DISCARD` decision clearly without aborting metric tracking; `deploy` honors `deploy.on_discard` (`force` for local baseline benchmarking, `fail` for production promotion).
 
 ## CLI Usage
 

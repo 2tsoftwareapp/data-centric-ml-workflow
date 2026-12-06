@@ -1,19 +1,22 @@
-# Pipeline definition for the vn-groupchat-mvp dataset.
-# Note: Outputs below are marked `cache: false` so DVC does not conflict with
-# small MVP artifacts that are tracked directly in Git. When scaling to larger
-# datasets backed by remote DVC storage (see `.dvc/config`), remove these files
-# from Git (`git rm --cached ...`), set `cache: true` (or remove `cache: false`),
-# and push artifacts with `dvc push`.
+# End-to-end DVC pipeline for the vn-groupchat-mvp workflow.
+# All tunable parameters live in `params.yaml`.
+# Note: Outputs below use `cache: false` so DVC does not conflict with small MVP
+# artifacts tracked directly in Git. When scaling to larger datasets backed by
+# remote DVC storage (see `.dvc/config`), remove those files from Git
+# (`git rm --cached ...`), set `cache: true`, and push with `dvc push`.
 stages:
   generate:
     cmd: >-
       python3 -m scripts.generator
-      --count 750
-      --seed 42
+      --count ${data.count}
+      --seed ${data.seed}
       --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
       --report examples/vn-groupchat-mvp/raw/collection_report.json
     deps:
       - scripts/generator
+    params:
+      - data.count
+      - data.seed
     outs:
       - examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl:
           cache: false
@@ -41,10 +44,12 @@ stages:
       --input examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
       --output examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
       --report examples/vn-groupchat-mvp/scored/quality_report.json
-      --threshold 0.85
+      --threshold ${data.threshold}
     deps:
       - scripts/scorer
       - examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
+    params:
+      - data.threshold
     outs:
       - examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl:
           cache: false
@@ -56,25 +61,136 @@ stages:
     cmd: >-
       python3 -m scripts.versioner
       --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
-      --output-dir examples/vn-groupchat-mvp/versions/v1.0.0
-      --version 1.0.0
+      --output-dir examples/vn-groupchat-mvp/versions/v${data.version}
+      --version ${data.version}
       --changelog examples/vn-groupchat-mvp/CHANGELOG.md
-      --seed 42
+      --seed ${data.seed}
       --idempotent
-      --note "Initial MVP dataset (611 scored Vietnamese group-chat samples, threshold 0.85)"
+      --note "Dataset v${data.version} (threshold ${data.threshold})"
     deps:
       - scripts/versioner
       - examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
+    params:
+      - data.version
+      - data.seed
+      - data.threshold
     outs:
-      - examples/vn-groupchat-mvp/versions/v1.0.0/train.jsonl:
+      - examples/vn-groupchat-mvp/versions/v${data.version}/train.jsonl:
           cache: false
           persist: true
-      - examples/vn-groupchat-mvp/versions/v1.0.0/val.jsonl:
+      - examples/vn-groupchat-mvp/versions/v${data.version}/val.jsonl:
           cache: false
           persist: true
-      - examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl:
+      - examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl:
           cache: false
           persist: true
-      - examples/vn-groupchat-mvp/versions/v1.0.0/manifest.json:
+      - examples/vn-groupchat-mvp/versions/v${data.version}/manifest.json:
           cache: false
           persist: true
+
+  train:
+    cmd: >-
+      python3 -m scripts.trainer
+      --data-dir examples/vn-groupchat-mvp/versions/v${data.version}
+      --output-dir examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}
+      --backend ${train.backend}
+      --base-model ${train.base_model}
+      --epochs ${train.epochs}
+      --learning-rate ${train.learning_rate}
+      --lora-r ${train.lora_r}
+      --max-seq-length ${train.max_seq_length}
+      --replay-ratio ${train.replay_ratio}
+      --seed ${data.seed}
+    deps:
+      - scripts/trainer
+      - examples/vn-groupchat-mvp/versions/v${data.version}/train.jsonl
+      - examples/vn-groupchat-mvp/versions/v${data.version}/val.jsonl
+      - examples/vn-groupchat-mvp/versions/v${data.version}/manifest.json
+    params:
+      - data.version
+      - data.seed
+      - train.backend
+      - train.base_model
+      - train.epochs
+      - train.learning_rate
+      - train.lora_r
+      - train.max_seq_length
+      - train.replay_ratio
+    outs:
+      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/model.json:
+          cache: false
+      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/checkpoint_meta.json:
+          cache: false
+
+  evaluate:
+    cmd: >-
+      python3 -m scripts.evaluator
+      --checkpoint examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}
+      --test examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl
+      --output examples/vn-groupchat-mvp/eval/v${data.version}-eval.json
+      --max-dup-rate ${evaluate.max_dup_rate}
+      --min-quality-score ${evaluate.min_quality_score}
+      --max-p95-latency-ms ${evaluate.max_p95_latency_ms}
+      --min-win-rate ${evaluate.min_bridge_win_rate}
+      --no-fail-on-discard
+    deps:
+      - scripts/evaluator
+      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/model.json
+      - examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl
+      - examples/vn-groupchat-mvp/versions/v${data.version}/manifest.json
+    params:
+      - data.version
+      - train.backend
+      - evaluate.max_dup_rate
+      - evaluate.min_quality_score
+      - evaluate.max_p95_latency_ms
+      - evaluate.min_bridge_win_rate
+    metrics:
+      - examples/vn-groupchat-mvp/eval/v${data.version}-eval.json:
+          cache: false
+
+  deploy:
+    cmd:
+      - >-
+        python3 -m scripts.deployer package
+        --checkpoint examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}
+        --output-dir examples/vn-groupchat-mvp/deploy/v${data.version}
+        --eval-report examples/vn-groupchat-mvp/eval/v${data.version}-eval.json
+        --model-name ${deploy.model_name}
+        --quantization ${deploy.quantization}
+        --max-reply-chars ${deploy.max_reply_chars}
+        --on-discard ${deploy.on_discard}
+      - >-
+        python3 -m scripts.deployer benchmark
+        --backend ${deploy.benchmark_backend}
+        --checkpoint examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}
+        --input examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl
+        --output examples/vn-groupchat-mvp/deploy/v${data.version}/latency_report.json
+        --limit ${deploy.benchmark_limit}
+        --target-p95-ms ${evaluate.max_p95_latency_ms}
+        --max-reply-chars ${deploy.max_reply_chars}
+    deps:
+      - scripts/deployer
+      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/model.json
+      - examples/vn-groupchat-mvp/eval/v${data.version}-eval.json
+      - examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl
+    params:
+      - data.version
+      - train.backend
+      - evaluate.max_p95_latency_ms
+      - deploy.model_name
+      - deploy.quantization
+      - deploy.max_reply_chars
+      - deploy.benchmark_backend
+      - deploy.benchmark_limit
+      - deploy.on_discard
+    outs:
+      - examples/vn-groupchat-mvp/deploy/v${data.version}/Modelfile:
+          cache: false
+      - examples/vn-groupchat-mvp/deploy/v${data.version}/convert_and_quantize.sh:
+          cache: false
+      - examples/vn-groupchat-mvp/deploy/v${data.version}/deploy_manifest.json:
+          cache: false
+    metrics:
+      - examples/vn-groupchat-mvp/deploy/v${data.version}/latency_report.json:
+          cache: false

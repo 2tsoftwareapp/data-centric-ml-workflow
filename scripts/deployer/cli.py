@@ -81,6 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow packaging even if --eval-report decision is not KEEP.",
     )
+    pkg_parser.add_argument(
+        "--on-discard",
+        choices=("fail", "force"),
+        default="fail",
+        help="Behavior when --eval-report decision is DISCARD (default: fail).",
+    )
 
     demo_parser = subparsers.add_parser(
         "demo",
@@ -192,6 +198,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         if args.command == "package":
+            allow_discard = bool(args.force or args.on_discard == "force")
             pkg_config = PackageConfig(
                 checkpoint_dir=args.checkpoint,
                 output_dir=args.output_dir,
@@ -199,9 +206,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 quantization=args.quantization,
                 max_reply_chars=args.max_reply_chars,
                 eval_report_path=args.eval_report,
-                force=args.force,
+                force=allow_discard,
             )
             artifact = package_model(pkg_config)
+            if allow_discard and args.eval_report:
+                eval_payload = json.loads(Path(args.eval_report).read_text(encoding="utf-8"))
+                decision = eval_payload.get("promotion", {}).get("decision")
+                if decision and decision != "KEEP":
+                    print(
+                        f"[deployer] WARNING: packaged checkpoint despite promotion.decision={decision!r} "
+                        f"(from {args.eval_report}).",
+                        file=sys.stderr,
+                    )
             print(json.dumps(artifact.to_dict(), ensure_ascii=False, indent=2))
         elif args.command == "demo":
             infer_config = InferenceConfig(
