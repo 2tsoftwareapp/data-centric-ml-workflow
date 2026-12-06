@@ -1,0 +1,314 @@
+from __future__ import annotations
+
+import json
+import math
+import re
+import time
+from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, Protocol
+
+from scripts.scorer.engine import score_samples
+from scripts.scorer.models import DEFAULT_DIMENSION_FLOORS, Sample
+from scripts.trainer.backends import BaselineModel
+
+from .models import (
+    BridgeComparison,
+    EvalConfig,
+    EvalMetrics,
+    EvalReport,
+    PromotionDecision,
+)
+
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
+_BRIDGE_MARGIN = 0.01
+_OFF_TOPIC_RELEVANCE_FLOOR = DEFAULT_DIMENSION_FLOORS["relevance"]
+
+
+class Predictor(Protocol):
+    def predict(self, context: str, question: str, tone: str | None = None) -> str: ...
+
+
+def _tokenize(text: str) -> list[str]:
+    return [tok.lower() for tok in _TOKEN_RE.findall(text)]
+
+
+def _token_f1(predicted: str, reference: str) -> float:
+    pred_tokens = _tokenize(predicted)
+    ref_tokens = _tokenize(reference)
+    if not pred_tokens and not ref_tokens:
+        return 1.0
+    if not pred_tokens or not ref_tokens:
+        return 0.0
+
+    pred_counts = Counter(pred_tokens)
+    ref_counts = Counter(ref_tokens)
+    overlap = sum((pred_counts & ref_counts).values())
+    if overlap == 0:
+        return 0.0
+
+    precision = overlap / len(pred_tokens)
+    recall = overlap / len(ref_tokens)
+    return (2.0 * precision * recall) / (precision + recall)
+
+
+def _percentile(values: Sequence[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return ordered[0]
+    rank = (pct / 100.0) * (len(ordered) - 1)
+    lower = math.floor(rank)
+    upper = math.ceil(rank)
+    if lower == upper:
+        return ordered[lower]
+    fraction = rank - lower
+    return ordered[lower] + fraction * (ordered[upper] - ordered[lower])
+
+
+def _load_jsonl(path: str | Path) -> list[dict[str, Any]]:
+    file_path = Path(path)
+    records: list[dict[str, Any]] = []
+    with file_path.open("r", encoding="utf-8") as handle:
+        for lineno, line in enumerate(handle, start=1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                parsed = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{file_path}:{lineno}: invalid JSON ({exc.msg})") from exc
+            if not isinstance(parsed, dict):
+                raise ValueError(
+                    f"{file_path}:{lineno}: expected JSON object, got {type(parsed).__name__}"
+                )
+            records.append(parsed)
+    return records
+
+
+def _extract_field(record: dict[str, Any], keys: tuple[str, ...]) -> str:
+    for key in keys:
+        value = record.get(key)
+        if value is not None:
+            return str(value).strip()
+    return ""
+
+
+def _extract_tone(record: dict[str, Any]) -> str | None:
+    raw_tone = record.get("tone")
+    if raw_tone is None:
+        return None
+    tone = str(raw_tone).strip()
+    return tone or None
+
+
+def load_checkpoint_model(checkpoint_dir: str | Path) -> Predictor:
+    ckpt_path = Path(checkpoint_dir)
+    if not ckpt_path.exists():
+        raise FileNotFoundError(f"Checkpoint path not found: {ckpt_path}")
+
+    backend = "baseline"
+    meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
+    if meta_path is not None and meta_path.exists():
+        with meta_path.open("r", encoding="utf-8") as handle:
+            meta = json.load(handle)
+        if isinstance(meta, dict) and meta.get("backend"):
+            backend = str(meta["backend"])
+
+    if backend == "baseline":
+        return BaselineModel.load(ckpt_path)
+
+    if backend == "unsloth":
+        raise RuntimeError(
+            "Evaluating 'unsloth' checkpoints requires optional GPU inference packages "
+            "(unsloth, transformers, torch). Install them on a GPU host or evaluate a "
+            "'baseline' checkpoint."
+        )
+
+    raise ValueError(f"Unsupported checkpoint backend: {backend!r}")
+
+
+def _evaluate_model_on_records(
+    model: Predictor,
+    records: Sequence[dict[str, Any]],
+) -> tuple[EvalMetrics, list[float], list[float]]:
+    if not records:
+        raise ValueError("Test dataset must not be empty")
+
+    latencies_ms: list[float] = []
+    pred_samples: list[Sample] = []
+    token_f1_scores: list[float] = []
+    empty_count = 0
+
+    for rec in records:
+        context = _extract_field(rec, ("context",))
+        question = _extract_field(rec, ("question", "input", "prompt"))
+        reference_reply = _extract_field(rec, ("reply", "output", "response"))
+        tone = _extract_tone(rec)
+
+        start = time.perf_counter()
+        predicted_reply = model.predict(context, question, tone=tone)
+        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        latencies_ms.append(elapsed_ms)
+
+        if not predicted_reply or not predicted_reply.strip():
+            empty_count += 1
+
+        token_f1_scores.append(_token_f1(predicted_reply, reference_reply))
+        pred_samples.append(
+            Sample(
+                raw={
+                    **rec,
+                    "reply": predicted_reply,
+                },
+                context=context,
+                question=question,
+                reply=predicted_reply,
+                tone=tone,
+            )
+        )
+
+    scored, quality_report = score_samples(pred_samples)
+    total = len(records)
+    quality_scores = [item.composite_score for item in scored]
+
+    off_topic_count = sum(
+        1
+        for item in scored
+        if item.dimensions.get("relevance", 0.0) < _OFF_TOPIC_RELEVANCE_FLOOR
+    )
+    dup_count = sum(
+        1
+        for item in scored
+        if item.dimensions.get("uniqueness", 1.0) == 0.0
+    )
+
+    metrics = EvalMetrics(
+        num_samples=total,
+        mean_quality_score=quality_report.mean_score,
+        mean_token_f1=sum(token_f1_scores) / total,
+        dimension_means=quality_report.dimension_means,
+        empty_rate=empty_count / total,
+        off_topic_rate=off_topic_count / total,
+        dup_rate=dup_count / total,
+        latency_p50_ms=_percentile(latencies_ms, 50.0),
+        latency_p95_ms=_percentile(latencies_ms, 95.0),
+    )
+    return metrics, quality_scores, token_f1_scores
+
+
+def decide_promotion(
+    metrics: EvalMetrics,
+    config: EvalConfig,
+    bridge: BridgeComparison | None = None,
+) -> PromotionDecision:
+    """Decide whether to KEEP or DISCARD a candidate checkpoint based on hard gates."""
+    failures: list[str] = []
+
+    if metrics.latency_p95_ms >= config.max_p95_latency_ms:
+        failures.append(
+            f"latency_p95_ms ({metrics.latency_p95_ms:.2f}ms) >= "
+            f"max_p95_latency_ms ({config.max_p95_latency_ms:.2f}ms)"
+        )
+    if metrics.empty_rate > config.max_empty_rate:
+        failures.append(
+            f"empty_rate ({metrics.empty_rate:.4f}) > max_empty_rate ({config.max_empty_rate:.4f})"
+        )
+    if metrics.off_topic_rate > config.max_off_topic_rate:
+        failures.append(
+            f"off_topic_rate ({metrics.off_topic_rate:.4f}) > "
+            f"max_off_topic_rate ({config.max_off_topic_rate:.4f})"
+        )
+    if metrics.dup_rate > config.max_dup_rate:
+        failures.append(
+            f"dup_rate ({metrics.dup_rate:.4f}) > max_dup_rate ({config.max_dup_rate:.4f})"
+        )
+
+    if bridge is not None:
+        if bridge.candidate_win_rate < config.min_win_rate:
+            failures.append(
+                f"candidate_win_rate ({bridge.candidate_win_rate:.4f}) < "
+                f"min_win_rate ({config.min_win_rate:.4f})"
+            )
+    else:
+        if metrics.mean_quality_score < config.min_quality_score:
+            failures.append(
+                f"mean_quality_score ({metrics.mean_quality_score:.4f}) < "
+                f"min_quality_score ({config.min_quality_score:.4f})"
+            )
+
+    if failures:
+        return PromotionDecision(decision="DISCARD", reasons=tuple(failures))
+
+    if bridge is not None:
+        pass_reason = (
+            f"Passed latency ({metrics.latency_p95_ms:.2f}ms < {config.max_p95_latency_ms:.2f}ms), "
+            f"guardrails, and bridge win-rate "
+            f"({bridge.candidate_win_rate:.4f} >= {config.min_win_rate:.4f})"
+        )
+    else:
+        pass_reason = (
+            f"Passed latency ({metrics.latency_p95_ms:.2f}ms < {config.max_p95_latency_ms:.2f}ms), "
+            f"guardrails, and baseline quality "
+            f"({metrics.mean_quality_score:.4f} >= {config.min_quality_score:.4f})"
+        )
+    return PromotionDecision(decision="KEEP", reasons=(pass_reason,))
+
+
+def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
+    """Evaluate a checkpoint (and optional baseline bridge run) on a frozen test set."""
+    test_records = _load_jsonl(config.test_path)
+    if not test_records:
+        raise ValueError(f"Test dataset is empty: {config.test_path}")
+
+    candidate_model = load_checkpoint_model(config.checkpoint_dir)
+    cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
+        candidate_model, test_records
+    )
+
+    bridge: BridgeComparison | None = None
+    if config.baseline_checkpoint_dir is not None:
+        baseline_model = load_checkpoint_model(config.baseline_checkpoint_dir)
+        base_metrics, base_quality, base_f1 = _evaluate_model_on_records(
+            baseline_model, test_records
+        )
+
+        cand_wins = 0
+        base_wins = 0
+        ties = 0
+        total = len(test_records)
+
+        for idx in range(total):
+            cand_combined = 0.6 * cand_quality[idx] + 0.4 * cand_f1[idx]
+            base_combined = 0.6 * base_quality[idx] + 0.4 * base_f1[idx]
+            diff = cand_combined - base_combined
+            if diff > _BRIDGE_MARGIN:
+                cand_wins += 1
+            elif diff < -_BRIDGE_MARGIN:
+                base_wins += 1
+            else:
+                ties += 1
+
+        bridge = BridgeComparison(
+            baseline_checkpoint_dir=config.baseline_checkpoint_dir,
+            baseline_metrics=base_metrics,
+            candidate_wins=cand_wins,
+            baseline_wins=base_wins,
+            ties=ties,
+            candidate_win_rate=cand_wins / total,
+            baseline_win_rate=base_wins / total,
+            tie_rate=ties / total,
+            quality_delta=cand_metrics.mean_quality_score - base_metrics.mean_quality_score,
+            token_f1_delta=cand_metrics.mean_token_f1 - base_metrics.mean_token_f1,
+        )
+
+    promotion = decide_promotion(cand_metrics, config, bridge=bridge)
+    return EvalReport(
+        checkpoint_dir=config.checkpoint_dir,
+        test_path=config.test_path,
+        metrics=cand_metrics,
+        promotion=promotion,
+        bridge=bridge,
+    )

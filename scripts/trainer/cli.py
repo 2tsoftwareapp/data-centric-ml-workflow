@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+
+from .backends import train_model
+from .models import TrainConfig
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python3 -m scripts.trainer",
+        description="Train or continue-train a Vietnamese group-chat responder checkpoint.",
+    )
+    parser.add_argument(
+        "--data-dir",
+        required=True,
+        help="Path to versioned dataset directory containing train.jsonl and val.jsonl.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        required=True,
+        help="Directory to write model checkpoint and checkpoint_meta.json.",
+    )
+    parser.add_argument(
+        "--backend",
+        choices=("baseline", "unsloth"),
+        default="baseline",
+        help="Training backend to use (default: baseline).",
+    )
+    parser.add_argument(
+        "--previous-checkpoint",
+        default=None,
+        help="Optional previous checkpoint directory for continue-training with replay.",
+    )
+    parser.add_argument(
+        "--replay-ratio",
+        type=float,
+        default=0.1,
+        help="Ratio of replay samples relative to current train set (default: 0.1).",
+    )
+    parser.add_argument(
+        "--base-model",
+        default="Qwen/Qwen2.5-1.5B-Instruct",
+        help="Base model identifier for unsloth backend or metadata tracking.",
+    )
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=3,
+        help="Number of training epochs (default: 3).",
+    )
+    parser.add_argument(
+        "--learning-rate",
+        type=float,
+        default=2e-4,
+        help="Learning rate (default: 2e-4).",
+    )
+    parser.add_argument(
+        "--lora-r",
+        type=int,
+        default=16,
+        help="LoRA rank for unsloth backend (default: 16).",
+    )
+    parser.add_argument(
+        "--max-seq-length",
+        type=int,
+        default=512,
+        help="Maximum sequence length for unsloth backend (default: 512).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for deterministic training and replay sampling (default: 42).",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        config = TrainConfig(
+            data_dir=args.data_dir,
+            output_dir=args.output_dir,
+            backend=args.backend,
+            base_model=args.base_model,
+            epochs=args.epochs,
+            learning_rate=args.learning_rate,
+            lora_r=args.lora_r,
+            max_seq_length=args.max_seq_length,
+            replay_ratio=args.replay_ratio,
+            previous_checkpoint=args.previous_checkpoint,
+            seed=args.seed,
+        )
+        metadata = train_model(config)
+        print(json.dumps(metadata.to_dict(), ensure_ascii=False, indent=2))
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    return 0

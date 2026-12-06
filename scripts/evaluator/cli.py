@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from .engine import evaluate_checkpoint
+from .models import EvalConfig
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python3 -m scripts.evaluator",
+        description="Evaluate a checkpoint on a frozen test set with promotion gating.",
+    )
+    parser.add_argument(
+        "--checkpoint",
+        required=True,
+        help="Path to candidate checkpoint directory.",
+    )
+    parser.add_argument(
+        "--test",
+        required=True,
+        help="Path to frozen test JSONL file.",
+    )
+    parser.add_argument(
+        "--baseline-checkpoint",
+        default=None,
+        help="Optional baseline checkpoint directory for side-by-side bridge evaluation.",
+    )
+    parser.add_argument(
+        "--output",
+        required=True,
+        help="Path to write evaluation report JSON.",
+    )
+    parser.add_argument(
+        "--max-p95-latency-ms",
+        type=float,
+        default=1500.0,
+        help="Maximum allowed p95 latency in milliseconds (default: 1500.0).",
+    )
+    parser.add_argument(
+        "--min-win-rate",
+        type=float,
+        default=0.55,
+        help="Minimum candidate win rate required in bridge evaluation (default: 0.55).",
+    )
+    parser.add_argument(
+        "--min-quality-score",
+        type=float,
+        default=0.65,
+        help="Minimum mean quality score for standalone evaluation (default: 0.65).",
+    )
+    parser.add_argument(
+        "--max-empty-rate",
+        type=float,
+        default=0.01,
+        help="Maximum allowed empty reply rate (default: 0.01).",
+    )
+    parser.add_argument(
+        "--max-off-topic-rate",
+        type=float,
+        default=0.05,
+        help="Maximum allowed off-topic reply rate (default: 0.05).",
+    )
+    parser.add_argument(
+        "--max-dup-rate",
+        type=float,
+        default=0.03,
+        help="Maximum allowed exact-duplicate reply rate (default: 0.03).",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        config = EvalConfig(
+            checkpoint_dir=args.checkpoint,
+            test_path=args.test,
+            baseline_checkpoint_dir=args.baseline_checkpoint,
+            max_p95_latency_ms=args.max_p95_latency_ms,
+            min_win_rate=args.min_win_rate,
+            min_quality_score=args.min_quality_score,
+            max_empty_rate=args.max_empty_rate,
+            max_off_topic_rate=args.max_off_topic_rate,
+            max_dup_rate=args.max_dup_rate,
+        )
+        report = evaluate_checkpoint(config)
+
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("w", encoding="utf-8") as handle:
+            json.dump(report.to_dict(), handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    return 0

@@ -1,0 +1,438 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts.evaluator import (
+    BridgeComparison,
+    EvalConfig,
+    EvalMetrics,
+    PromotionDecision,
+    decide_promotion,
+    evaluate_checkpoint,
+)
+from scripts.trainer import (
+    BaselineModel,
+    TrainConfig,
+    TrainMetadata,
+    format_chat_sample,
+    train_model,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+MVP_V1_DIR = REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.0.0"
+
+
+def _write_jsonl(path: Path, records: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        for rec in records:
+            handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def _sample_train_records() -> list[dict]:
+    return [
+        {
+            "id": "s-1",
+            "context": "Lan: Trưa nay nhóm mình đi ăn cơm niêu cá kho ở quán đầu ngõ lúc 12h15 nhé.",
+            "question": "Mọi người chốt ăn cơm niêu cá kho ở quán đầu ngõ lúc 12h15 không?",
+            "reply": "Mình chốt cơm niêu cá kho ở quán đầu ngõ lúc 12h15 nhé, để mình xuống giữ bàn trước.",
+            "tone": "informal",
+            "topic": "lunch_food",
+        },
+        {
+            "id": "s-2",
+            "context": "Minh: Em xin gửi lịch họp chốt backlog lúc 10h00 tại phòng họp lớn tầng 3 ạ.",
+            "question": "Anh chị xác nhận tham gia họp chốt backlog lúc 10h00 tại phòng họp lớn tầng 3 nhé ạ?",
+            "reply": "Dạ em xác nhận tham gia họp chốt backlog lúc 10h00 tại phòng họp lớn tầng 3 và mang sẵn báo cáo ạ.",
+            "tone": "formal",
+            "topic": "sprint_meeting",
+        },
+        {
+            "id": "s-3",
+            "context": "Tú: Tối nay 19h00 ra sân cầu lông khu C đánh cầu cho khỏe cả team ơi.",
+            "question": "Chốt team cầu lông ở sân cầu lông khu C lúc 19h00 tối nay đc ko mng?",
+            "reply": "Cho mik 1 suất cầu lông ở sân cầu lông khu C lúc 19h00 tối nay nha, mik mang thêm cầu luôn.",
+            "tone": "teencode",
+            "topic": "team_sports",
+        },
+        {
+            "id": "s-4",
+            "context": "Thảo: Bên QA kiểm tra xong bản vá cổng thanh toán trên staging rồi nhé.",
+            "question": "Chiều nay 14h30 mình deploy bản vá cổng thanh toán lên staging luôn nhé?",
+            "reply": "Đồng ý deploy bản vá cổng thanh toán lên staging lúc 14h30, mình sẽ trực theo dõi log ngay sau đó.",
+            "tone": "informal",
+            "topic": "deploy_bugfix",
+        },
+        {
+            "id": "s-5",
+            "context": "Vy: Tuần này sinh nhật bạn Nam, nhóm góp quỹ mua bàn phím cơ tặng nhé.",
+            "question": "Em xin phép chốt quà bàn phím cơ cho bạn Nam với ngân sách 800 nghìn nhé ạ?",
+            "reply": "Dạ phương án tặng bàn phím cơ 800 nghìn cho bạn Nam rất hợp lý ạ, em chuyển khoản góp quỹ ngay.",
+            "tone": "formal",
+            "topic": "birthday_gift",
+        },
+    ]
+
+
+def _sample_test_records() -> list[dict]:
+    return [
+        {
+            "id": "t-1",
+            "context": "Huy: Trưa nay trời mát, ra quán đầu ngõ ăn cơm niêu cá kho tầm 12h30 không?",
+            "question": "Cả nhóm đi ăn cơm niêu cá kho ở quán đầu ngõ lúc 12h30 luôn nhé?",
+            "reply": "Mình đi ăn cơm niêu cá kho ở quán đầu ngõ lúc 12h30 nha, để mình đặt bàn trước.",
+            "tone": "informal",
+            "topic": "lunch_food",
+        },
+        {
+            "id": "t-2",
+            "context": "Đức: Nhóm mình cần họp chốt backlog ở phòng họp lớn tầng 3 lúc 10h30 sáng nay.",
+            "question": "Anh chị vào phòng họp lớn tầng 3 họp chốt backlog lúc 10h30 kịp không ạ?",
+            "reply": "Dạ em vào phòng họp lớn tầng 3 họp chốt backlog đúng 10h30 ạ.",
+            "tone": "formal",
+            "topic": "sprint_meeting",
+        },
+        {
+            "id": "t-3",
+            "context": "Khoa: Tan làm ra sân cầu lông khu C đánh cầu lúc 19h30 cho vui mng.",
+            "question": "Tối nay 19h30 ra sân cầu lông khu C đánh cầu đc ko cả nhà?",
+            "reply": "Mik chốt kèo cầu lông sân cầu lông khu C lúc 19h30 nha mng.",
+            "tone": "teencode",
+            "topic": "team_sports",
+        },
+    ]
+
+
+class TestConfigsAndFormatting:
+    def test_train_config_validation(self) -> None:
+        with pytest.raises(ValueError, match="backend"):
+            TrainConfig(data_dir="d", output_dir="o", backend="invalid")
+        with pytest.raises(ValueError, match="epochs"):
+            TrainConfig(data_dir="d", output_dir="o", epochs=0)
+        with pytest.raises(ValueError, match="replay_ratio"):
+            TrainConfig(data_dir="d", output_dir="o", replay_ratio=1.5)
+        with pytest.raises(ValueError, match="learning_rate"):
+            TrainConfig(data_dir="d", output_dir="o", learning_rate=0.0)
+        with pytest.raises(ValueError, match="lora_r"):
+            TrainConfig(data_dir="d", output_dir="o", lora_r=0)
+        with pytest.raises(ValueError, match="max_seq_length"):
+            TrainConfig(data_dir="d", output_dir="o", max_seq_length=32)
+
+    def test_eval_config_validation(self) -> None:
+        with pytest.raises(ValueError, match="max_p95_latency_ms"):
+            EvalConfig(checkpoint_dir="c", test_path="t", max_p95_latency_ms=0.0)
+        with pytest.raises(ValueError, match="min_win_rate"):
+            EvalConfig(checkpoint_dir="c", test_path="t", min_win_rate=1.2)
+        with pytest.raises(ValueError, match="max_dup_rate"):
+            EvalConfig(checkpoint_dir="c", test_path="t", max_dup_rate=-0.1)
+
+    def test_format_chat_sample(self) -> None:
+        sample = _sample_train_records()[1]
+        formatted = format_chat_sample(sample)
+        assert "messages" in formatted
+        roles = [msg["role"] for msg in formatted["messages"]]
+        assert roles == ["system", "user", "assistant"]
+        assert "Ngữ cảnh:" in formatted["messages"][1]["content"]
+        assert "Câu hỏi:" in formatted["messages"][1]["content"]
+        assert formatted["messages"][2]["content"] == sample["reply"]
+
+
+class TestTrainer:
+    def test_baseline_train_save_load_predict(self, tmp_path: Path) -> None:
+        data_dir = tmp_path / "v1"
+        ckpt_dir = tmp_path / "ckpt_v1"
+        _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+        _write_jsonl(data_dir / "val.jsonl", _sample_test_records())
+        (data_dir / "manifest.json").write_text(
+            json.dumps({"version": "1.0.0"}), encoding="utf-8"
+        )
+
+        meta = train_model(
+            TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir), backend="baseline")
+        )
+        assert isinstance(meta, TrainMetadata)
+        assert meta.backend == "baseline"
+        assert meta.dataset_version == "1.0.0"
+        assert meta.train_samples == 5
+        assert meta.val_samples == 3
+        assert meta.replay_samples == 0
+        assert (ckpt_dir / "model.json").exists()
+        assert (ckpt_dir / "checkpoint_meta.json").exists()
+
+        loaded = BaselineModel.load(ckpt_dir)
+        reply = loaded.predict(
+            context="Trưa nay ăn cơm niêu cá kho ở quán đầu ngõ nhé.",
+            question="Mình đi ăn cơm niêu cá kho lúc 12h30 không?",
+            tone="informal",
+        )
+        assert reply.strip()
+        assert "cơm niêu cá kho" in reply.lower()
+        assert "12h30" in reply
+
+        # Determinism check
+        reply2 = loaded.predict(
+            context="Trưa nay ăn cơm niêu cá kho ở quán đầu ngõ nhé.",
+            question="Mình đi ăn cơm niêu cá kho lúc 12h30 không?",
+            tone="informal",
+        )
+        assert reply == reply2
+
+    def test_continue_training_merges_replay_examples(self, tmp_path: Path) -> None:
+        v1_dir = tmp_path / "v1"
+        v2_dir = tmp_path / "v2"
+        ckpt_v1 = tmp_path / "ckpt_v1"
+        ckpt_v2 = tmp_path / "ckpt_v2"
+
+        v1_records = _sample_train_records()
+        _write_jsonl(v1_dir / "train.jsonl", v1_records)
+        train_model(TrainConfig(data_dir=str(v1_dir), output_dir=str(ckpt_v1)))
+
+        v2_records = [
+            {
+                "id": "v2-1",
+                "context": "Lan: Cuối tuần này đi Đà Lạt bằng xe khách giường nằm nhé.",
+                "question": "Mọi người thấy đi Đà Lạt tối thứ Sáu bằng xe khách ổn không?",
+                "reply": "Mình thấy đi Đà Lạt bằng xe khách tối thứ Sáu quá hợp lý, sáng tới nơi đi ăn sáng luôn.",
+                "tone": "informal",
+                "topic": "weekend_travel",
+            },
+            {
+                "id": "v2-2",
+                "context": "Minh: Nhóm đặt trà sữa chiều nay lúc 15h00 nhé.",
+                "question": "Ai uống trà sữa chiều nay lúc 15h00 báo mình gom đơn nha?",
+                "reply": "Cho mình một ly trà sữa ít đường đá riêng lúc 15h00 nha, cảm ơn bạn.",
+                "tone": "informal",
+                "topic": "coffee_break",
+            },
+        ]
+        _write_jsonl(v2_dir / "train.jsonl", v2_records)
+
+        meta_v2 = train_model(
+            TrainConfig(
+                data_dir=str(v2_dir),
+                output_dir=str(ckpt_v2),
+                previous_checkpoint=str(ckpt_v1),
+                replay_ratio=0.5,
+                seed=42,
+            )
+        )
+        assert meta_v2.train_samples == 2
+        assert meta_v2.replay_samples == 1
+        assert meta_v2.total_effective_samples == 3
+        assert meta_v2.previous_checkpoint == str(ckpt_v1)
+
+        loaded_v2 = BaselineModel.load(ckpt_v2)
+        assert len(loaded_v2.entries) == 3
+        assert sum(1 for e in loaded_v2.entries if e.get("is_replay")) == 1
+
+    def test_unsloth_backend_raises_clear_error_when_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        data_dir = tmp_path / "v1"
+        ckpt_dir = tmp_path / "ckpt_unsloth"
+        _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+
+        monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
+
+        with pytest.raises(RuntimeError) as exc_info:
+            train_model(
+                TrainConfig(
+                    data_dir=str(data_dir),
+                    output_dir=str(ckpt_dir),
+                    backend="unsloth",
+                )
+            )
+        msg = str(exc_info.value)
+        assert "unsloth" in msg.lower()
+        assert "pip install" in msg.lower()
+
+
+class TestEvaluator:
+    def test_evaluate_checkpoint_keep_and_real_latency(self, tmp_path: Path) -> None:
+        data_dir = tmp_path / "v1"
+        ckpt_dir = tmp_path / "ckpt_v1"
+        test_path = tmp_path / "test.jsonl"
+        _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+        _write_jsonl(test_path, _sample_test_records())
+
+        train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
+
+        report = evaluate_checkpoint(
+            EvalConfig(checkpoint_dir=str(ckpt_dir), test_path=str(test_path))
+        )
+        assert report.metrics.num_samples == 3
+        assert report.metrics.latency_p50_ms > 0.0
+        assert report.metrics.latency_p95_ms >= report.metrics.latency_p50_ms
+        assert report.metrics.mean_quality_score >= 0.65
+        assert report.metrics.empty_rate == 0.0
+        assert report.metrics.off_topic_rate == 0.0
+        assert report.metrics.dup_rate == 0.0
+        assert report.bridge is None
+        assert report.promotion.decision == "KEEP"
+
+    def test_bridge_evaluation_keep_when_candidate_wins(self, tmp_path: Path) -> None:
+        weak_dir = tmp_path / "weak_data"
+        strong_dir = tmp_path / "strong_data"
+        weak_ckpt = tmp_path / "weak_ckpt"
+        strong_ckpt = tmp_path / "strong_ckpt"
+        test_path = tmp_path / "test.jsonl"
+
+        weak_records = [
+            {
+                "id": "w-1",
+                "context": "Thời tiết hôm nay có mưa nhẹ vào buổi tối.",
+                "question": "Tối nay có mưa không mọi người?",
+                "reply": "Dự báo thời tiết báo tối nay có thể mưa nhẹ nên nhớ mang áo mưa.",
+                "tone": "informal",
+            },
+        ]
+        _write_jsonl(weak_dir / "train.jsonl", weak_records)
+        _write_jsonl(strong_dir / "train.jsonl", _sample_train_records())
+        _write_jsonl(test_path, _sample_test_records())
+
+        train_model(TrainConfig(data_dir=str(weak_dir), output_dir=str(weak_ckpt)))
+        train_model(TrainConfig(data_dir=str(strong_dir), output_dir=str(strong_ckpt)))
+
+        report = evaluate_checkpoint(
+            EvalConfig(
+                checkpoint_dir=str(strong_ckpt),
+                test_path=str(test_path),
+                baseline_checkpoint_dir=str(weak_ckpt),
+                min_win_rate=0.55,
+            )
+        )
+        assert report.bridge is not None
+        assert report.bridge.candidate_win_rate >= 0.55
+        assert report.bridge.quality_delta > 0.0
+        assert report.promotion.decision == "KEEP"
+
+    def test_bridge_evaluation_discard_on_win_rate_and_latency_gates(
+        self, tmp_path: Path
+    ) -> None:
+        data_dir = tmp_path / "v1"
+        ckpt_dir = tmp_path / "ckpt_v1"
+        test_path = tmp_path / "test.jsonl"
+        _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+        _write_jsonl(test_path, _sample_test_records())
+
+        train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
+
+        # Identical candidate vs baseline -> 100% ties -> 0.0 win rate < 0.55 -> DISCARD
+        tie_report = evaluate_checkpoint(
+            EvalConfig(
+                checkpoint_dir=str(ckpt_dir),
+                test_path=str(test_path),
+                baseline_checkpoint_dir=str(ckpt_dir),
+                min_win_rate=0.55,
+            )
+        )
+        assert tie_report.bridge is not None
+        assert tie_report.bridge.candidate_win_rate == 0.0
+        assert tie_report.bridge.tie_rate == 1.0
+        assert tie_report.promotion.decision == "DISCARD"
+        assert any("candidate_win_rate" in reason for reason in tie_report.promotion.reasons)
+
+        # Synthetic latency gate failure via decide_promotion
+        slow_metrics = EvalMetrics(
+            num_samples=10,
+            mean_quality_score=0.90,
+            mean_token_f1=0.60,
+            dimension_means={"relevance": 0.9, "completeness": 1.0, "uniqueness": 0.9, "style": 1.0},
+            empty_rate=0.0,
+            off_topic_rate=0.0,
+            dup_rate=0.0,
+            latency_p50_ms=800.0,
+            latency_p95_ms=1600.0,
+        )
+        bridge = BridgeComparison(
+            baseline_checkpoint_dir="old",
+            baseline_metrics=slow_metrics,
+            candidate_wins=8,
+            baseline_wins=1,
+            ties=1,
+            candidate_win_rate=0.8,
+            baseline_win_rate=0.1,
+            tie_rate=0.1,
+            quality_delta=0.05,
+            token_f1_delta=0.05,
+        )
+        decision = decide_promotion(
+            slow_metrics,
+            EvalConfig(
+                checkpoint_dir="new",
+                test_path="test.jsonl",
+                baseline_checkpoint_dir="old",
+                max_p95_latency_ms=1500.0,
+                min_win_rate=0.55,
+            ),
+            bridge=bridge,
+        )
+        assert isinstance(decision, PromotionDecision)
+        assert decision.decision == "DISCARD"
+        assert any("latency_p95_ms" in reason for reason in decision.reasons)
+
+
+class TestCLIEndToEnd:
+    def test_trainer_and_evaluator_cli_on_mvp_v1(self, tmp_path: Path) -> None:
+        ckpt_dir = tmp_path / "mvp_ckpt_v1"
+        report_path = tmp_path / "eval_report.json"
+
+        train_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "scripts.trainer",
+                "--data-dir",
+                str(MVP_V1_DIR),
+                "--output-dir",
+                str(ckpt_dir),
+                "--backend",
+                "baseline",
+                "--seed",
+                "42",
+            ],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert train_proc.returncode == 0, train_proc.stderr
+        train_meta = json.loads(train_proc.stdout)
+        assert train_meta["dataset_version"] == "1.0.0"
+        assert train_meta["train_samples"] == 421
+        assert (ckpt_dir / "model.json").exists()
+        assert (ckpt_dir / "checkpoint_meta.json").exists()
+
+        eval_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "scripts.evaluator",
+                "--checkpoint",
+                str(ckpt_dir),
+                "--test",
+                str(MVP_V1_DIR / "test.jsonl"),
+                "--output",
+                str(report_path),
+                "--max-p95-latency-ms",
+                "1500",
+                "--min-win-rate",
+                "0.55",
+            ],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert eval_proc.returncode == 0, eval_proc.stderr
+        assert report_path.exists()
+        eval_report = json.loads(report_path.read_text(encoding="utf-8"))
+        assert eval_report["metrics"]["num_samples"] == 90
+        assert eval_report["metrics"]["latency_p95_ms"] < 1500.0
+        assert eval_report["metrics"]["mean_quality_score"] >= 0.65
+        assert eval_report["promotion"]["decision"] == "KEEP"
