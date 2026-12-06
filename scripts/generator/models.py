@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
+
+from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD
 
 ALLOWED_TONES: tuple[str, ...] = ("informal", "formal", "teencode")
 REQUIRED_RECORD_FIELDS: tuple[str, ...] = (
@@ -14,8 +17,8 @@ REQUIRED_RECORD_FIELDS: tuple[str, ...] = (
 )
 MIN_REPLY_CHARS = 4
 MAX_REPLY_CHARS = 300
-MIN_CONTEXT_TURNS_LIMIT = 1
-MAX_CONTEXT_TURNS_LIMIT = 10
+MIN_CONTEXT_TURNS_LIMIT = 2
+MAX_CONTEXT_TURNS_LIMIT = 5
 
 
 def _is_plain_int(value: Any) -> bool:
@@ -31,6 +34,7 @@ class GeneratorConfig:
     max_context_turns: int = 5
     source: str = "synthetic-template-v1"
     id_prefix: str = "gc"
+    max_reply_similarity: float = DEFAULT_NEAR_DUP_THRESHOLD
 
     def __post_init__(self) -> None:
         if not _is_plain_int(self.count) or self.count < 1:
@@ -62,6 +66,20 @@ class GeneratorConfig:
                 f"{MIN_CONTEXT_TURNS_LIMIT} <= min_context_turns <= max_context_turns <= "
                 f"{MAX_CONTEXT_TURNS_LIMIT}, got min={self.min_context_turns!r}, "
                 f"max={self.max_context_turns!r}"
+            )
+
+        if (
+            isinstance(self.max_reply_similarity, bool)
+            or not isinstance(self.max_reply_similarity, (int, float))
+            or (
+                isinstance(self.max_reply_similarity, float)
+                and not math.isfinite(self.max_reply_similarity)
+            )
+            or not (0.0 < self.max_reply_similarity <= 1.0)
+        ):
+            raise ValueError(
+                "max_reply_similarity must be a finite float in (0.0, 1.0], "
+                f"got {self.max_reply_similarity!r}"
             )
 
         if not isinstance(self.source, str) or not self.source.strip():
@@ -130,6 +148,8 @@ class CollectionReport:
     tone_counts: dict[str, int]
     topic_counts: dict[str, int]
     context_turns_counts: dict[int, int]
+    distinct_1: float = 0.0
+    distinct_2: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -140,6 +160,8 @@ class CollectionReport:
             "min_context_turns": self.min_context_turns,
             "max_context_turns": self.max_context_turns,
             "unique_replies": self.unique_replies,
+            "distinct_1": round(self.distinct_1, 4),
+            "distinct_2": round(self.distinct_2, 4),
             "tone_counts": dict(self.tone_counts),
             "topic_counts": dict(self.topic_counts),
             "context_turns_counts": {

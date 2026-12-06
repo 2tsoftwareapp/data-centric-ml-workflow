@@ -14,10 +14,14 @@ Synthetic generator package: `scripts/generator/` (pure Python stdlib, runnable 
 ### Supported controls
 - `--count <N>` — number of JSONL samples to generate (default `600`).
 - `--tones <list>` — comma-separated subset of `informal,formal,teencode`.
-- `--min-turns <N>` and `--max-turns <N>` — group-chat context turn count range (`1` to `10`, default `2` to `5`).
+- `--min-turns <N>` and `--max-turns <N>` — group-chat context turn count range (`2` to `5`, default `2` to `5`).
+- `--max-similarity <F>` — maximum allowed reply shingle Jaccard similarity (`(0.0, 1.0]`, default `0.50`). The default `0.50` matches the scorer's `uniqueness` floor (`1.0 - 0.50 = 0.50`), trading off template pool capacity against the scorer's `0.40` (`uniqueness < 0.60`) informational near-duplicate note.
 - `--seed <N>` — deterministic random seed (default `42`).
 - `--source <tag>` — provenance tag recorded on every sample (default `synthetic-template-v1`).
-- `--report <path.json>` — write collection stats (volume, unique replies, tone/topic/turn distributions).
+- `--report <path.json>` — write collection stats (volume, unique replies, `distinct_1`/`distinct_2`, tone/topic/turn distributions).
+
+### Capacity note
+With the default `--max-similarity 0.50`, practical single-seed capacity is ~1,500+ samples per seed before template exhaustion raises a `RuntimeError`. For larger volumes, expand templates/slots, combine multiple sources, or tune `--max-similarity`.
 
 ## CLI Usage
 ```bash

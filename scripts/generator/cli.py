@@ -6,6 +6,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD
+
 from .engine import generate_samples
 from .models import ALLOWED_TONES, CollectionReport, GeneratedSample, GeneratorConfig
 
@@ -82,6 +84,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum number of context turns per sample (default: 5).",
     )
     parser.add_argument(
+        "--max-similarity",
+        type=float,
+        default=DEFAULT_NEAR_DUP_THRESHOLD,
+        help=f"Maximum allowed reply shingle Jaccard similarity (default: {DEFAULT_NEAR_DUP_THRESHOLD:.2f}).",
+    )
+    parser.add_argument(
         "--source",
         default="synthetic-template-v1",
         help="Source tag recorded on every sample (default: synthetic-template-v1).",
@@ -106,6 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             tones=tones,
             min_context_turns=args.min_turns,
             max_context_turns=args.max_turns,
+            max_reply_similarity=args.max_similarity,
             source=args.source,
             id_prefix=args.id_prefix,
         )
@@ -113,7 +122,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         write_jsonl(args.output, samples)
         if args.report:
             write_report(args.report, report)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
