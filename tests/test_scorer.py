@@ -290,3 +290,34 @@ def test_cli_exits_nonzero_on_malformed_jsonl(tmp_path: Path) -> None:
 
     assert proc.returncode != 0
     assert ":2:" in proc.stderr
+
+
+def test_committed_mvp_scored_dataset_matches_report() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    cleaned_path = repo_root / "examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl"
+    scored_path = repo_root / "examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl"
+    report_path = repo_root / "examples/vn-groupchat-mvp/scored/quality_report.json"
+
+    cleaned_records = [
+        json.loads(line)
+        for line in cleaned_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    committed_records = [
+        json.loads(line)
+        for line in scored_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    committed_report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    live_scored, live_report = score_samples(
+        [Sample.from_dict(rec) for rec in cleaned_records],
+        ScorerConfig(threshold=0.85),
+    )
+    live_kept = [item.to_record() for item in live_scored if item.kept]
+
+    assert committed_report == live_report.to_dict()
+    assert committed_records == live_kept
+    assert committed_report["total"] == 750
+    assert 0.70 <= (committed_report["kept"] / committed_report["total"]) <= 0.90
+    assert all(rec["kept"] is True and rec["quality_score"] >= 0.85 for rec in committed_records)
