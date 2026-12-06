@@ -80,7 +80,7 @@ See `AGENTS.md` for repo-level agent rules and `skills/` for project-specific ML
 - Frozen test set + bridge runs
 - Keep or discard based on thresholds
 
-### 7. Workflow Skills Structure
+### 7. Workflow Skills & Scripts Structure
 ```
 skills/
   define/
@@ -92,20 +92,35 @@ skills/
   deploy-infer/
   orchestrator/
 scripts/
-  crawler/
+  generator/
   cleaner/
   scorer/
+  versioner/
   trainer/
   evaluator/
+  deployer/
+  run_e2e.py
 examples/
   vn-groupchat-mvp/
 ```
 
-## Next Steps
-- [ ] Scaffold skill folders + SKILL.md templates
-- [ ] Implement core quality scoring framework
-- [ ] Create first example (Vietnamese group-chat MVP)
-- [ ] Set up evaluation harness
+## Quickstart (End-to-End Verification)
+Run the entire pipeline from synthetic data generation through deployment benchmarking in one command:
+```bash
+python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e --count 120 --version 1.0.0 --threshold 0.80
+```
+
+Run the full test suite:
+```bash
+python3 -m pytest tests/ -v
+```
+
+## MVP Milestones
+- [x] Scaffold skill folders + SKILL.md templates
+- [x] Implement core quality scoring framework (`scripts/scorer/`)
+- [x] Create first example (Vietnamese group-chat MVP under `examples/vn-groupchat-mvp/`)
+- [x] Set up data generator, cleaner, versioner/DVC, trainer, evaluation harness, and deployer (`scripts/`)
+- [x] End-to-end verification (`scripts/run_e2e.py`) and pytest CI (`.github/workflows/ci.yml`)
 
 ## Tech Stack
 - Data versioning: DVC + Git
