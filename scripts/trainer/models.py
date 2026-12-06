@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 VALID_BACKENDS: frozenset[str] = frozenset({"baseline", "unsloth"})
@@ -67,6 +68,17 @@ class TrainConfig:
             if self.backend != "unsloth":
                 raise ValueError(
                     "save_merged_dir is only supported with backend='unsloth'"
+                )
+            resolved_out = Path(self.output_dir).resolve()
+            resolved_merged = Path(self.save_merged_dir).resolve()
+            if (
+                resolved_merged == resolved_out
+                or resolved_out in resolved_merged.parents
+                or resolved_merged in resolved_out.parents
+            ):
+                raise ValueError(
+                    "save_merged_dir must be distinct from and non-overlapping with output_dir "
+                    "to preserve the LoRA adapter"
                 )
 
 

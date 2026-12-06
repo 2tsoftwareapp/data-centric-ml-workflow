@@ -447,14 +447,14 @@ def _get_code_version() -> str | None:
     return version or None
 
 
-def _collect_hardware_info() -> dict[str, Any]:
+def _collect_hardware_info(*, include_gpu: bool = False) -> dict[str, Any]:
     """Capture host and optional CUDA GPU/VRAM telemetry for checkpoint provenance."""
     info: dict[str, Any] = {
         "platform": platform.platform(),
         "python_version": platform.python_version(),
         "cuda_available": False,
     }
-    if importlib.util.find_spec("torch") is None:
+    if not include_gpu or importlib.util.find_spec("torch") is None:
         return info
     try:
         import torch  # type: ignore[import-not-found]
@@ -588,24 +588,21 @@ def _train_unsloth(
     model.save_pretrained(str(out_path))
     tokenizer.save_pretrained(str(out_path))
 
+    # Persist a compact replay buffer before optional merged export so an OOM/disk
+    # error during merge never leaves the saved LoRA checkpoint incomplete.
+    replay_path = out_path / "replay_buffer.jsonl"
+    with replay_path.open("w", encoding="utf-8") as handle:
+        for rec in effective_train:
+            handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
     if config.save_merged_dir is not None:
         merged_path = Path(config.save_merged_dir)
-        if merged_path.resolve() == out_path.resolve():
-            raise ValueError(
-                "save_merged_dir must be distinct from output_dir to preserve the LoRA adapter"
-            )
         merged_path.mkdir(parents=True, exist_ok=True)
         model.save_pretrained_merged(
             str(merged_path),
             tokenizer,
             save_method="merged_16bit",
         )
-
-    # Persist a compact replay buffer for future continue-training runs.
-    replay_path = out_path / "replay_buffer.jsonl"
-    with replay_path.open("w", encoding="utf-8") as handle:
-        for rec in effective_train:
-            handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     artifacts = sorted(p.name for p in out_path.iterdir() if p.is_file())
     return len(selected_replay), artifacts
@@ -680,7 +677,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         created_at=datetime.now(timezone.utc).isoformat(),
         artifact_files=tuple(artifacts),
         code_version=_get_code_version(),
-        hardware=_collect_hardware_info(),
+        hardware=_collect_hardware_info(include_gpu=(config.backend == "unsloth")),
         merged_checkpoint_dir=config.save_merged_dir,
     )
 

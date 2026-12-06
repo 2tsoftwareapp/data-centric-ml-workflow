@@ -715,7 +715,11 @@ def test_collect_hardware_info_and_train_metadata_records_hardware(tmp_path: Pat
     monkeypatch.setitem(sys.modules, "torch", fake_torch)
     monkeypatch.setattr("importlib.util.find_spec", lambda name: object() if name == "torch" else None)
 
-    hw_gpu = _collect_hardware_info()
+    hw_cpu_only = _collect_hardware_info(include_gpu=False)
+    assert hw_cpu_only["cuda_available"] is False
+    assert "gpu_name" not in hw_cpu_only
+
+    hw_gpu = _collect_hardware_info(include_gpu=True)
     assert hw_gpu["cuda_available"] is True
     assert hw_gpu["gpu_name"] == "NVIDIA L4"
     assert hw_gpu["gpu_count"] == 1
@@ -723,7 +727,7 @@ def test_collect_hardware_info_and_train_metadata_records_hardware(tmp_path: Pat
     assert hw_gpu["peak_vram_gb"] == 6.0
 
 
-def test_save_merged_dir_validation_and_requirements_train() -> None:
+def test_save_merged_dir_validation_and_requirements_train(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="only supported with backend='unsloth'"):
         TrainConfig(
             data_dir="data",
@@ -740,16 +744,32 @@ def test_save_merged_dir_validation_and_requirements_train() -> None:
             save_merged_dir="   ",
         )
 
+    out_dir = tmp_path / "lora_out"
+    with pytest.raises(ValueError, match="non-overlapping"):
+        TrainConfig(
+            data_dir="data",
+            output_dir=str(out_dir),
+            backend="unsloth",
+            save_merged_dir=str(out_dir),
+        )
+    with pytest.raises(ValueError, match="non-overlapping"):
+        TrainConfig(
+            data_dir="data",
+            output_dir=str(out_dir),
+            backend="unsloth",
+            save_merged_dir=str(out_dir / "nested_merged"),
+        )
+
     cfg = TrainConfig(
         data_dir="data",
-        output_dir="out",
+        output_dir=str(out_dir),
         backend="unsloth",
-        save_merged_dir="out-merged",
+        save_merged_dir=str(tmp_path / "merged_out"),
     )
-    assert cfg.save_merged_dir == "out-merged"
+    assert cfg.save_merged_dir == str(tmp_path / "merged_out")
 
     req_path = Path(__file__).resolve().parents[1] / "requirements-train.txt"
     assert req_path.is_file()
     req_text = req_path.read_text(encoding="utf-8")
-    for pkg in ("torch", "transformers", "datasets", "peft", "trl", "unsloth"):
+    for pkg in ("torch", "transformers", "datasets", "peft", "trl>=0.16", "unsloth"):
         assert pkg in req_text
