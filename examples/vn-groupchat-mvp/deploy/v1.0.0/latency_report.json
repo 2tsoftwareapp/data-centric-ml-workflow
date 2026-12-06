@@ -1,0 +1,11 @@
+{
+  "backend": "local",
+  "num_queries": 50,
+  "p50_ms": 0.8607,
+  "p95_ms": 1.9568,
+  "mean_ms": 0.963,
+  "max_ms": 2.3583,
+  "target_p95_ms": 1500.0,
+  "passed_gate": true,
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O"
+}
