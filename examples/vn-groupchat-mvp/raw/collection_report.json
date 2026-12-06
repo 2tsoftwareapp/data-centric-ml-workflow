@@ -1,0 +1,32 @@
+{
+  "total": 750,
+  "valid": 750,
+  "source": "synthetic-template-v1",
+  "seed": 42,
+  "min_context_turns": 2,
+  "max_context_turns": 5,
+  "unique_replies": 750,
+  "tone_counts": {
+    "formal": 250,
+    "informal": 250,
+    "teencode": 250
+  },
+  "topic_counts": {
+    "birthday_gift": 75,
+    "coffee_break": 75,
+    "deploy_bugfix": 75,
+    "lunch_food": 75,
+    "movie_hangout": 75,
+    "office_logistics": 75,
+    "split_bill": 75,
+    "sprint_meeting": 75,
+    "team_sports": 75,
+    "weekend_travel": 75
+  },
+  "context_turns_counts": {
+    "2": 171,
+    "3": 214,
+    "4": 178,
+    "5": 187
+  }
+}

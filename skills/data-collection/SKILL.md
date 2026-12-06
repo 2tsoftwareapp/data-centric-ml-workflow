@@ -6,26 +6,40 @@ description: Collect or generate raw data for the defined task. Supports real so
 # Data Collection Skill
 
 ## When to use
-After the task and schema have been defined.
+After the task, schema, and metrics are locked in `define` (for example, `examples/vn-groupchat-mvp/README.md`).
 
-## Sources
-- Real anonymized data (user-provided or scraped ethically)
-- Synthetic generation (strong LLM + careful prompting)
-- Public / open datasets (cleaned later)
+## Implementation
+Synthetic generator package: `scripts/generator/` (pure Python stdlib, runnable as `python3 -m scripts.generator`).
+
+### Supported controls
+- `--count <N>` — number of JSONL samples to generate (default `600`).
+- `--tones <list>` — comma-separated subset of `informal,formal,teencode`.
+- `--min-turns <N>` and `--max-turns <N>` — group-chat context turn count range (`1` to `10`, default `2` to `5`).
+- `--seed <N>` — deterministic random seed (default `42`).
+- `--source <tag>` — provenance tag recorded on every sample (default `synthetic-template-v1`).
+- `--report <path.json>` — write collection stats (volume, unique replies, tone/topic/turn distributions).
+
+## CLI Usage
+```bash
+python3 -m scripts.generator \
+  --count 750 \
+  --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl \
+  --report examples/vn-groupchat-mvp/raw/collection_report.json \
+  --seed 42
+```
 
 ## Steps
-1. Confirm schema from the define stage.
-2. Choose or combine sources.
-3. Collect or generate raw samples.
-4. Basic validation (format, required fields present).
-5. Save as JSONL (or agreed format) with provenance metadata.
-6. Log collection stats (count, sources, date).
+1. Confirm the locked schema from the `define` stage (`id`, `context`, `question`, `reply`, `tone`, `source`).
+2. Choose or combine sources (real anonymized logs, synthetic generator, or public datasets).
+3. Run `python3 -m scripts.generator` (or custom collector) to produce raw JSONL and a collection report.
+4. Confirm every record passes `validate_record` (non-empty required fields, allowed `tone`, reply length `4` to `300` chars).
+5. Save raw data under `examples/<project>/raw/` with provenance metadata and pass it to `skills/data-process`.
 
 ## Rules
-- Never include PII without explicit anonymization.
-- Record source and generation method for every batch.
-- Prefer diversity over pure volume.
+- Never include real PII without explicit anonymization.
+- Record `source` on every generated or collected batch.
+- Prefer topic and tone diversity over raw duplicate volume.
 
 ## Output
-- Raw data path
-- Collection report (volume, sources, issues)
+- Raw JSONL dataset path (`--output`)
+- Collection report JSON (`--report`) with total count, unique reply count, and tone/topic/turn distributions
