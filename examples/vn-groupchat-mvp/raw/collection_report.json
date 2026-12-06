@@ -1,34 +1,44 @@
 {
-  "total": 750,
-  "valid": 750,
+  "total": 2100,
+  "valid": 2100,
   "source": "synthetic-template-v1",
   "seed": 42,
   "min_context_turns": 2,
   "max_context_turns": 5,
-  "unique_replies": 750,
-  "distinct_1": 0.0471,
-  "distinct_2": 0.2653,
+  "unique_replies": 2100,
+  "distinct_1": 0.0241,
+  "distinct_2": 0.2069,
   "tone_counts": {
-    "formal": 250,
-    "informal": 250,
-    "teencode": 250
+    "formal": 700,
+    "informal": 700,
+    "teencode": 700
   },
   "topic_counts": {
-    "birthday_gift": 75,
-    "coffee_break": 75,
-    "deploy_bugfix": 75,
-    "lunch_food": 75,
-    "movie_hangout": 75,
-    "office_logistics": 75,
-    "split_bill": 75,
-    "sprint_meeting": 75,
-    "team_sports": 75,
-    "weekend_travel": 75
+    "birthday_gift": 105,
+    "coffee_break": 105,
+    "commute_traffic": 105,
+    "company_retreat": 105,
+    "deploy_bugfix": 105,
+    "festival_tet_plans": 105,
+    "health_gym": 105,
+    "housewarming_party": 105,
+    "lunch_food": 105,
+    "movie_hangout": 105,
+    "office_logistics": 105,
+    "pet_care": 105,
+    "remote_wfh_setup": 105,
+    "shopping_group_buy": 105,
+    "split_bill": 105,
+    "sprint_meeting": 105,
+    "study_certification": 105,
+    "team_sports": 105,
+    "tech_troubleshooting": 105,
+    "weekend_travel": 105
   },
   "context_turns_counts": {
-    "2": 189,
-    "3": 179,
-    "4": 182,
-    "5": 200
+    "2": 518,
+    "3": 543,
+    "4": 508,
+    "5": 531
   }
 }

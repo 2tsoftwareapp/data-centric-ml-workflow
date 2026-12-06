@@ -40,7 +40,7 @@ def test_end_to_end_smoke_pipeline_keeps_and_deploys(tmp_path: Path) -> None:
     assert summary["evaluation"]["promotion"]["decision"] == "KEEP"
     assert summary["deployed"] is True
     assert summary["latency"]["passed_gate"] is True
-    assert (work_dir / "deploy" / "v1.0.0" / "Modelfile").is_file()
+    assert (work_dir / "deploy" / f"v{summary['version']}" / "Modelfile").is_file()
     assert (work_dir / "CHANGELOG.md").is_file()
 
 

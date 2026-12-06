@@ -259,12 +259,15 @@ def test_render_context_produces_contiguous_slices() -> None:
 
 
 def test_dedup_exhaustion_raises_runtime_error() -> None:
-    cfg = GeneratorConfig(count=50, seed=42, tones=("informal",), max_reply_similarity=0.05)
+    cfg = GeneratorConfig(count=200, seed=42, tones=("informal",), max_reply_similarity=0.05)
     with pytest.raises(RuntimeError, match="Exhausted"):
         generate_samples(cfg)
 
 
 def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
+    from scripts.common.params import load_params
+
+    expected_count = int(load_params()["data"]["count"])
     raw_path = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "raw" / "synthetic_vn_groupchat.jsonl"
     report_path = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "raw" / "collection_report.json"
 
@@ -272,7 +275,8 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
     assert report_path.exists(), f"Missing collection report: {report_path}"
 
     lines = raw_path.read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 750
+    assert len(lines) == expected_count
+    assert expected_count >= 1500
     records = [json.loads(line) for line in lines]
 
     offenders: list[tuple[str, str, str]] = []
@@ -286,9 +290,10 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
     assert offenders == [], f"Found consecutive repeated words in committed JSONL: {offenders[:10]}"
 
     collection_report = json.loads(report_path.read_text(encoding="utf-8"))
-    assert collection_report["total"] == 750
-    assert collection_report["valid"] == 750
-    assert collection_report["unique_replies"] == 750
+    assert collection_report["total"] == expected_count
+    assert collection_report["valid"] == expected_count
+    assert collection_report["unique_replies"] == expected_count
+    assert len(collection_report["topic_counts"]) >= 20
     assert 0.0 < collection_report["distinct_1"] <= 1.0
     assert 0.0 < collection_report["distinct_2"] <= 1.0
     assert collection_report["min_context_turns"] == 2
@@ -310,3 +315,39 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
     assert uniqueness_floor_rejections == {}, (
         f"Expected 0 uniqueness floor/exact-duplicate rejections, got {uniqueness_floor_rejections}"
     )
+
+
+def test_committed_v1_1_0_frozen_test_size_and_zero_leakage() -> None:
+    import hashlib
+
+    v_dir = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.1.0"
+    manifest = json.loads((v_dir / "manifest.json").read_text(encoding="utf-8"))
+
+    splits: dict[str, list[dict[str, object]]] = {}
+    for name in ("train", "val", "test"):
+        split_path = v_dir / f"{name}.jsonl"
+        assert split_path.is_file()
+        digest = hashlib.sha256(split_path.read_bytes()).hexdigest()
+        assert digest == manifest["split_sha256"][name]
+        splits[name] = [
+            json.loads(line)
+            for line in split_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert len(splits[name]) == manifest["counts"][name]
+
+    assert len(splits["test"]) >= 200
+    test_tones = {rec["tone"] for rec in splits["test"]}
+    assert test_tones == set(ALLOWED_TONES)
+
+    seen_ids: dict[str, set[str]] = {}
+    seen_replies: dict[str, set[str]] = {}
+    for name, rows in splits.items():
+        seen_ids[name] = {str(r["id"]) for r in rows}
+        seen_replies[name] = {" ".join(str(r["reply"]).lower().split()) for r in rows}
+
+    for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
+        assert seen_ids[left].isdisjoint(seen_ids[right]), f"ID leakage between {left} and {right}"
+        assert seen_replies[left].isdisjoint(seen_replies[right]), (
+            f"Reply leakage between {left} and {right}"
+        )

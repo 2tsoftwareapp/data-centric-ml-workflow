@@ -62,3 +62,28 @@ python3 -m scripts.scorer \
 	--report examples/vn-groupchat-mvp/scored/quality_report.json \
 	--threshold 0.85
 ```
+
+## Duplicate rate diagnosis and `v1.1.0` scaling
+
+### 1. Root-cause diagnosis on `v1.0.0` (`dup_rate = 0.0769`)
+Evaluating `v1.0.0-baseline` on `v1.0.0/test.jsonl` (`91` turns) produced `84` unique predictions and `7` duplicate prediction instances (`7 / 91 = 0.0769 > 0.0300`, `DISCARD`):
+- `5` of the `7` duplicates came from a single topic (`weekend_travel`), which had the lowest keep rate at `threshold = 0.85` (`47 / 75 = 62.7%`), leaving only ~`10` training replies per `weekend_travel × tone` bucket.
+- `BaselineModel` is a **stateless 1-nearest-neighbor TF-IDF retriever** over `train.jsonl`. With only `10` topics (`30` topic×tone buckets) and `428` training rows, multiple test queries sharing topic keywords (`Ba Vì`, `villa`, `Phú Quốc`) collided on the same "hub" training reply.
+
+### 2. Scaling to `v1.1.0` (`2,100` raw samples, `20` topics, `218` frozen test turns)
+We expanded `scripts/generator/templates.py` from `10` → `20` Vietnamese group-chat scenarios (`60` topic×tone buckets) and `12` → `18` speaker names, widened generator shingle deduplication across all tones within each topic, and regenerated with `--count 2100 --seed 42`:
+
+| Metric | `v1.0.0` (10 topics) | `v1.1.0` (20 topics) | Delta |
+| :--- | :--- | :--- | :--- |
+| Raw generated (`--seed 42`) | `750` (`100%` unique) | `2,100` (`100%` unique) | `+1,350` |
+| Cleaned (`scripts.cleaner`) | `750` (`0` removed) | `2,100` (`0` removed) | `+1,350` |
+| Kept at `--threshold 0.85` | `611` (`81.5%`) | `1,462` (`69.6%`) | `+851` |
+| Split (`train / val / test`) | `428 / 92 / 91` | `1,023 / 221 / 218` | Frozen test `>= 200` |
+| Test tone balance (`formal / informal / teencode`) | `29 / 33 / 29` | `69 / 78 / 71` | Stratified |
+| Baseline `mean_quality_score` | `0.8678` | `0.8606` | Stable (`>= 0.65`) |
+| Baseline `dup_rate` | `0.0769` (`7 / 91`) | **`0.0550` (`12 / 218`)** | **`-28.5%` relative** |
+
+### 3. Why strict gates (`threshold = 0.85`, `max_dup_rate = 0.03`) stay unchanged
+Even after doubling scenario diversity to 20 topics, a stateless 1-NN retriever over `train.jsonl` faces a scale-invariant **birthday-paradox collision floor**: on a `70 / 15 / 15` split (`N_test / N_train = 0.213`), drawing `N_test` nearest neighbors with replacement from `N_train` items within each topic×tone bucket yields an expected collision rate of roughly `N_test / (2 * N_train) ≈ 10.7%` under uniform retrieval (`5.50%` achieved with TF-IDF).
+
+Accordingly, we **do not loosen** `max_dup_rate = 0.03` or `threshold = 0.85`: the `v1.1.0` TF-IDF baseline remains `DISCARD` (`0.0550 > 0.0300`), preserving a strict gate that only a generative fine-tuned model (`--backend unsloth`, #22) producing novel context-conditioned replies can pass.

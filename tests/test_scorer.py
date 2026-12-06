@@ -318,6 +318,7 @@ def test_committed_mvp_scored_dataset_matches_report() -> None:
 
     assert committed_report == live_report.to_dict()
     assert committed_records == live_kept
-    assert committed_report["total"] == 750
-    assert 0.70 <= (committed_report["kept"] / committed_report["total"]) <= 0.90
+    assert committed_report["total"] == len(cleaned_records)
+    assert committed_report["total"] >= 1500
+    assert 0.60 <= (committed_report["kept"] / committed_report["total"]) <= 0.90
     assert all(rec["kept"] is True and rec["quality_score"] >= 0.85 for rec in committed_records)

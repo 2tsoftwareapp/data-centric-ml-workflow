@@ -131,9 +131,8 @@ python3 -m pytest tests/ -v
 - [x] End-to-end verification (`scripts/run_e2e.py`) and pytest CI (`.github/workflows/ci.yml`)
 
 ### Known limitations
-- **Baseline vs GPU fine-tuning (#22):** Under the strict MVP gate (`750` samples, `--threshold 0.85`, `max_dup_rate=0.03`), the pure-stdlib TF-IDF `BaselineModel` returns `DISCARD` (`dup_rate=0.0769`, exit code `2`). Real promotion requires fine-tuning a 1.5B–3B model via `--backend unsloth` on a GPU host.
+- **Baseline vs GPU fine-tuning (#22):** Under the strict MVP gate (`--threshold 0.85`, `max_dup_rate=0.03`), the pure-stdlib TF-IDF `BaselineModel` returns `DISCARD` (`dup_rate=0.0550` on `v1.1.0`, down from `0.0769` on `v1.0.0`, exit code `2`) due to the 1-NN retrieval collision floor documented in `examples/vn-groupchat-mvp/scored/TUNING.md`. Real promotion requires fine-tuning a 1.5B–3B model via `--backend unsloth` on a GPU host.
 - **GGUF / Ollama packaging (#24):** `convert_and_quantize.sh` requires a merged Hugging Face checkpoint exported from `--backend unsloth`; `--backend local` benchmarks the TF-IDF baseline lookup (`model_type: "baseline-tfidf-lookup"`).
-- **Frozen test set size (#20):** The committed `v1.0.0` MVP test split contains 91 turns; scale to `>= 200` frozen turns before a production promotion per `examples/vn-groupchat-mvp/README.md`.
 - **Bridge evaluation in E2E (#23):** `scripts/run_e2e.py` currently evaluates a standalone baseline without `--baseline-checkpoint`; pairwise bridge win-rate (`>= 55%`) is exercised in `scripts/evaluator` and `tests/test_train_eval.py` once a prior checkpoint exists.
 - **DVC remote reproducibility (#21):** `params.yaml` and `dvc.yaml` cover all 7 stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`), while `.dvc/config` currently has no active remote configured yet (only commented templates); configuring a persistent remote with CI verification is tracked in #21.
 
