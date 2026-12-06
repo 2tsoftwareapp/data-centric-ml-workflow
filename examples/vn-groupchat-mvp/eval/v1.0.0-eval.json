@@ -1,0 +1,27 @@
+{
+  "checkpoint_dir": "examples/vn-groupchat-mvp/models/v1.0.0-baseline",
+  "test_path": "examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl",
+  "metrics": {
+    "num_samples": 90,
+    "mean_quality_score": 0.8718,
+    "mean_token_f1": 0.3595,
+    "dimension_means": {
+      "relevance": 0.7583,
+      "completeness": 1.0,
+      "uniqueness": 0.7822,
+      "style": 1.0
+    },
+    "empty_rate": 0.0,
+    "off_topic_rate": 0.0,
+    "dup_rate": 0.0222,
+    "latency_p50_ms": 0.9316,
+    "latency_p95_ms": 1.665
+  },
+  "bridge": null,
+  "promotion": {
+    "decision": "KEEP",
+    "reasons": [
+      "Passed latency (1.67ms < 1500.00ms), guardrails, and baseline quality (0.8718 >= 0.6500)"
+    ]
+  }
+}
