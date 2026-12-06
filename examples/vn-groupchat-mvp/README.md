@@ -97,7 +97,7 @@ python3 -m scripts.scorer \
 
 Datasets are versioned with DVC and Git using semantic versions (`MAJOR.MINOR.PATCH`):
 
-- **MAJOR:** Breaking schema change, revised `tone` taxonomy, or replacement of the frozen test set.
+- **MAJOR:** Breaking schema change, revised `tone` taxonomy, or replacement of an established `>= 200`-turn frozen test set. (Pre-production `v1.1.0` performed a one-time re-freeze from `v1.0.0`'s 91-turn prototype split to reach the locked `>= 200`-turn floor; all post-`v1.1.0` frozen-test replacements require a MAJOR bump.)
 - **MINOR:** New batch of high-quality training data that passes `scripts/scorer/` and improves the primary metric on the frozen test set.
 - **PATCH:** Scorer threshold tuning, deduplication fix, or metadata cleanup that does not change the frozen test set.
 

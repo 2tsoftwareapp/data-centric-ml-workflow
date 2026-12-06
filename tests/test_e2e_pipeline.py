@@ -32,7 +32,11 @@ def test_end_to_end_smoke_pipeline_keeps_and_deploys(tmp_path: Path) -> None:
 
     assert proc.returncode == 0, proc.stderr
 
+    from scripts.common.params import load_params
+
+    expected_version = str(load_params()["data"]["version"])
     summary = json.loads((work_dir / "e2e_summary.json").read_text(encoding="utf-8"))
+    assert summary["version"] == expected_version
     assert summary["collection"]["total"] == 150
     assert summary["cleaning"]["kept"] > 0
     assert 0 < summary["scoring"]["kept"] < summary["collection"]["total"]
@@ -40,7 +44,7 @@ def test_end_to_end_smoke_pipeline_keeps_and_deploys(tmp_path: Path) -> None:
     assert summary["evaluation"]["promotion"]["decision"] == "KEEP"
     assert summary["deployed"] is True
     assert summary["latency"]["passed_gate"] is True
-    assert (work_dir / "deploy" / "v1.0.0" / "Modelfile").is_file()
+    assert (work_dir / "deploy" / f"v{expected_version}" / "Modelfile").is_file()
     assert (work_dir / "CHANGELOG.md").is_file()
 
 

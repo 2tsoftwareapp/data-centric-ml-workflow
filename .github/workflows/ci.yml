@@ -23,4 +23,8 @@ jobs:
       - name: Run test suite
         run: python3 -m pytest -v
       - name: Verify committed synthetic dataset reproducibility
-        run: python3 -m scripts.generator --count 750 --seed 42 --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/raw/collection_report.json && git diff --exit-code examples/vn-groupchat-mvp/raw/
+        run: |
+          COUNT=$(python3 -c "from scripts.common.params import load_params; print(load_params()['data']['count'])")
+          SEED=$(python3 -c "from scripts.common.params import load_params; print(load_params()['data']['seed'])")
+          python3 -m scripts.generator --count "$COUNT" --seed "$SEED" --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/raw/collection_report.json
+          git diff --exit-code examples/vn-groupchat-mvp/raw/

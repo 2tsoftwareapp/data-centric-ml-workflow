@@ -259,12 +259,15 @@ def test_render_context_produces_contiguous_slices() -> None:
 
 
 def test_dedup_exhaustion_raises_runtime_error() -> None:
-    cfg = GeneratorConfig(count=50, seed=42, tones=("informal",), max_reply_similarity=0.05)
+    cfg = GeneratorConfig(count=200, seed=42, tones=("informal",), max_reply_similarity=0.05)
     with pytest.raises(RuntimeError, match="Exhausted"):
         generate_samples(cfg)
 
 
 def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
+    from scripts.common.params import load_params
+
+    expected_count = int(load_params()["data"]["count"])
     raw_path = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "raw" / "synthetic_vn_groupchat.jsonl"
     report_path = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "raw" / "collection_report.json"
 
@@ -272,23 +275,40 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
     assert report_path.exists(), f"Missing collection report: {report_path}"
 
     lines = raw_path.read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 750
+    assert len(lines) == expected_count
+    assert expected_count >= 1500
     records = [json.loads(line) for line in lines]
 
     offenders: list[tuple[str, str, str]] = []
+    malformed_phrases = (
+        "bị không ",
+        "lên vé ",
+        "hôm sáng ",
+        "bị góc làm việc",
+        "bị bàn làm việc",
+        "bằng vé ",
+    )
+    malformed_hits: list[tuple[str, str, str]] = []
     for record in records:
         validate_record(record)
         assert 2 <= record["context_turns"] <= 5
         assert len(record["context"].split(" | ")) == record["context_turns"]
         for field_name in ("context", "question", "reply"):
-            for repeat in _find_consecutive_repeats(record[field_name]):
+            text_val = record[field_name]
+            for repeat in _find_consecutive_repeats(text_val):
                 offenders.append((record["id"], field_name, repeat))
+            lowered = text_val.lower()
+            for bad in malformed_phrases:
+                if bad in lowered:
+                    malformed_hits.append((record["id"], field_name, bad))
     assert offenders == [], f"Found consecutive repeated words in committed JSONL: {offenders[:10]}"
+    assert malformed_hits == [], f"Found malformed slot joins in committed JSONL: {malformed_hits[:10]}"
 
     collection_report = json.loads(report_path.read_text(encoding="utf-8"))
-    assert collection_report["total"] == 750
-    assert collection_report["valid"] == 750
-    assert collection_report["unique_replies"] == 750
+    assert collection_report["total"] == expected_count
+    assert collection_report["valid"] == expected_count
+    assert collection_report["unique_replies"] == expected_count
+    assert len(collection_report["topic_counts"]) >= 20
     assert 0.0 < collection_report["distinct_1"] <= 1.0
     assert 0.0 < collection_report["distinct_2"] <= 1.0
     assert collection_report["min_context_turns"] == 2
@@ -310,3 +330,54 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
     assert uniqueness_floor_rejections == {}, (
         f"Expected 0 uniqueness floor/exact-duplicate rejections, got {uniqueness_floor_rejections}"
     )
+
+
+def test_committed_v1_1_0_frozen_test_size_and_zero_leakage() -> None:
+    import hashlib
+    from collections import Counter
+
+    from scripts.versioner.engine import normalize_reply
+
+    v_dir = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.1.0"
+    manifest = json.loads((v_dir / "manifest.json").read_text(encoding="utf-8"))
+
+    splits: dict[str, list[dict[str, object]]] = {}
+    for name in ("train", "val", "test"):
+        split_path = v_dir / f"{name}.jsonl"
+        assert split_path.is_file()
+        digest = hashlib.sha256(split_path.read_bytes()).hexdigest()
+        assert digest == manifest["split_sha256"][name]
+        splits[name] = [
+            json.loads(line)
+            for line in split_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert len(splits[name]) == manifest["counts"][name]
+
+    assert len(splits["test"]) >= 200
+
+    # Verify tone stratification across train, val, and test (within 2% of overall ratio).
+    overall_tones = Counter(rec["tone"] for rows in splits.values() for rec in rows)
+    total_rows = sum(overall_tones.values())
+    assert set(overall_tones) == set(ALLOWED_TONES)
+    for name, rows in splits.items():
+        split_tones = Counter(rec["tone"] for rec in rows)
+        assert dict(split_tones) == manifest["tone_distribution"][name]
+        for tone in ALLOWED_TONES:
+            overall_ratio = overall_tones[tone] / total_rows
+            split_ratio = split_tones[tone] / len(rows)
+            assert abs(split_ratio - overall_ratio) <= 0.02, (
+                f"Tone {tone!r} skewed in {name}: {split_ratio:.3f} vs overall {overall_ratio:.3f}"
+            )
+
+    seen_ids: dict[str, set[str]] = {}
+    seen_replies: dict[str, set[str]] = {}
+    for name, rows in splits.items():
+        seen_ids[name] = {str(r["id"]) for r in rows}
+        seen_replies[name] = {normalize_reply(r) for r in rows}
+
+    for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
+        assert seen_ids[left].isdisjoint(seen_ids[right]), f"ID leakage between {left} and {right}"
+        assert seen_replies[left].isdisjoint(seen_replies[right]), (
+            f"Reply leakage between {left} and {right}"
+        )
