@@ -13,6 +13,7 @@ stages:
       --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
       --report examples/vn-groupchat-mvp/raw/collection_report.json
     deps:
+      - scripts/common
       - scripts/generator
     params:
       - data.count
@@ -30,6 +31,7 @@ stages:
       --output examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
       --report examples/vn-groupchat-mvp/processed/processing_report.json
     deps:
+      - scripts/common
       - scripts/cleaner
       - examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
     outs:
@@ -46,6 +48,7 @@ stages:
       --report examples/vn-groupchat-mvp/scored/quality_report.json
       --threshold ${data.threshold}
     deps:
+      - scripts/common
       - scripts/scorer
       - examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
     params:
@@ -132,6 +135,7 @@ stages:
       --min-win-rate ${evaluate.min_bridge_win_rate}
       --no-fail-on-discard
     deps:
+      - scripts/common
       - scripts/evaluator
       - scripts/scorer
       - scripts/trainer
