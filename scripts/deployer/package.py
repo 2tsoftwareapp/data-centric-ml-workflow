@@ -181,12 +181,14 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         promo = eval_data.get("promotion")
         promotion_decision = promo.get("decision") if isinstance(promo, dict) else None
         if promotion_decision != "KEEP":
-            allow_by_policy = (
-                config.force
-                or config.on_discard == "force"
-                or (
-                    config.on_discard == "allow-baseline"
-                    and checkpoint_meta.get("backend") == "baseline"
+            allow_by_policy = config.force or (
+                promotion_decision == "DISCARD"
+                and (
+                    config.on_discard == "force"
+                    or (
+                        config.on_discard == "allow-baseline"
+                        and checkpoint_meta.get("backend") == "baseline"
+                    )
                 )
             )
             if not allow_by_policy:

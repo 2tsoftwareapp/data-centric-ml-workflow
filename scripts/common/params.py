@@ -6,7 +6,7 @@ from typing import Any
 
 DEFAULT_PARAMS_PATH = Path(__file__).resolve().parents[2] / "params.yaml"
 
-_INT_RE = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
+_INT_RE = re.compile(r"^[+-]?(?:0|[1-9][0-9]*(?:_[0-9]+)*)$")
 _FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)$")
 
 
@@ -63,6 +63,8 @@ def _parse_simple_yaml(text: str) -> dict[str, Any]:
         cleaned = _strip_comment(raw_line)
         if not cleaned.strip():
             continue
+        if cleaned.lstrip(" ").startswith("\t"):
+            raise ValueError(f"Tab indentation is not valid YAML: {raw_line!r}")
         indent = len(cleaned) - len(cleaned.lstrip(" "))
         key, sep, rest = cleaned.strip().partition(":")
         if not sep:

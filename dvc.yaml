@@ -150,6 +150,7 @@ stages:
       - evaluate.max_p95_latency_ms
       - evaluate.min_bridge_win_rate
     metrics:
+      # Note: latency_p50_ms / latency_p95_ms in this report are wall-clock measurements.
       - examples/vn-groupchat-mvp/eval/v${data.version}-eval.json:
           cache: false
 

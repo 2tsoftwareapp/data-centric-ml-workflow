@@ -80,7 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     pkg_parser.add_argument(
         "--eval-report",
         default=None,
-        help="Optional evaluator report JSON; refuses to package unless promotion.decision == 'KEEP' (unless --force).",
+        help="Evaluator report JSON (required unless --force); refuses to package unless promotion.decision == 'KEEP' (or allowed by --on-discard).",
     )
     pkg_parser.add_argument(
         "--force",
@@ -93,7 +93,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="fail",
         help=(
             "Behavior when --eval-report decision is DISCARD: 'fail' (default), "
-            "'allow-baseline' (only allow baseline checkpoints), or 'force'."
+            "'allow-baseline' (only allow baseline checkpoints), or 'force'. "
+            "Both overrides still require --eval-report with a matching checkpoint_dir."
         ),
     )
 
