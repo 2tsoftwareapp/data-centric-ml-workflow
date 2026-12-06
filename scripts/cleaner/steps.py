@@ -30,7 +30,10 @@ PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "id_number",
         re.compile(
-            r"(?i)\b(cccd|cmnd|cmt|stk|số\s*tài\s*khoản|tài\s*khoản|số\s*thẻ)\s*[:#-]?\s*\d{9,16}\b"
+            r"(?i)\b("
+            r"(?:số\s+)?(?:cccd|cmnd|cmt|căn\s*cước(?:\s*công\s*dân)?|stk|tài\s*khoản|thẻ)"
+            r"(?:\s+số)?"
+            r")\s*[:#-]?\s*\d(?:[\s.-]?\d){8,15}(?!\d)"
         ),
         r"\1 [ID]",
     ),
@@ -71,7 +74,7 @@ class DuplicateFilter:
         tokens = tokenize(reply)
         norm = " ".join(tokens)
 
-        if norm in self._seen_exact:
+        if norm and norm in self._seen_exact:
             return "exact_duplicate"
 
         reply_shingles = shingles(tokens, norm)
@@ -86,6 +89,7 @@ class DuplicateFilter:
                 if similarity > self.near_dedup_threshold:
                     return "near_duplicate"
 
-        self._seen_exact.add(norm)
+        if norm:
+            self._seen_exact.add(norm)
         self._seen_shingles.append(reply_shingles)
         return None

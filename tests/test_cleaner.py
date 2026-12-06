@@ -73,6 +73,12 @@ def test_pii_masking_replaces_email_phone_and_cccd_preserving_chat_numbers() -> 
     )
     assert counts == {"email": 1, "phone": 3, "id_number": 2}
 
+    id_variants, id_counts = mask_pii(
+        "căn cước 001203004567, CCCD số 0792 0300 1234, số CCCD: 0792.0300.1234"
+    )
+    assert id_variants == "căn cước [ID], CCCD số [ID], số CCCD [ID]"
+    assert id_counts == {"id_number": 3}
+
     records = [
         {
             "id": "pii-1",

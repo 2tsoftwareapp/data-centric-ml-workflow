@@ -55,7 +55,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         write_jsonl(args.output, cleaned)
         if args.report:
             write_report(args.report, report)
-    except (OSError, ValueError) as exc:
+    except (OSError, RecursionError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
