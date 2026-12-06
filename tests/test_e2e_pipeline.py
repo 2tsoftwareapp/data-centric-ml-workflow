@@ -132,3 +132,31 @@ def test_end_to_end_pipeline_rejects_small_count_and_existing_version(tmp_path: 
     )
     assert rerun_proc.returncode == 1
     assert "already exists" in rerun_proc.stderr
+
+
+def test_end_to_end_relative_work_dir_from_outside_repo_root(tmp_path: Path) -> None:
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(_REPO_ROOT / "scripts" / "run_e2e.py"),
+            "--work-dir",
+            "rel_e2e_out",
+            "--count",
+            "150",
+            "--version",
+            "1.0.0",
+            "--threshold",
+            "0.83",
+            "--seed",
+            "42",
+            "--max-dup-rate",
+            "0.10",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert (tmp_path / "rel_e2e_out" / "e2e_summary.json").is_file()
+    assert not (_REPO_ROOT / "rel_e2e_out").exists()

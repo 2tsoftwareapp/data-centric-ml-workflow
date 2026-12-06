@@ -35,6 +35,7 @@ def run_pipeline(
             f"count must be >= {_MIN_E2E_COUNT} to produce non-empty train/val/test splits, got {count}"
         )
 
+    work_dir = work_dir.resolve()
     version_dir = work_dir / "versions" / f"v{version}"
     existing_manifest = version_dir / "manifest.json"
     if existing_manifest.exists():
@@ -126,6 +127,7 @@ def run_pipeline(
                 py, "-m", "scripts.deployer", "package",
                 "--checkpoint", str(model_dir),
                 "--output-dir", str(deploy_dir),
+                "--eval-report", str(eval_report),
             ]
         )
         _run(
@@ -195,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         summary = run_pipeline(
-            Path(args.work_dir),
+            Path(args.work_dir).resolve(),
             count=args.count,
             version=args.version,
             threshold=args.threshold,

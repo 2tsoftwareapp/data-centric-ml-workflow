@@ -16,7 +16,7 @@ You are guiding the end-to-end data-centric ML pipeline.
 To verify the entire pipeline in one command into a fresh workspace:
 
 ```bash
-python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e --count 120 --version 1.0.0 --threshold 0.80
+python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1 --count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10
 ```
 
 ## Stage-by-stage flow (follow in order, stop when blocked)
