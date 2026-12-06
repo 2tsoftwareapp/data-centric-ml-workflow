@@ -1,0 +1,28 @@
+# DVC remote storage configuration template.
+# Do NOT point remotes at ephemeral paths like /tmp (lost on reboot or in CI).
+# Configure a persistent remote with `dvc remote add -d ...` or uncomment one
+# of the examples below, then run `dvc push` to sync cached dataset artifacts.
+#
+# Option 1: Amazon S3
+# [core]
+#     remote = s3store
+# ['remote "s3store"']
+#     url = s3://your-bucket/data-centric-ml-workflow/dvc
+#
+# Option 2: Google Cloud Storage
+# [core]
+#     remote = gcsstore
+# ['remote "gcsstore"']
+#     url = gs://your-bucket/data-centric-ml-workflow/dvc
+#
+# Option 3: SSH / SFTP server
+# [core]
+#     remote = sshstore
+# ['remote "sshstore"']
+#     url = ssh://user@your-host/srv/dvc/data-centric-ml-workflow
+#
+# Option 4: Persistent local storage (single-machine development)
+# [core]
+#     remote = localstore
+# ['remote "localstore"']
+#     url = ~/dvc-storage/data-centric-ml-workflow

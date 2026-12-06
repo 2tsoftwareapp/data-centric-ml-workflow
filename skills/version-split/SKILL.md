@@ -6,24 +6,55 @@ description: Version the scored dataset with DVC + Git, create immutable snapsho
 # Version & Split Skill
 
 ## When to use
-After quality scoring and filtering have produced a high-quality dataset.
+After `skills/quality-score` has produced a filtered, high-quality JSONL dataset.
 
-## Steps
-1. Confirm data is scored and filtered.
-2. Initialize or update DVC tracking.
-3. Create semantic version (MAJOR/MINOR/PATCH).
-4. Write short changelog (what changed and why).
-5. Create stratified or time-based train/val/test splits (no leakage).
-6. Commit pointer files to Git + push data to remote storage.
-7. Tag the version.
+## Implementation
+Core versioning and splitting package: `scripts/versioner/` (pure Python stdlib, runnable as `python3 -m scripts.versioner`), paired with `dvc.yaml` and `.dvc/config` at the repo root.
+
+## CLI Usage
+
+Create an initial semantic version (`v1.0.0`) with stratified `train`/`val`/`test` splits and a changelog entry:
+
+```bash
+python3 -m scripts.versioner \
+  --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl \
+  --output-dir examples/vn-groupchat-mvp/versions/v1.0.0 \
+  --version 1.0.0 \
+  --changelog examples/vn-groupchat-mvp/CHANGELOG.md \
+  --note "Initial MVP dataset (611 scored Vietnamese group-chat samples, threshold 0.85)" \
+  --seed 42
+```
+
+Create a follow-up `MINOR` version (`v1.1.0`) while preserving the frozen test set from `v1.0.0`:
+
+```bash
+python3 -m scripts.versioner \
+  --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat_v1_1.jsonl \
+  --output-dir examples/vn-groupchat-mvp/versions/v1.1.0 \
+  --version 1.1.0 \
+  --frozen-test examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl \
+  --changelog examples/vn-groupchat-mvp/CHANGELOG.md \
+  --note "Added new high-quality batch"
+```
+
+## DVC Remote Configuration (Optional)
+Small MVP artifacts in `dvc.yaml` use `cache: false` so they stay cleanly tracked in Git without DVC conflicts. When scaling to larger datasets with DVC caching:
+
+1. Install DVC (e.g., `pip install dvc` or `brew install dvc`).
+2. Configure a persistent remote (avoid ephemeral `/tmp` paths). See `.dvc/config` for templates, or run one of:
+   - S3: `dvc remote add -d s3store s3://your-bucket/data-centric-ml-workflow/dvc`
+   - GCS: `dvc remote add -d gcsstore gs://your-bucket/data-centric-ml-workflow/dvc`
+   - SSH: `dvc remote add -d sshstore ssh://user@your-host/srv/dvc/data-centric-ml-workflow`
+   - Persistent local directory: `dvc remote add -d localstore ~/dvc-storage/data-centric-ml-workflow`
+3. Switch the relevant `outs` in `dvc.yaml` from `cache: false` to `cache: true` (after removing them from Git tracking with `git rm --cached ...`), or pass `--run-dvc` to `scripts.versioner` to invoke `dvc add <output-dir>`.
+4. Run `dvc repro` and `dvc push` to sync versioned snapshots to remote storage.
 
 ## Rules
-- Datasets are immutable once versioned.
-- Never edit a previous version in place.
-- Test set must stay frozen for fair comparison across model versions.
+- Datasets are immutable once versioned (`scripts/versioner` refuses to overwrite an existing `manifest.json` or duplicate changelog header).
+- Test set must stay frozen across `MINOR` and `PATCH` versions for fair model comparison.
+- Zero leakage is enforced: `id` and normalized `reply` values must be disjoint across `train`, `val`, and `test`.
 
 ## Output
-- Version tag / commit
-- Split paths
-- Changelog entry
-- DVC status
+- Versioned split directory (`train.jsonl`, `val.jsonl`, `test.jsonl`, `manifest.json` with SHA-256 checksums)
+- Updated `CHANGELOG.md`
+- Reproducible `dvc.yaml` pipeline and `.dvc/config` remote template
