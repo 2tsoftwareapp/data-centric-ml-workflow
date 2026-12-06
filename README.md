@@ -105,7 +105,7 @@ examples/
 ```
 
 ## Quickstart (End-to-End Verification)
-Run the entire pipeline from synthetic data generation through deployment benchmarking into a fresh directory:
+Run the entire pipeline from synthetic data generation through deployment benchmarking into a fresh directory (uses smoke-test `--threshold 0.80`; see Known limitations below for strict MVP settings):
 ```bash
 python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1 --count 120 --version 1.0.0 --threshold 0.80
 ```
@@ -122,6 +122,11 @@ python3 -m pytest tests/ -v
 - [x] Create first example (Vietnamese group-chat MVP under `examples/vn-groupchat-mvp/`)
 - [x] Set up data generator, cleaner, versioner/DVC, trainer, evaluation harness, and deployer (`scripts/`)
 - [x] End-to-end verification (`scripts/run_e2e.py`) and pytest CI (`.github/workflows/ci.yml`)
+
+### Known limitations
+- **Baseline vs GPU fine-tuning:** Under the strict MVP gate (`750` samples, `--threshold 0.85`, `max_dup_rate=0.03`), the pure-stdlib TF-IDF `BaselineModel` returns `DISCARD` (`dup_rate=0.0769`, exit code `2`). Real promotion requires fine-tuning a 1.5B–3B model via `--backend unsloth` on a GPU host.
+- **GGUF / Ollama packaging:** `convert_and_quantize.sh` requires a merged Hugging Face checkpoint exported from `--backend unsloth`; `--backend local` benchmarks the TF-IDF baseline lookup (`model_type: "baseline-tfidf-lookup"`).
+- **Frozen test set size:** The committed `v1.0.0` MVP test split contains 91 turns; scale to `>= 200` frozen turns before a production promotion per `examples/vn-groupchat-mvp/README.md`.
 
 ## Tech Stack
 - Data versioning: DVC + Git
