@@ -20,6 +20,7 @@ class EvalConfig:
     max_empty_rate: float = 0.01
     max_off_topic_rate: float = 0.05
     max_dup_rate: float = 0.03
+    allow_unverified_test: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.checkpoint_dir, str) or not self.checkpoint_dir.strip():

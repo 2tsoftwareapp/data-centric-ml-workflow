@@ -118,7 +118,12 @@ def _verify_frozen_test(checkpoint_dir: str | Path, test_sha256: str) -> bool | 
     data_dir = meta.get("data_dir")
     if not isinstance(data_dir, str) or not data_dir.strip():
         return None
-    manifest_path = Path(data_dir) / "manifest.json"
+    data_path = Path(data_dir)
+    if not data_path.is_absolute() and not data_path.exists():
+        repo_candidate = Path(__file__).resolve().parents[2] / data_path
+        if repo_candidate.exists():
+            data_path = repo_candidate
+    manifest_path = data_path / "manifest.json"
     if not manifest_path.exists():
         return None
     try:
@@ -315,6 +320,11 @@ def decide_promotion(
     if frozen_test_verified is False:
         failures.append(
             "frozen_test_verified is False (test file SHA-256 does not match manifest split_sha256.test)"
+        )
+    elif frozen_test_verified is None and not config.allow_unverified_test:
+        failures.append(
+            "frozen_test_verified is None (missing checkpoint manifest provenance; "
+            "pass --allow-unverified-test for ad-hoc runs)"
         )
 
     if metrics.latency_p95_ms >= config.max_p95_latency_ms:

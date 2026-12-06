@@ -339,7 +339,11 @@ class TestEvaluator:
         train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
 
         report = evaluate_checkpoint(
-            EvalConfig(checkpoint_dir=str(ckpt_dir), test_path=str(test_path))
+            EvalConfig(
+                checkpoint_dir=str(ckpt_dir),
+                test_path=str(test_path),
+                allow_unverified_test=True,
+            )
         )
         assert report.metrics.num_samples == 3
         assert report.metrics.latency_p50_ms > 0.0
@@ -380,6 +384,7 @@ class TestEvaluator:
                 test_path=str(test_path),
                 baseline_checkpoint_dir=str(weak_ckpt),
                 min_win_rate=0.55,
+                allow_unverified_test=True,
             )
         )
         assert report.bridge is not None
@@ -523,7 +528,11 @@ class TestEvaluator:
 
         train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
         report = evaluate_checkpoint(
-            EvalConfig(checkpoint_dir=str(ckpt_dir), test_path=str(test_path))
+            EvalConfig(
+                checkpoint_dir=str(ckpt_dir),
+                test_path=str(test_path),
+                allow_unverified_test=True,
+            )
         )
         assert report.test_sha256 == expected_sha
         assert report.frozen_test_verified is True
@@ -614,6 +623,7 @@ class TestCLIEndToEnd:
                 str(test_path),
                 "--output",
                 str(keep_report),
+                "--allow-unverified-test",
             ],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -646,3 +656,37 @@ class TestCLIEndToEnd:
         discard_data = json.loads(discard_report.read_text(encoding="utf-8"))
         assert discard_data["promotion"]["decision"] == "DISCARD"
         assert discard_data["bridge"]["candidate_win_rate"] == 0.5
+
+    def test_frozen_test_verified_false_and_none_discard_unless_allowed(
+        self, tmp_path: Path
+    ) -> None:
+        data_dir = tmp_path / "v1"
+        ckpt_dir = tmp_path / "ckpt_v1"
+        test_path = data_dir / "test.jsonl"
+        _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+        _write_jsonl(test_path, _sample_test_records())
+        train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(ckpt_dir)))
+
+        # Missing manifest -> frozen_test_verified is None -> DISCARD by default.
+        unverified = evaluate_checkpoint(
+            EvalConfig(checkpoint_dir=str(ckpt_dir), test_path=str(test_path))
+        )
+        assert unverified.frozen_test_verified is None
+        assert unverified.promotion.decision == "DISCARD"
+        assert any("frozen_test_verified is None" in r for r in unverified.promotion.reasons)
+
+        # Mismatched manifest SHA-256 -> frozen_test_verified is False -> DISCARD even with allow_unverified_test=True.
+        (data_dir / "manifest.json").write_text(
+            json.dumps({"version": "1.0.0", "split_sha256": {"test": "0" * 64}}),
+            encoding="utf-8",
+        )
+        mismatched = evaluate_checkpoint(
+            EvalConfig(
+                checkpoint_dir=str(ckpt_dir),
+                test_path=str(test_path),
+                allow_unverified_test=True,
+            )
+        )
+        assert mismatched.frozen_test_verified is False
+        assert mismatched.promotion.decision == "DISCARD"
+        assert any("frozen_test_verified is False" in r for r in mismatched.promotion.reasons)

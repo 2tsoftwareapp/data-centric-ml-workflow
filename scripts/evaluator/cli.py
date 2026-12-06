@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-quality-score",
         type=float,
         default=0.65,
-        help="Minimum mean quality score for standalone evaluation (default: 0.65).",
+        help="Minimum mean quality score enforced for all evaluations (default: 0.65).",
     )
     parser.add_argument(
         "--max-empty-rate",
@@ -71,6 +71,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.03,
         help="Maximum allowed exact-duplicate reply rate (default: 0.03).",
     )
+    parser.add_argument(
+        "--allow-unverified-test",
+        action="store_true",
+        help="Allow KEEP when frozen_test_verified is None (ad-hoc runs without manifest.json).",
+    )
     return parser
 
 
@@ -89,6 +94,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_empty_rate=args.max_empty_rate,
             max_off_topic_rate=args.max_off_topic_rate,
             max_dup_rate=args.max_dup_rate,
+            allow_unverified_test=args.allow_unverified_test,
         )
         report = evaluate_checkpoint(config)
 
