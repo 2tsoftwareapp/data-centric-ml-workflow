@@ -28,26 +28,29 @@ Prove the pipeline works with a concrete, demanding use-case:
 - Small model (1.5B–3B), latency < 1–1.5s
 - Natural short replies that respect group context and tone
 
-## Using psstack (Agent Skills Framework)
+## Using pstack (Agent Skills Framework)
 
-This project is designed to be built and operated with rigorous agent workflows. We recommend **psstack** (Lauren Tan / poteto's skill stack) for Claude Code, Cursor, Codex, etc.
+This project is designed to be built and operated with rigorous agent workflows using **pstack** ([PickleBoxer/pstack](https://github.com/PickleBoxer/pstack) — Lauren Tan / `@poteto`'s skill stack) for Cursor, Claude Code, Codex, and Antigravity.
 
-### Install psstack (Claude Code example)
+`pstack` is pre-installed locally in this repo (`.agents/skills/`, symlinked to `.claude/skills/`, and locked in `skills-lock.json`).
+
+### Restore or update pstack
 ```bash
-# In Claude Code
-/plugin marketplace add psanders/psstack
-/plugin install ps@psstack
+# Restore locked skills after cloning (if needed)
+bunx skills install
+
+# Or install/update directly from upstream
+bunx skills add PickleBoxer/pstack --skill '*' --agent claude-code cursor codex -y
 ```
-Or use community ports / skills.sh for other harnesses.
 
 ### Recommended usage with this repo
 1. Clone this repo.
-2. Start a session and run `/ps:poteto-mode` (or equivalent router).
+2. Start a session and invoke `/poteto-mode` (`.agents/skills/poteto-mode/SKILL.md`).
 3. Ask the agent to implement the next pipeline stage (e.g. "scaffold quality-score skill and script").
 4. Follow the playbook + principles (especially **Prove It Works** and verification skills).
-5. Keep skills and scripts versioned in this repo.
+5. Keep project skills (`skills/`) and scripts (`scripts/`) versioned in this repo.
 
-See `skills/` for project-specific skills that agents can load alongside psstack.
+See `AGENTS.md` for repo-level agent rules and `skills/` for project-specific ML pipeline skills that agents load alongside `pstack`.
 
 ## Detailed Plan
 
@@ -108,7 +111,7 @@ examples/
 - Data versioning: DVC + Git
 - Training: Unsloth, TRL, PEFT
 - Inference: llama.cpp, Ollama, GGUF
-- Orchestration: Agent skills (psstack + custom skills)
+- Orchestration: Agent skills (pstack + custom skills)
 
 ---
 General-purpose data-centric ML workflow tool.

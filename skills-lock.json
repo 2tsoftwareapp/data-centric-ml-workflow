@@ -1,0 +1,348 @@
+{
+  "skills": {
+    "Poteto Mode": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "4766557ecf62b31bcfc3411d083854fc20182c5593e5b76fb39af93c168dee6f",
+      "skillPath": "skills/poteto-mode/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "architect": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "39a3d3e8e1377a0263649082e682719fec0038876be02b1423401f727c81e61b",
+      "skillPath": "skills/architect/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "arena": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "bbb69d41d33a9bb18f71f79e614fc23a435a67be1aa4c6cb8bbc4dd1e91379e3",
+      "skillPath": "skills/arena/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "automate-me": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "4dd1b24ac49ab0148f676f14bdefb37e44fdd0871d7a335e6e5c3bf75b103fc5",
+      "skillPath": "skills/automate-me/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "benchmark-checklist": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "a81794118c9d3541172fd5cab1920f8131a101dca8b77432955817c1094659da",
+      "skillPath": "skills/benchmark-checklist/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "blast-radius": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "83927611fb04217ba6855e2bf40f9401de4819031f18f331426e72312e2aa562",
+      "skillPath": "skills/blast-radius/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "bro": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "f20a76d629ff552e85205507bcab051cc33667943f2c5bb5879b0475f26c7429",
+      "skillPath": "skills/bro/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "correct": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "325b3c6cffb1618ec491fe1c22904c78e2162cdff49f74decd31155b34eef19e",
+      "skillPath": "skills/correct/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "create-verification-skill": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "17eb520e64cb0e0547f01f35e116e9bd560789c1a981657a315b87b079f40b47",
+      "skillPath": "skills/create-verification-skill/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "figure-it-out": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "b29c3a325e32ee147e5f1f792ecf4b1e2ffb98202649fb7083a8a5651f5fef36",
+      "skillPath": "skills/figure-it-out/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "how": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "c8c0705a6b38aeb9f942ac8d0541fa0c9766fcb0bb8ff96812797ee0c002254c",
+      "skillPath": "skills/how/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "interrogate": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "e214c3466d0ca96b6dab0b6daecbb4878336d3325b26f4cc8d3ebec2afe7c0dc",
+      "skillPath": "skills/interrogate/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "maintain-verification-skill": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "7e8fa052ad6e9935e53225dcadf7e1c29f2a9c1efc82bb8dd73d4d019fb2cb21",
+      "skillPath": "skills/maintain-verification-skill/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "no-comments": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "c27f986987e2a914c321655567e6e89236a51a5c5c450b2c8ca5fc0066bf7363",
+      "skillPath": "skills/no-comments/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "poteto-help": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "76d190e2843c74674e0b1817643be0ddc2f8ae209f2246d5a3240852d75ceaae",
+      "skillPath": "skills/poteto-help/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-attack-the-premise": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "745ac4814ee1d479ddf0e8291403a80f5f1a503ed0481e4f881b0db1c427507c",
+      "skillPath": "skills/principle-attack-the-premise/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-boundary-discipline": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "1f571c8c87d89978728e9a9d4f7ad7e9256660ac328ecf22fc10a40dc4264fad",
+      "skillPath": "skills/principle-boundary-discipline/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-build-the-lever": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "a3b40fac1ae8ee5b1e08d9c29c544c241cd1bfb7ef3d90027bc1ba8520a07ac0",
+      "skillPath": "skills/principle-build-the-lever/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-encode-lessons-in-structure": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "44bf5003ba0e176d13b2dff9ab070b1ab53586ba29eb1b50bc727f0243cbf3fd",
+      "skillPath": "skills/principle-encode-lessons-in-structure/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-exhaust-the-design-space": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "e9d93b75b28197f25968e6bffffb53e5dc6ac4153cdea7d75c7620a7ad05c644",
+      "skillPath": "skills/principle-exhaust-the-design-space/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-experience-first": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "2a4b1a63468e008801d06ddd03950470419394e09701234f68c71aeecc97a4a9",
+      "skillPath": "skills/principle-experience-first/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-explain-the-number": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "95f0d847399e898d10ea234a9d40be1d8f79f6aea3e832200ea939ec30e274f2",
+      "skillPath": "skills/principle-explain-the-number/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-fix-root-causes": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "2de338dea63ae416cd05fdb45e0d6f94afe47702270868a0f2ef8a4b934c4299",
+      "skillPath": "skills/principle-fix-root-causes/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-foundational-thinking": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "ca1b6b5e5a6e3bd43a1d18a91c266b96908c0ca3035b4dbc0706d8a7dccde066",
+      "skillPath": "skills/principle-foundational-thinking/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-guard-the-context-window": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "b4a62bcaecd47eda6a522e28f8f6778c0dcf411bade720f0c87c665408e090cc",
+      "skillPath": "skills/principle-guard-the-context-window/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-laziness-protocol": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "8b2f92af6e515de67c9ef1ae24b7fc5bfe4825e8b78b9cafa3f2b663e16523b1",
+      "skillPath": "skills/principle-laziness-protocol/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-make-operations-idempotent": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "44b33693e56ba7d1c7d50a56992c93b375f5a671256ec140ef86497006f61d52",
+      "skillPath": "skills/principle-make-operations-idempotent/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-migrate-callers-then-delete-legacy-apis": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "15daca7a0f6383f471e56e09d1743416651ce59d71470c2f4e4db9f946130bba",
+      "skillPath": "skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-minimize-reader-load": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "489cba817dc7135874802a070b1d66d42abc360102137f2a3fea048855d32a45",
+      "skillPath": "skills/principle-minimize-reader-load/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-model-the-domain": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "2067f71f6317e0eae2c6223b2daf21dd940e913755e035fadc6a3d1c8190f469",
+      "skillPath": "skills/principle-model-the-domain/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-never-block-on-the-human": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "53be3f9c92525f5a1eddbe0941c9a4974b079ea0718543033ba87aa88cd6d2fc",
+      "skillPath": "skills/principle-never-block-on-the-human/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-outcome-oriented-execution": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "6bb7cd285e1b72c62c43b562e9d5bc4fde09b0371ebd58ce11f66a9cdfb64fb8",
+      "skillPath": "skills/principle-outcome-oriented-execution/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-prove-it-works": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "ed36e1fc36d511c732dd6a1cb06b6d5a43a09110685595264523d046e943805a",
+      "skillPath": "skills/principle-prove-it-works/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-redesign-from-first-principles": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "73ba1b9186d92879c1a9306ccf1d2d936a79bdca83cfeb2b238bee9871243249",
+      "skillPath": "skills/principle-redesign-from-first-principles/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-separate-before-serializing-shared-state": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "a4afb51f72f638061c382e13e4f8745dbb8f0160d77871e0a425bb2e53a33b70",
+      "skillPath": "skills/principle-separate-before-serializing-shared-state/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-sequence-verifiable-units": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "3feb63b30ff72af591a6c05c53d7e74251a9c5bf6afd996d99ff8c8cc2b65f41",
+      "skillPath": "skills/principle-sequence-verifiable-units/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-subtract-before-you-add": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "890ad2f52f3945c21e96534bc34987a70ce6e9fdd84108a5c8c91aad660f7306",
+      "skillPath": "skills/principle-subtract-before-you-add/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-test-behavior-not-implementation": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "e777aa680807eb87c7c735f60d02c6ece7f4fded68a6d5cb74c5ebc755030d3e",
+      "skillPath": "skills/principle-test-behavior-not-implementation/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "principle-type-system-discipline": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "a996886e50c7e432719728aec0900e25db6d679309331fe53e6689d1660846cc",
+      "skillPath": "skills/principle-type-system-discipline/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "recall": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "d9d385405c36b35768f2912aa589e289ed27b3103deff10590384e228e80fc3c",
+      "skillPath": "skills/recall/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "reflect": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "1ee6b3f790b4e0e34acb8e5230dd0518368c8c4565952465890d083986876fcf",
+      "skillPath": "skills/reflect/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "show-me-your-work": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "63bfcc3fa52bbc9b00b1d732c79d079e19459e99fc81a5145b68c55d04fee4a0",
+      "skillPath": "skills/show-me-your-work/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "swarm": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "037a247ff5221a03540a771a08eefb0cb10061829d1e37c6653eb585e8683e84",
+      "skillPath": "skills/swarm/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "c88ebf09cd7df89476eca9afb62748d73ca00346cfb044852c0bbb4066e78e27",
+      "skillPath": "skills/tdd/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "teach": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "c5390d21db37db654adb05ac21f150561ab70fb64f419f13a6821579726e8c0c",
+      "skillPath": "skills/teach/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "technical-writing": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "771a28a0c9bf46e715da34ee18595eb158438ce128bbe686e2fd700a6e9e2a2d",
+      "skillPath": "skills/technical-writing/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "typescript-best-practices": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "401a40b342f429ac2928dc837422a6bf21301d0806ba77d1a3767fe00f678686",
+      "skillPath": "skills/typescript-best-practices/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "996e1f51befb6af0c38239970bbb7aa48e4ebeef92e871fb6881e7b4032b2fa4",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    },
+    "why": {
+      "commit": "01a302959b3b1645687ed8692d24945daf7b031a",
+      "computedHash": "6ff54483b91e544f527353b8cc2d061d0f2a838aee6be812c6ba9f26cf182c1c",
+      "skillPath": "skills/why/SKILL.md",
+      "source": "PickleBoxer/pstack",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
