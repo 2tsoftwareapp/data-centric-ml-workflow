@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,8 +15,8 @@ REQUIRED_RECORD_FIELDS: tuple[str, ...] = (
 )
 MIN_REPLY_CHARS = 4
 MAX_REPLY_CHARS = 300
-MIN_CONTEXT_TURNS_LIMIT = 1
-MAX_CONTEXT_TURNS_LIMIT = 10
+MIN_CONTEXT_TURNS_LIMIT = 2
+MAX_CONTEXT_TURNS_LIMIT = 5
 
 
 def _is_plain_int(value: Any) -> bool:
@@ -29,6 +30,7 @@ class GeneratorConfig:
     tones: tuple[str, ...] = ALLOWED_TONES
     min_context_turns: int = 2
     max_context_turns: int = 5
+    max_reply_similarity: float = 0.50
     source: str = "synthetic-template-v1"
     id_prefix: str = "gc"
 
@@ -62,6 +64,17 @@ class GeneratorConfig:
                 f"{MIN_CONTEXT_TURNS_LIMIT} <= min_context_turns <= max_context_turns <= "
                 f"{MAX_CONTEXT_TURNS_LIMIT}, got min={self.min_context_turns!r}, "
                 f"max={self.max_context_turns!r}"
+            )
+
+        if (
+            isinstance(self.max_reply_similarity, bool)
+            or not isinstance(self.max_reply_similarity, (int, float))
+            or not math.isfinite(self.max_reply_similarity)
+            or not (0.0 < self.max_reply_similarity <= 1.0)
+        ):
+            raise ValueError(
+                "max_reply_similarity must be a finite float in (0.0, 1.0], "
+                f"got {self.max_reply_similarity!r}"
             )
 
         if not isinstance(self.source, str) or not self.source.strip():

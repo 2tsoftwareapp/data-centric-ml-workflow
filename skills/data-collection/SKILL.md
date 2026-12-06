@@ -14,7 +14,8 @@ Synthetic generator package: `scripts/generator/` (pure Python stdlib, runnable 
 ### Supported controls
 - `--count <N>` — number of JSONL samples to generate (default `600`).
 - `--tones <list>` — comma-separated subset of `informal,formal,teencode`.
-- `--min-turns <N>` and `--max-turns <N>` — group-chat context turn count range (`1` to `10`, default `2` to `5`).
+- `--min-turns <N>` and `--max-turns <N>` — group-chat context turn count range (`2` to `5`, default `2` to `5`).
+- `--max-similarity <F>` — maximum allowed reply shingle Jaccard similarity (`(0.0, 1.0]`, default `0.50`).
 - `--seed <N>` — deterministic random seed (default `42`).
 - `--source <tag>` — provenance tag recorded on every sample (default `synthetic-template-v1`).
 - `--report <path.json>` — write collection stats (volume, unique replies, tone/topic/turn distributions).

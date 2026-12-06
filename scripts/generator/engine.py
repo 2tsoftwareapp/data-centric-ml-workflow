@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import re
 from collections import Counter
 
 from .models import (
@@ -11,7 +12,39 @@ from .models import (
 )
 from .templates import SCENARIOS, SPEAKERS, ScenarioTemplate
 
-_MAX_DEDUP_ATTEMPTS = 50
+_MAX_DEDUP_ATTEMPTS = 200
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def _tokenize(text: str) -> list[str]:
+    return [tok.lower() for tok in _TOKEN_RE.findall(text)]
+
+
+def _shingles(tokens: list[str], normalized_text: str) -> frozenset[str]:
+    if len(tokens) >= 2:
+        bigrams = {f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)}
+        return frozenset(set(tokens) | bigrams)
+    if len(normalized_text) >= 3:
+        return frozenset(
+            normalized_text[i : i + 3] for i in range(len(normalized_text) - 2)
+        )
+    return frozenset(tokens)
+
+
+def _is_near_duplicate(
+    candidate: frozenset[str],
+    prior_shingles: list[frozenset[str]],
+    max_similarity: float,
+) -> bool:
+    if not candidate:
+        return False
+    for prev in prior_shingles:
+        if not prev:
+            continue
+        union_size = len(candidate | prev)
+        if union_size and (len(candidate & prev) / union_size) >= max_similarity:
+            return True
+    return False
 
 
 def _sample_slots(scenario: ScenarioTemplate, rng: random.Random) -> dict[str, str]:
@@ -29,19 +62,13 @@ def _render_context(
     rng: random.Random,
 ) -> str:
     available = len(scenario.context_turns)
-    if turns <= available:
-        indices = sorted(rng.sample(range(available), k=turns))
-        selected = [scenario.context_turns[i].format(**slot_values) for i in indices]
-        return " | ".join(selected)
-
-    selected = [tmpl.format(**slot_values) for tmpl in scenario.context_turns]
-    extra_needed = turns - available
-    for _ in range(extra_needed):
-        extra_values = dict(slot_values)
-        speakers = rng.sample(SPEAKERS, k=min(6, len(SPEAKERS)))
-        for idx, speaker in enumerate(speakers, start=1):
-            extra_values[f"s{idx}"] = speaker
-        selected.append(rng.choice(scenario.context_turns).format(**extra_values))
+    if turns > available:
+        raise ValueError(
+            f"Requested {turns} context turns, but scenario {scenario.topic!r} only has {available}"
+        )
+    start = rng.randint(0, available - turns)
+    indices = range(start, start + turns)
+    selected = [scenario.context_turns[i].format(**slot_values) for i in indices]
     return " | ".join(selected)
 
 
@@ -69,6 +96,7 @@ def generate_samples(
 
     schedule = _build_schedule(cfg.count, cfg.tones, rng)
     seen_replies: set[str] = set()
+    seen_shingles: list[frozenset[str]] = []
     samples: list[GeneratedSample] = []
 
     tone_counts: Counter[str] = Counter()
@@ -85,14 +113,25 @@ def generate_samples(
         for _ in range(_MAX_DEDUP_ATTEMPTS):
             slot_values = _sample_slots(scenario, rng)
             reply = rng.choice(reply_pool).format(**slot_values).strip()
-            normalized = " ".join(reply.lower().split())
+            tokens = _tokenize(reply)
+            normalized = " ".join(tokens)
+            if normalized in seen_replies:
+                continue
+            candidate_shingles = _shingles(tokens, normalized)
+            if _is_near_duplicate(candidate_shingles, seen_shingles, cfg.max_reply_similarity):
+                continue
             chosen_slot_values = slot_values
             chosen_reply = reply
-            if normalized not in seen_replies:
-                seen_replies.add(normalized)
-                break
+            seen_replies.add(normalized)
+            seen_shingles.append(candidate_shingles)
+            break
         else:
-            seen_replies.add(" ".join(chosen_reply.lower().split()))
+            raise RuntimeError(
+                f"Exhausted {_MAX_DEDUP_ATTEMPTS} deduplication attempts for "
+                f"topic={scenario.topic!r}, tone={tone!r} after generating "
+                f"{len(samples)}/{cfg.count} samples "
+                f"(max_reply_similarity={cfg.max_reply_similarity})."
+            )
 
         context = _render_context(scenario, chosen_slot_values, turns, rng)
         question = rng.choice(question_pool).format(**chosen_slot_values).strip()
