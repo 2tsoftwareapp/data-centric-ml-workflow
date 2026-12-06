@@ -179,15 +179,26 @@ def main(argv: Sequence[str] | None = None) -> int:
             import json
 
             existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            disk_matches = all(
+                (output_dir / f"{name}.jsonl").is_file()
+                and compute_file_sha256(output_dir / f"{name}.jsonl") == split_sha256[name]
+                for name in ("train", "val", "test")
+            )
             if (
                 existing_manifest.get("version") == config.version
                 and existing_manifest.get("source_sha256") == source_sha256
                 and existing_manifest.get("split_sha256") == split_sha256
+                and disk_matches
             ):
+                if changelog_path and not changelog_has_version(changelog_path, config.version):
+                    raise ValueError(
+                        f"Existing manifest at {manifest_path} matches checksums, "
+                        f"but {changelog_path} is missing entry for v{config.version}."
+                    )
                 return 0
             raise ValueError(
-                f"Existing manifest at {manifest_path} does not match computed checksums; "
-                "refusing to overwrite immutable version."
+                f"Existing snapshot at {output_dir} does not match computed checksums "
+                "(manifest or on-disk split files modified); refusing to overwrite immutable version."
             )
         counts = {
             "train": len(result.train),

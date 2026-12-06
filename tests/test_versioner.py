@@ -401,6 +401,44 @@ class TestCliEndToEnd:
                 == manifest["split_sha256"][name]
             )
 
+        # Idempotent rerun succeeds when on-disk files and manifest match.
+        assert (
+            cli_main(
+                [
+                    "--input",
+                    str(src),
+                    "--output-dir",
+                    str(out_dir),
+                    "--version",
+                    "1.0.0",
+                    "--seed",
+                    "42",
+                    "--idempotent",
+                ]
+            )
+            == 0
+        )
+
+        # Tampering with an on-disk split file makes --idempotent fail loudly.
+        with (out_dir / "train.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write("{}\n")
+        assert (
+            cli_main(
+                [
+                    "--input",
+                    str(src),
+                    "--output-dir",
+                    str(out_dir),
+                    "--version",
+                    "1.0.0",
+                    "--seed",
+                    "42",
+                    "--idempotent",
+                ]
+            )
+            == 1
+        )
+
     def test_cli_run_dvc_missing_binary_reports_clear_error(
         self,
         tmp_path: Path,
