@@ -290,3 +290,22 @@ def test_cli_exits_nonzero_on_malformed_jsonl(tmp_path: Path) -> None:
 
     assert proc.returncode != 0
     assert ":2:" in proc.stderr
+
+
+def test_committed_mvp_scored_dataset_matches_report() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    scored_path = repo_root / "examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl"
+    report_path = repo_root / "examples/vn-groupchat-mvp/scored/quality_report.json"
+
+    records = [
+        json.loads(line)
+        for line in scored_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert report["total"] == 750
+    assert report["threshold"] == 0.85
+    assert len(records) == report["kept"] == 602
+    assert 0.70 <= (report["kept"] / report["total"]) <= 0.90
+    assert all(rec["kept"] is True and rec["quality_score"] >= 0.85 for rec in records)
