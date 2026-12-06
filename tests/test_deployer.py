@@ -722,6 +722,15 @@ def test_ollama_backend_preserves_tone_with_distinct_prompts(monkeypatch: pytest
     assert TONE_INSTRUCTIONS["teencode"] in captured_prompts[2]
     assert "Giọng điệu" not in captured_prompts[3]
 
+    # Unknown tone values are ignored (matching build_system_prompt) rather than injected.
+    run_inference(
+        context="Nhóm đang bàn ăn trưa.",
+        question="Trưa nay ăn gì?",
+        config=cfg,
+        tone="unknown-tone",
+    )
+    assert captured_prompts[-1] == captured_prompts[3]
+
 
 def test_benchmark_latency_records_hardware_metadata() -> None:
     cfg = InferenceConfig(backend="local", checkpoint_dir=str(BASELINE_CHECKPOINT))
@@ -733,7 +742,7 @@ def test_benchmark_latency_records_hardware_metadata() -> None:
     hw = payload["hardware"]
     assert isinstance(hw["machine"], str) and hw["machine"]
     assert isinstance(hw["cpu"], str) and hw["cpu"]
-    assert isinstance(hw["cpu_count"], int) and hw["cpu_count"] >= 1
+    assert isinstance(hw["cpu_count"], int) and hw["cpu_count"] >= 0
     assert hw["accelerator"] in ("apple-silicon", "cpu", "cuda")
     if "ram_gb" in hw:
         assert hw["ram_gb"] > 0

@@ -68,8 +68,6 @@ def _format_ollama_prompt(context: str, question: str, tone: str | None = None) 
     norm_tone = tone.strip().lower() if isinstance(tone, str) and tone.strip() else None
     if norm_tone and norm_tone in TONE_INSTRUCTIONS:
         return f"Giọng điệu ({norm_tone}): {TONE_INSTRUCTIONS[norm_tone]}\n{user_turn}"
-    if norm_tone:
-        return f"Giọng điệu: {norm_tone}\n{user_turn}"
     return user_turn
 
 
@@ -78,7 +76,12 @@ def _collect_hardware_info() -> dict[str, Any]:
     machine = platform.machine() or "unknown"
     cpu = platform.processor() or machine
     sys_name = platform.system()
-    accelerator = "apple-silicon" if sys_name == "Darwin" and machine == "arm64" else "cpu"
+    if sys_name == "Darwin" and machine == "arm64":
+        accelerator = "apple-silicon"
+    elif shutil.which("nvidia-smi") is not None:
+        accelerator = "cuda"
+    else:
+        accelerator = "cpu"
 
     ram_gb: float | None = None
     if hasattr(os, "sysconf"):
