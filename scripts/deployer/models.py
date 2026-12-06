@@ -135,9 +135,10 @@ class LatencyReport:
     target_p95_ms: float
     passed_gate: bool
     platform: str
+    hardware: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "backend": self.backend,
             "model_type": self.model_type,
             "num_queries": self.num_queries,
@@ -149,3 +150,6 @@ class LatencyReport:
             "passed_gate": self.passed_gate,
             "platform": self.platform,
         }
+        if self.hardware is not None:
+            payload["hardware"] = self.hardware
+        return payload
