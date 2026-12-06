@@ -280,14 +280,29 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
     records = [json.loads(line) for line in lines]
 
     offenders: list[tuple[str, str, str]] = []
+    malformed_phrases = (
+        "bị không ",
+        "lên vé ",
+        "hôm sáng ",
+        "bị góc làm việc",
+        "bị bàn làm việc",
+        "bằng vé ",
+    )
+    malformed_hits: list[tuple[str, str, str]] = []
     for record in records:
         validate_record(record)
         assert 2 <= record["context_turns"] <= 5
         assert len(record["context"].split(" | ")) == record["context_turns"]
         for field_name in ("context", "question", "reply"):
-            for repeat in _find_consecutive_repeats(record[field_name]):
+            text_val = record[field_name]
+            for repeat in _find_consecutive_repeats(text_val):
                 offenders.append((record["id"], field_name, repeat))
+            lowered = text_val.lower()
+            for bad in malformed_phrases:
+                if bad in lowered:
+                    malformed_hits.append((record["id"], field_name, bad))
     assert offenders == [], f"Found consecutive repeated words in committed JSONL: {offenders[:10]}"
+    assert malformed_hits == [], f"Found malformed slot joins in committed JSONL: {malformed_hits[:10]}"
 
     collection_report = json.loads(report_path.read_text(encoding="utf-8"))
     assert collection_report["total"] == expected_count

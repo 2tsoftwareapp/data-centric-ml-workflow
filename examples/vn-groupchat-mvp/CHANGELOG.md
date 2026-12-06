@@ -18,16 +18,16 @@
 
 ## v1.1.0
 
-- **Note**: Dataset v1.1.0 (threshold 0.85) — scaled to 2,100 raw samples across 20 topics (1,488 kept). **Re-frozen test set:** `test.jsonl` was re-frozen once from `v1.0.0`'s 91-turn prototype split to reach the locked `>= 200`-turn floor (`222` turns), so `v1.0.0` and `v1.1.0` evaluation metrics are **not directly comparable**. Subsequent `v1.2.x` versions should pass `--frozen-test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl` to `scripts.versioner`.
-- **Source**: `examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl` (sha256: `e050044138ad5d21eee99a77a8db175d338b218780c15c71c5fd639e738f09a2`)
+- **Note**: Dataset v1.1.0 (threshold 0.85) — scaled to 2,100 raw samples across 20 topics (1,439 kept). **Re-frozen test set:** `test.jsonl` was re-frozen once from `v1.0.0`'s 91-turn prototype split to reach the locked `>= 200`-turn floor (`215` turns), so `v1.0.0` and `v1.1.0` evaluation metrics are **not directly comparable**. Subsequent `v1.2.x` versions should pass `--frozen-test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl` to `scripts.versioner`.
+- **Source**: `examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl` (sha256: `a8dc10d9d82542b6d3a4cfb17139b5ade9c13e2c2ad024dc53c5e5c48e424acd`)
 - **Stratify by**: `tone` | **Seed**: `42`
 - **Frozen test preserved**: `no`
-- **Counts**: total=1488, train=1042, val=224, test=222
+- **Counts**: total=1439, train=1008, val=216, test=215
 - **Split SHA-256**:
-  - `train.jsonl`: `1dc57b0cdb5feb919be8a5a009ace84bce6a9f4e2a21378aab10860a15f6e371`
-  - `val.jsonl`: `8020997379be2953be614367e0b7d96b9a5640b0a10e1103e0817bfd17c0debc`
-  - `test.jsonl`: `e786c99bb2b71c20ff0ecb4d0571fabba526d907eadf59e4d792e3f1e12d7055`
+  - `train.jsonl`: `eef37f391a81a886fd52072d728949be17dbf5be9b54b0e7545cf82fa5115bc2`
+  - `val.jsonl`: `f09a094bf31f1778543a6aa8090e3ac8d832befb4fc9f9217aaa0b89a9d53887`
+  - `test.jsonl`: `95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a`
 - **Tone distribution**:
-  - `train`: formal=344, informal=370, teencode=328
-  - `val`: formal=74, informal=79, teencode=71
-  - `test`: formal=73, informal=79, teencode=70
+  - `train`: formal=324, informal=352, teencode=332
+  - `val`: formal=69, informal=76, teencode=71
+  - `test`: formal=69, informal=75, teencode=71
