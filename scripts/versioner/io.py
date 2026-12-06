@@ -33,9 +33,9 @@ def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
 def write_jsonl(path: str | Path, records: Iterable[dict[str, Any]]) -> None:
     file_path = Path(path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
-    with file_path.open("w", encoding="utf-8") as handle:
+    with file_path.open("w", encoding="utf-8", newline="\n") as handle:
         for record in records:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            handle.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n")
 
 
 def write_manifest(path: str | Path, manifest: VersionManifest) -> None:

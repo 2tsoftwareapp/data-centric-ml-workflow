@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import subprocess
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -365,6 +367,40 @@ class TestCliEndToEnd:
         assert "Baseline v1.0.0 split" in changelog_text
         assert "Added 30 new samples while keeping v1.0.0 test frozen" in changelog_text
 
+    def test_cli_manifest_sha256_matches_raw_file_bytes(self, tmp_path: Path) -> None:
+        src = tmp_path / "scored.jsonl"
+        records = _make_records(per_tone=10)
+        # Write unsorted keys intentionally to verify source_sha256 hashes exact input bytes.
+        with src.open("w", encoding="utf-8", newline="\n") as handle:
+            for rec in records:
+                handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+        out_dir = tmp_path / "v1.0.0"
+        rc = cli_main(
+            [
+                "--input",
+                str(src),
+                "--output-dir",
+                str(out_dir),
+                "--version",
+                "1.0.0",
+                "--seed",
+                "42",
+            ]
+        )
+        assert rc == 0
+
+        manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+        assert (
+            hashlib.sha256(src.read_bytes()).hexdigest() == manifest["source_sha256"]
+        )
+        for name in ("train", "val", "test"):
+            split_file = out_dir / f"{name}.jsonl"
+            assert (
+                hashlib.sha256(split_file.read_bytes()).hexdigest()
+                == manifest["split_sha256"][name]
+            )
+
     def test_cli_run_dvc_missing_binary_reports_clear_error(
         self,
         tmp_path: Path,
@@ -390,3 +426,40 @@ class TestCliEndToEnd:
         assert rc == 1
         captured = capsys.readouterr()
         assert "pip install dvc" in captured.err
+        assert not (out_dir / "manifest.json").exists()
+        assert not out_dir.exists()
+
+    def test_cli_run_dvc_failure_cleans_up_written_files(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        src = tmp_path / "scored.jsonl"
+        write_jsonl(src, _make_records(per_tone=10))
+        out_dir = tmp_path / "v1.0.0"
+        changelog = tmp_path / "CHANGELOG.md"
+
+        monkeypatch.setattr("scripts.versioner.cli.shutil.which", lambda _: "/usr/bin/dvc")
+        monkeypatch.setattr(
+            "scripts.versioner.cli.subprocess.run",
+            lambda *args, **kwargs: subprocess.CompletedProcess(
+                args=args[0], returncode=1, stdout="", stderr="dvc add failed"
+            ),
+        )
+        rc = cli_main(
+            [
+                "--input",
+                str(src),
+                "--output-dir",
+                str(out_dir),
+                "--version",
+                "1.0.0",
+                "--changelog",
+                str(changelog),
+                "--run-dvc",
+            ]
+        )
+        assert rc == 1
+        assert not (out_dir / "manifest.json").exists()
+        assert not out_dir.exists()
+        assert not changelog.exists()

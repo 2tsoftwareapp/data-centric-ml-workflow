@@ -10,6 +10,7 @@ from pathlib import Path
 from .engine import (
     append_changelog,
     changelog_has_version,
+    compute_file_sha256,
     compute_records_sha256,
     compute_tone_distribution,
     split_dataset,
@@ -89,15 +90,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _run_dvc_add(output_dir: Path) -> None:
+def _resolve_dvc_binary() -> str:
     dvc_bin = shutil.which("dvc")
     if dvc_bin is None:
         raise RuntimeError(
             "DVC CLI ('dvc') is not installed or not on PATH. "
             "Install it with `pip install dvc` (or `brew install dvc`) and retry."
         )
+    return dvc_bin
+
+
+def _run_dvc_add(output_dir: Path, dvc_bin: str | None = None) -> None:
+    resolved_bin = dvc_bin or _resolve_dvc_binary()
     result = subprocess.run(
-        [dvc_bin, "add", str(output_dir)],
+        [resolved_bin, "add", str(output_dir)],
         capture_output=True,
         text=True,
         check=False,
@@ -121,6 +127,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             stratify_by=args.stratify_by,
         )
 
+        # Preflight checks before writing any files.
         output_dir = Path(args.output_dir)
         manifest_path = output_dir / "manifest.json"
         if manifest_path.exists():
@@ -129,18 +136,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "versioned dataset snapshots are immutable."
             )
 
-        if args.changelog and changelog_has_version(args.changelog, config.version):
+        changelog_path = Path(args.changelog) if args.changelog else None
+        if changelog_path and changelog_has_version(changelog_path, config.version):
             raise ValueError(
-                f"Version v{config.version} already exists in {args.changelog}; "
+                f"Version v{config.version} already exists in {changelog_path}; "
                 "dataset versions are immutable."
             )
+
+        dvc_bin = _resolve_dvc_binary() if args.run_dvc else None
 
         records = load_jsonl(args.input)
         frozen_records = load_jsonl(args.frozen_test) if args.frozen_test else None
 
         result = split_dataset(records, config, frozen_test_records=frozen_records)
 
-        source_sha256 = compute_records_sha256(records)
+        source_sha256 = compute_file_sha256(args.input)
         split_sha256 = {
             "train": compute_records_sha256(result.train),
             "val": compute_records_sha256(result.val),
@@ -171,16 +181,49 @@ def main(argv: Sequence[str] | None = None) -> int:
             note=args.note,
         )
 
-        write_jsonl(output_dir / "train.jsonl", result.train)
-        write_jsonl(output_dir / "val.jsonl", result.val)
-        write_jsonl(output_dir / "test.jsonl", result.test)
-        write_manifest(manifest_path, manifest)
+        dir_existed = output_dir.exists()
+        written_files: list[Path] = []
+        changelog_existed = changelog_path.exists() if changelog_path else False
+        changelog_backup = (
+            changelog_path.read_text(encoding="utf-8")
+            if changelog_path and changelog_existed
+            else None
+        )
+        changelog_written = False
 
-        if args.changelog:
-            append_changelog(Path(args.changelog), manifest)
+        try:
+            for filename, split_records in (
+                ("train.jsonl", result.train),
+                ("val.jsonl", result.val),
+                ("test.jsonl", result.test),
+            ):
+                target = output_dir / filename
+                write_jsonl(target, split_records)
+                written_files.append(target)
 
-        if args.run_dvc:
-            _run_dvc_add(output_dir)
+            write_manifest(manifest_path, manifest)
+            written_files.append(manifest_path)
+
+            if changelog_path:
+                append_changelog(changelog_path, manifest)
+                changelog_written = True
+
+            if args.run_dvc:
+                _run_dvc_add(output_dir, dvc_bin=dvc_bin)
+        except Exception:
+            for file_path in reversed(written_files):
+                file_path.unlink(missing_ok=True)
+            if not dir_existed and output_dir.exists():
+                try:
+                    output_dir.rmdir()
+                except OSError:
+                    pass
+            if changelog_written and changelog_path is not None:
+                if changelog_existed and changelog_backup is not None:
+                    changelog_path.write_text(changelog_backup, encoding="utf-8")
+                else:
+                    changelog_path.unlink(missing_ok=True)
+            raise
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

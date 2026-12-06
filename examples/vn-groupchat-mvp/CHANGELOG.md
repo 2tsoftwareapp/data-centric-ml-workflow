@@ -2,16 +2,16 @@
 
 ## v1.0.0
 
-- **Note**: Initial MVP dataset (602 scored Vietnamese group-chat samples, threshold 0.85)
-- **Source**: `examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl` (sha256: `e028aab59e5a0020aba155876342e3cb3d4b2e1b0cea7e779aaad50641e74527`)
+- **Note**: Initial MVP dataset (611 scored Vietnamese group-chat samples, threshold 0.85)
+- **Source**: `examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl` (sha256: `1ceca1de75f77969c8ec6f06d1db1c85e617da57572a14a97beacc3b56edce13`)
 - **Stratify by**: `tone` | **Seed**: `42`
 - **Frozen test preserved**: `no`
-- **Counts**: total=602, train=421, val=91, test=90
+- **Counts**: total=611, train=428, val=92, test=91
 - **Split SHA-256**:
-  - `train.jsonl`: `19d7da108be2df88e10fe013359a5a1eed9193c7630887dc914243a9da803c36`
-  - `val.jsonl`: `5979df3ca84ce983b80dc4e1c8e4d1523144b1bbd0216a5f9a938a08bd6f2b37`
-  - `test.jsonl`: `1b2268e4dbcd355195c01cbe34a7811a99240c15bc835e9e2343c02e7f3c8044`
+  - `train.jsonl`: `da4cb2c0f8dba385e74b5cd601d01e2fa329165daf45688aa071421f96504482`
+  - `val.jsonl`: `8ef8cf63536bccbbf9d9d84a8f712fbdc9ee376302d5236d84c05843e73372a1`
+  - `test.jsonl`: `56e74f0237a078b611995500a625e9b6a128fffcf1fb3d4b9c96ee9418ab8137`
 - **Tone distribution**:
-  - `train`: formal=138, informal=148, teencode=135
-  - `val`: formal=30, informal=32, teencode=29
-  - `test`: formal=29, informal=32, teencode=29
+  - `train`: formal=137, informal=155, teencode=136
+  - `val`: formal=30, informal=33, teencode=29
+  - `test`: formal=29, informal=33, teencode=29

@@ -21,7 +21,7 @@ python3 -m scripts.versioner \
   --output-dir examples/vn-groupchat-mvp/versions/v1.0.0 \
   --version 1.0.0 \
   --changelog examples/vn-groupchat-mvp/CHANGELOG.md \
-  --note "Initial MVP dataset (602 scored Vietnamese group-chat samples, threshold 0.85)" \
+  --note "Initial MVP dataset (611 scored Vietnamese group-chat samples, threshold 0.85)" \
   --seed 42
 ```
 
@@ -37,9 +37,17 @@ python3 -m scripts.versioner \
   --note "Added new high-quality batch"
 ```
 
-Optional DVC tracking (when `dvc` is installed):
-- Pass `--run-dvc` to invoke `dvc add <output-dir>` automatically.
-- Or run `dvc repro` using the repo-root `dvc.yaml` pipeline and configure a remote in `.dvc/config`.
+## DVC Remote Configuration (Optional)
+Small MVP artifacts in `dvc.yaml` use `cache: false` so they stay cleanly tracked in Git without DVC conflicts. When scaling to larger datasets with DVC caching:
+
+1. Install DVC (e.g., `pip install dvc` or `brew install dvc`).
+2. Configure a persistent remote (avoid ephemeral `/tmp` paths). See `.dvc/config` for templates, or run one of:
+   - S3: `dvc remote add -d s3store s3://your-bucket/data-centric-ml-workflow/dvc`
+   - GCS: `dvc remote add -d gcsstore gs://your-bucket/data-centric-ml-workflow/dvc`
+   - SSH: `dvc remote add -d sshstore ssh://user@your-host/srv/dvc/data-centric-ml-workflow`
+   - Persistent local directory: `dvc remote add -d localstore ~/dvc-storage/data-centric-ml-workflow`
+3. Switch the relevant `outs` in `dvc.yaml` from `cache: false` to `cache: true` (after removing them from Git tracking with `git rm --cached ...`), or pass `--run-dvc` to `scripts.versioner` to invoke `dvc add <output-dir>`.
+4. Run `dvc repro` and `dvc push` to sync versioned snapshots to remote storage.
 
 ## Rules
 - Datasets are immutable once versioned (`scripts/versioner` refuses to overwrite an existing `manifest.json` or duplicate changelog header).

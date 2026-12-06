@@ -1,16 +1,24 @@
+# Pipeline definition for the vn-groupchat-mvp dataset.
+# Note: Outputs below are marked `cache: false` so DVC does not conflict with
+# small MVP artifacts that are tracked directly in Git. When scaling to larger
+# datasets backed by remote DVC storage (see `.dvc/config`), remove these files
+# from Git (`git rm --cached ...`), set `cache: true` (or remove `cache: false`),
+# and push artifacts with `dvc push`.
 stages:
   generate:
     cmd: >-
       python3 -m scripts.generator
-      --count 600
+      --count 750
       --seed 42
       --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
       --report examples/vn-groupchat-mvp/raw/collection_report.json
     deps:
       - scripts/generator
     outs:
-      - examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
-      - examples/vn-groupchat-mvp/raw/collection_report.json
+      - examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl:
+          cache: false
+      - examples/vn-groupchat-mvp/raw/collection_report.json:
+          cache: false
 
   clean:
     cmd: >-
@@ -22,8 +30,10 @@ stages:
       - scripts/cleaner
       - examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
     outs:
-      - examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
-      - examples/vn-groupchat-mvp/processed/processing_report.json
+      - examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl:
+          cache: false
+      - examples/vn-groupchat-mvp/processed/processing_report.json:
+          cache: false
 
   score:
     cmd: >-
@@ -31,12 +41,13 @@ stages:
       --input examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
       --output examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
       --report examples/vn-groupchat-mvp/scored/quality_report.json
-      --threshold 0.70
+      --threshold 0.85
     deps:
       - scripts/scorer
       - examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
     outs:
-      - examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
+      - examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl:
+          cache: false
     metrics:
       - examples/vn-groupchat-mvp/scored/quality_report.json:
           cache: false
@@ -45,16 +56,20 @@ stages:
     cmd: >-
       python3 -m scripts.versioner
       --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
-      --output-dir examples/vn-groupchat-mvp/splits/v1.0.0
+      --output-dir examples/vn-groupchat-mvp/versions/v1.0.0
       --version 1.0.0
-      --changelog examples/vn-groupchat-mvp/splits/CHANGELOG.md
+      --changelog examples/vn-groupchat-mvp/CHANGELOG.md
       --seed 42
-      --note "Initial v1.0.0 stratified split"
+      --note "Initial MVP dataset (611 scored Vietnamese group-chat samples, threshold 0.85)"
     deps:
       - scripts/versioner
       - examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
     outs:
-      - examples/vn-groupchat-mvp/splits/v1.0.0/train.jsonl
-      - examples/vn-groupchat-mvp/splits/v1.0.0/val.jsonl
-      - examples/vn-groupchat-mvp/splits/v1.0.0/test.jsonl
-      - examples/vn-groupchat-mvp/splits/v1.0.0/manifest.json
+      - examples/vn-groupchat-mvp/versions/v1.0.0/train.jsonl:
+          cache: false
+      - examples/vn-groupchat-mvp/versions/v1.0.0/val.jsonl:
+          cache: false
+      - examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl:
+          cache: false
+      - examples/vn-groupchat-mvp/versions/v1.0.0/manifest.json:
+          cache: false

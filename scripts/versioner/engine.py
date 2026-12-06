@@ -181,6 +181,10 @@ def compute_records_sha256(records: Sequence[dict[str, Any]]) -> str:
     return hasher.hexdigest()
 
 
+def compute_file_sha256(path: Path | str) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 def compute_tone_distribution(
     records: Sequence[dict[str, Any]],
     field: str = "tone",
