@@ -332,18 +332,32 @@ def test_deployer_on_discard_policy(tmp_path: Path) -> None:
     assert "does not match target checkpoint" in mismatch_proc.stderr
 
 
-def test_check_dvc_lock_ignores_unpulled_outputs_but_flags_stale_lock() -> None:
-    from scripts.check_dvc_lock import find_stale
+def test_check_dvc_lock_ignores_unpulled_cached_outputs_but_flags_stale_lock() -> None:
+    from scripts.check_dvc_lock import cached_output_paths, find_stale
 
-    unpulled = {
-        "train": [{"changed outs": {"models/v1": "deleted"}}],
-        "evaluate": [{"changed deps": {"models/v1": "deleted"}}],
-    }
-    assert find_stale(unpulled) == []
+    params = load_params(_REPO_ROOT / "params.yaml")
+    dvc_doc = yaml.safe_load((_REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))
+    cached = cached_output_paths(dvc_doc, params)
+    model_dir = "examples/vn-groupchat-mvp/models/v{}-{}".format(
+        params["data"]["version"], params["train"]["backend"]
+    )
+    assert cached == {model_dir}
 
-    stale = {
-        "score": [{"changed deps": {"scripts/scorer": "modified"}}],
-        "train": [{"changed outs": {"models/v1": "deleted"}}],
+    # Real `dvc status --json` output on a fresh clone before `dvc pull`.
+    fresh_clone = {
+        "train": [{"changed outs": {model_dir: "not in cache"}}],
+        "evaluate": [{"changed deps": {model_dir: "not in cache"}}],
+        "deploy": [{"changed deps": {model_dir: "not in cache"}}],
     }
-    assert find_stale(stale) == ["score: changed deps scripts/scorer (modified)"]
-    assert find_stale({}) == []
+    assert find_stale(fresh_clone, cached) == []
+
+    modified_dep = {"score": [{"changed deps": {"scripts/scorer": "modified"}}]}
+    assert find_stale(modified_dep, cached) == ["score: changed deps scripts/scorer (modified)"]
+
+    deleted_git_tracked = {
+        "generate": [{"changed outs": {"examples/vn-groupchat-mvp/raw/collection_report.json": "deleted"}}]
+    }
+    assert find_stale(deleted_git_tracked, cached) == [
+        "generate: changed outs examples/vn-groupchat-mvp/raw/collection_report.json (deleted)"
+    ]
+    assert find_stale({}, cached) == []

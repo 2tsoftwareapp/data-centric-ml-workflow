@@ -1,18 +1,48 @@
 """Fail when `dvc.lock` is stale relative to code, params, or Git-tracked data.
 
-Reads `dvc status --json` from stdin. Entries reported as `deleted` are ignored
-because DVC-cached outputs (model checkpoints) are intentionally absent from a
-clone until `dvc pull` is run; every other difference means the lock file is stale.
+Reads `dvc status --json` from stdin. Outputs declared `cache: true` in
+`dvc.yaml` (model checkpoints) are exempt from `deleted` / `not in cache`
+because they are intentionally absent from a clone until `dvc pull` is run.
+Every other difference, including a missing Git-tracked (`cache: false`) file,
+means the lock file is stale.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
+from pathlib import Path
 from typing import Any
 
+from scripts.common.params import load_params
 
-def find_stale(status: dict[str, Any]) -> list[str]:
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_INTERP_RE = re.compile(r"\$\{([A-Za-z0-9_.-]+)\}")
+_ABSENT_STATES = frozenset({"deleted", "not in cache"})
+
+
+def cached_output_paths(dvc_doc: dict[str, Any], params: dict[str, Any]) -> set[str]:
+    def resolve(match: re.Match[str]) -> str:
+        value: Any = params
+        for part in match.group(1).split("."):
+            value = value[part]
+        return str(value)
+
+    cached: set[str] = set()
+    for stage in dvc_doc["stages"].values():
+        for out in stage.get("outs", []):
+            if isinstance(out, dict):
+                (path, opts), = out.items()
+                is_cached = (opts or {}).get("cache", True)
+            else:
+                path, is_cached = out, True
+            if is_cached:
+                cached.add(_INTERP_RE.sub(resolve, path))
+    return cached
+
+
+def find_stale(status: dict[str, Any], cached_paths: set[str]) -> list[str]:
     stale: list[str] = []
     for stage, entries in status.items():
         for entry in entries:
@@ -24,18 +54,22 @@ def find_stale(status: dict[str, Any]) -> list[str]:
                     stale.append(f"{stage}: {kind}")
                     continue
                 for path, state in changes.items():
-                    if state != "deleted":
-                        stale.append(f"{stage}: {kind} {path} ({state})")
+                    if state in _ABSENT_STATES and path in cached_paths:
+                        continue
+                    stale.append(f"{stage}: {kind} {path} ({state})")
     return stale
 
 
 def main() -> int:
+    import yaml
+
     try:
         status = json.load(sys.stdin)
     except json.JSONDecodeError as exc:
         print(f"Error: expected `dvc status --json` on stdin ({exc})", file=sys.stderr)
         return 1
-    stale = find_stale(status)
+    dvc_doc = yaml.safe_load((_REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))
+    stale = find_stale(status, cached_output_paths(dvc_doc, load_params()))
     if stale:
         print("dvc.lock is stale; run `dvc repro` and commit dvc.lock:", file=sys.stderr)
         for line in stale:

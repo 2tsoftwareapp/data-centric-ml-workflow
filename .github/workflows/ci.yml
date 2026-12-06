@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DVC_REMOTE_URL: ${{ secrets.DVC_REMOTE_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,12 +33,11 @@ jobs:
           python3 -m scripts.generator --count "$COUNT" --seed "$SEED" --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/raw/collection_report.json
           git diff --exit-code examples/vn-groupchat-mvp/raw/
       - name: Install DVC
-        run: python3 -m pip install "dvc>=3.0"
-      - name: Verify dvc.lock is not stale
-        run: dvc status --json | python3 -m scripts.check_dvc_lock
+        run: python3 -m pip install "dvc[s3,gs,ssh]>=3.0,<4"
       - name: Pull DVC-tracked artifacts (only when a remote secret is provided)
         if: ${{ env.DVC_REMOTE_URL != '' }}
         run: |
           dvc remote modify --local localstore url "$DVC_REMOTE_URL"
           dvc pull
-          dvc status
+      - name: Verify dvc.lock is not stale
+        run: dvc status --json | python3 -m scripts.check_dvc_lock

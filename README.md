@@ -124,14 +124,16 @@ python3 -m pytest tests/ -v
 ```
 
 ## Data & artifact workflow (DVC)
-Small, test-critical files (datasets, reports, deploy metadata) stay in Git. Large artifacts (model checkpoints such as `examples/vn-groupchat-mvp/models/v1.1.0-baseline`, and any GGUF files) are tracked by DVC with `cache: true` and stored in the remote configured in `.dvc/config` (default `localstore`, a persistent directory at `~/dvc-storage/data-centric-ml-workflow`, never `/tmp`).
+Small, test-critical files (datasets, reports, deploy metadata) stay in Git. Large artifacts (model checkpoints such as `examples/vn-groupchat-mvp/models/v1.1.0-baseline`) are tracked by DVC with `cache: true` and stored in the remote configured in `.dvc/config` (default `localstore`, a persistent directory at `~/dvc-storage/data-centric-ml-workflow`, never `/tmp`).
 
 ```bash
 python3 -m pip install dvc
-dvc pull          # restore model checkpoints after cloning
+dvc pull          # restore model checkpoints (requires a populated shared remote, see below)
 dvc repro         # re-run only stale stages
 dvc push          # upload new/updated artifacts, then commit dvc.lock
 ```
+
+The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. GGUF files are git-ignored but are not yet DVC pipeline outputs (planned with the real fine-tune in #22/#24).
 
 Point the remote at shared storage instead (S3/GCS/SSH) without editing the committed config:
 ```bash

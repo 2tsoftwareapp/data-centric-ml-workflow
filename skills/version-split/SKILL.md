@@ -52,10 +52,10 @@ python3 -m scripts.versioner \
 
 1. Install DVC (e.g., `pip install dvc` or `brew install dvc`).
 2. Configure a persistent remote (avoid ephemeral `/tmp` paths). See `.dvc/config` for templates, or run one of:
-   - S3: `dvc remote add -d s3store s3://your-bucket/data-centric-ml-workflow/dvc`
-   - GCS: `dvc remote add -d gcsstore gs://your-bucket/data-centric-ml-workflow/dvc`
-   - SSH: `dvc remote add -d sshstore ssh://user@your-host/srv/dvc/data-centric-ml-workflow`
-   - Persistent local directory: `dvc remote add -d localstore ~/dvc-storage/data-centric-ml-workflow`
+   - S3: `dvc remote modify --local localstore url s3://your-bucket/data-centric-ml-workflow/dvc`
+   - GCS: `dvc remote modify --local localstore url gs://your-bucket/data-centric-ml-workflow/dvc`
+   - SSH: `dvc remote modify --local localstore url ssh://user@your-host/srv/dvc/data-centric-ml-workflow`
+   - Persistent local directory: `dvc remote modify --local localstore url ~/dvc-storage/data-centric-ml-workflow`
 3. Switch the relevant `outs` in `dvc.yaml` from `cache: false` to `cache: true` (after removing them from Git tracking with `git rm --cached ...`), or pass `--run-dvc` to `scripts.versioner` to invoke `dvc add <output-dir>`.
 4. Run `dvc repro` and `dvc push` to sync versioned snapshots to remote storage.
 
