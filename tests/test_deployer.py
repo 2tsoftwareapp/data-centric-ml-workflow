@@ -146,6 +146,7 @@ class TestPackageModel:
             model_name="vn-groupchat-mvp",
             quantization="Q4_K_M",
             max_reply_chars=280,
+            force=True,
         )
         artifact = package_model(config)
 
@@ -220,6 +221,7 @@ class TestPackageModel:
                 output_dir=str(out_dir),
                 model_name="vn-groupchat-mvp",
                 quantization="F16",
+                force=True,
             )
         )
         syntax_check = subprocess.run(
@@ -351,7 +353,8 @@ class TestInferenceAndBenchmark:
 
         cmd = captured["cmd"]
         assert isinstance(cmd, list)
-        assert "-no-cnv" in cmd
+        assert "--single-turn" in cmd
+        assert "-no-cnv" not in cmd
         assert "--no-display-prompt" in cmd
         assert "-sys" in cmd
         assert cmd[cmd.index("-sys") + 1] == build_system_prompt("informal")
@@ -460,6 +463,7 @@ class TestCLI:
                 "vn-groupchat-mvp",
                 "--quantization",
                 "Q4_K_M",
+                "--force",
             ],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -612,6 +616,14 @@ class TestCLI:
             ),
             encoding="utf-8",
         )
+
+        with pytest.raises(ValueError, match="eval_report_path is required"):
+            package_model(
+                PackageConfig(
+                    checkpoint_dir=str(BASELINE_CHECKPOINT),
+                    output_dir=str(tmp_path / "out_no_eval"),
+                )
+            )
 
         with pytest.raises(FileNotFoundError, match="Evaluation report not found"):
             package_model(

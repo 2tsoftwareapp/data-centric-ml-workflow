@@ -147,7 +147,13 @@ def package_model(config: PackageConfig) -> PackageArtifact:
 
     promotion_decision: str | None = None
     checkpoint_mismatched = False
-    if config.eval_report_path is not None:
+    if config.eval_report_path is None:
+        if not config.force:
+            raise ValueError(
+                "eval_report_path is required to verify KEEP promotion decision; "
+                "pass --eval-report <path> or --force to override."
+            )
+    else:
         eval_path = Path(config.eval_report_path)
         if not eval_path.is_file():
             raise FileNotFoundError(f"Evaluation report not found: {eval_path}")
@@ -210,8 +216,11 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         "promotion_decision": promotion_decision,
         "forced": bool(
             config.force
-            and config.eval_report_path is not None
-            and (promotion_decision != "KEEP" or checkpoint_mismatched)
+            and (
+                config.eval_report_path is None
+                or promotion_decision != "KEEP"
+                or checkpoint_mismatched
+            )
         ),
         "generated_files": {
             "modelfile": str(modelfile_path),

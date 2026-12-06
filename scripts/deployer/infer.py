@@ -102,7 +102,7 @@ def _run_llama_cli(
     cmd = [executable, "-m", gguf_path]
     if system_prompt:
         cmd.extend(["-sys", system_prompt])
-    cmd.extend(["-p", prompt, "-n", "128", "-no-cnv", "--no-display-prompt"])
+    cmd.extend(["-p", prompt, "-n", "128", "--single-turn", "--no-display-prompt"])
 
     try:
         proc = subprocess.run(
