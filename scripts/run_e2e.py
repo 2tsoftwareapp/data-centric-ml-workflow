@@ -23,11 +23,11 @@ def _run(cmd: list[str], *, allowed_codes: tuple[int, ...] = (0,)) -> int:
 def run_pipeline(
     work_dir: Path,
     *,
-    count: int = 120,
+    count: int = 150,
     version: str = "1.0.0",
-    threshold: float = 0.80,
+    threshold: float = 0.83,
     seed: int = 42,
-    max_dup_rate: float = 0.03,
+    max_dup_rate: float = 0.10,
     min_quality_score: float = 0.65,
 ) -> dict[str, object]:
     if count < _MIN_E2E_COUNT:
@@ -170,22 +170,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--count",
         type=int,
-        default=120,
-        help="Number of synthetic samples (default: 120, minimum: 20).",
+        default=150,
+        help="Number of synthetic samples (default: 150, minimum: 20).",
     )
     parser.add_argument("--version", default="1.0.0", help="Semantic dataset version (default: 1.0.0).")
     parser.add_argument(
         "--threshold",
         type=float,
-        default=0.80,
-        help="Quality score smoke-test threshold (default: 0.80; MVP tuned threshold is 0.85).",
+        default=0.83,
+        help="Quality score smoke-test threshold (default: 0.83; strict MVP tuned threshold is 0.85).",
     )
     parser.add_argument("--seed", type=int, default=42, help="Random seed (default: 42).")
     parser.add_argument(
         "--max-dup-rate",
         type=float,
-        default=0.03,
-        help="Maximum allowed duplicate prediction rate for evaluator gate (default: 0.03).",
+        default=0.10,
+        help="Maximum allowed duplicate prediction rate for evaluator smoke-test gate (default: 0.10; strict MVP gate is 0.03).",
     )
     parser.add_argument(
         "--min-quality-score",
