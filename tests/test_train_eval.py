@@ -531,11 +531,11 @@ class TestEvaluator:
             EvalConfig(
                 checkpoint_dir=str(ckpt_dir),
                 test_path=str(test_path),
-                allow_unverified_test=True,
             )
         )
         assert report.test_sha256 == expected_sha
         assert report.frozen_test_verified is True
+        assert report.promotion.decision == "KEEP"
 
 
 class TestCLIEndToEnd:
