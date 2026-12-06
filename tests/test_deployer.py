@@ -744,6 +744,6 @@ def test_benchmark_latency_records_hardware_metadata() -> None:
     assert isinstance(hw["machine"], str) and hw["machine"]
     assert isinstance(hw["cpu"], str) and hw["cpu"]
     assert isinstance(hw["cpu_count"], int) and hw["cpu_count"] >= 0
-    assert hw["accelerator"] in ("apple-silicon", "cpu", "cuda")
+    assert hw["available_accelerator"] in ("apple-silicon", "cpu", "cuda")
     if "ram_gb" in hw:
         assert hw["ram_gb"] > 0

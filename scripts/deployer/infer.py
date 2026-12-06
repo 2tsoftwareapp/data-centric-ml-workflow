@@ -71,17 +71,48 @@ def _format_ollama_prompt(context: str, question: str, tone: str | None = None) 
     return user_turn
 
 
+def _detect_cpu_model(machine: str) -> str:
+    sys_name = platform.system()
+    if sys_name == "Linux":
+        cpuinfo = Path("/proc/cpuinfo")
+        if cpuinfo.is_file():
+            try:
+                for line in cpuinfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    if line.lower().startswith("model name"):
+                        _, _, value = line.partition(":")
+                        if value.strip():
+                            return value.strip()
+            except OSError:
+                pass
+    elif sys_name == "Darwin":
+        sysctl = shutil.which("sysctl")
+        if sysctl is not None:
+            try:
+                proc = subprocess.run(
+                    [sysctl, "-n", "machdep.cpu.brand_string"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=2,
+                )
+                if proc.returncode == 0 and proc.stdout.strip():
+                    return proc.stdout.strip()
+            except (OSError, subprocess.SubprocessError):
+                pass
+    return platform.processor() or machine
+
+
 def _collect_hardware_info() -> dict[str, Any]:
     """Collect pure-stdlib host CPU/RAM/accelerator metadata for latency reports."""
     machine = platform.machine() or "unknown"
-    cpu = platform.processor() or machine
+    cpu = _detect_cpu_model(machine)
     sys_name = platform.system()
     if sys_name == "Darwin" and machine == "arm64":
-        accelerator = "apple-silicon"
+        available_accelerator = "apple-silicon"
     elif shutil.which("nvidia-smi") is not None:
-        accelerator = "cuda"
+        available_accelerator = "cuda"
     else:
-        accelerator = "cpu"
+        available_accelerator = "cpu"
 
     ram_gb: float | None = None
     if hasattr(os, "sysconf"):
@@ -97,7 +128,7 @@ def _collect_hardware_info() -> dict[str, Any]:
         "machine": machine,
         "cpu": cpu,
         "cpu_count": os.cpu_count() or 0,
-        "accelerator": accelerator,
+        "available_accelerator": available_accelerator,
     }
     if ram_gb is not None:
         info["ram_gb"] = ram_gb
