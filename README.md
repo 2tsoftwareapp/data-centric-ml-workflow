@@ -105,13 +105,14 @@ examples/
 ```
 
 ## Quickstart (End-to-End Verification)
-Run the entire pipeline from synthetic data generation through deployment benchmarking in one command:
+Run the entire pipeline from synthetic data generation through deployment benchmarking into a fresh directory:
 ```bash
-python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e --count 120 --version 1.0.0 --threshold 0.80
+python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1 --count 120 --version 1.0.0 --threshold 0.80
 ```
 
-Run the full test suite:
+Install dev dependencies and run the full test suite:
 ```bash
+python3 -m pip install -r requirements-dev.txt
 python3 -m pytest tests/ -v
 ```
 

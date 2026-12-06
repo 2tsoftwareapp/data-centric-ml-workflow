@@ -21,7 +21,7 @@ This repo uses **pstack** (`PickleBoxer/pstack`, Lauren Tan / `@poteto`) alongsi
 3. **No low-quality data in training**: Filter and reject low-score samples before versioning or continue-training.
 4. **Reproducible snapshots**: Version datasets immutably with DVC + Git and record keep/discard decisions in a changelog.
 5. **Minimal, grounded changes**: Keep scripts and skills modular, avoid speculative abstractions, and match the planned layout in `README.md`.
-6. **PR-only workflow**: Never push directly to `main`. Always branch off `main` (or the parent stack branch), verify tests locally, and open a ready PR linked to its issue (`Closes #<N>`).
+6. **PR-only workflow**: Never push directly to `main`. Always branch off `main` (or the parent stack branch), verify tests locally, and open a ready PR linked to its issue (`Closes #<N>` — note that GitHub applies closing keywords only when merged into the default branch `main`, so stacked PRs close their issues once the stack merges to `main` or manually).
 
 ## Repository Layout
 
