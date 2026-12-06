@@ -343,16 +343,23 @@ def test_check_dvc_lock_ignores_unpulled_cached_outputs_but_flags_stale_lock() -
     )
     assert cached == {model_dir}
 
-    # Real `dvc status --json` output on a fresh clone before `dvc pull`.
+    # Real `dvc status --json` output on a fresh clone (DVC 3.67) before `dvc pull`.
     fresh_clone = {
         "train": [{"changed outs": {model_dir: "not in cache"}}],
-        "evaluate": [{"changed deps": {model_dir: "not in cache"}}],
-        "deploy": [{"changed deps": {model_dir: "not in cache"}}],
+        "evaluate": [{"changed deps": {model_dir: "deleted"}}],
+        "deploy": [{"changed deps": {model_dir: "deleted"}}],
     }
     assert find_stale(fresh_clone, cached) == []
 
     modified_dep = {"score": [{"changed deps": {"scripts/scorer": "modified"}}]}
     assert find_stale(modified_dep, cached) == ["score: changed deps scripts/scorer (modified)"]
+
+    modified_param = {
+        "score": [{"changed deps": {"params.yaml": {"data.threshold": "modified"}}}]
+    }
+    assert find_stale(modified_param, cached) == [
+        "score: changed deps params.yaml:data.threshold (modified)"
+    ]
 
     deleted_git_tracked = {
         "generate": [{"changed outs": {"examples/vn-groupchat-mvp/raw/collection_report.json": "deleted"}}]

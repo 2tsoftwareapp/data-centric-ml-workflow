@@ -54,7 +54,11 @@ def find_stale(status: dict[str, Any], cached_paths: set[str]) -> list[str]:
                     stale.append(f"{stage}: {kind}")
                     continue
                 for path, state in changes.items():
-                    if state in _ABSENT_STATES and path in cached_paths:
+                    if isinstance(state, dict):
+                        for param_key, param_state in state.items():
+                            stale.append(f"{stage}: {kind} {path}:{param_key} ({param_state})")
+                        continue
+                    if isinstance(state, str) and state in _ABSENT_STATES and path in cached_paths:
                         continue
                     stale.append(f"{stage}: {kind} {path} ({state})")
     return stale
