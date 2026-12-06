@@ -1,0 +1,4 @@
+# Ignore Python bytecode so DVC directory deps (`scripts/*`) stay deterministic across runs.
+__pycache__/
+*.py[cod]
+.pytest_cache/

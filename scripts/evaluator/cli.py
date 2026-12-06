@@ -76,6 +76,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow KEEP when frozen_test_verified is None (ad-hoc runs without manifest.json).",
     )
+    parser.add_argument(
+        "--no-fail-on-discard",
+        action="store_true",
+        help=(
+            "Exit 0 even when promotion.decision is DISCARD (still writes the report "
+            "and prints the DISCARD decision clearly to stderr; intended for DVC stages)."
+        ),
+    )
     return parser
 
 
@@ -109,4 +117,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    return 0 if report.promotion.decision == "KEEP" else 2
+    if report.promotion.decision == "KEEP":
+        return 0
+    if args.no_fail_on_discard:
+        reasons = "; ".join(report.promotion.reasons) or "gate check failed"
+        print(
+            f"[evaluator] Promotion decision: DISCARD ({reasons})",
+            file=sys.stderr,
+        )
+        return 0
+    return 2

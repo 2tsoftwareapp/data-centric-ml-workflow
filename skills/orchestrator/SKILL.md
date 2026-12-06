@@ -13,11 +13,19 @@ You are guiding the end-to-end data-centric ML pipeline.
 - Deciding whether to collect, clean, score, version, train, evaluate, or deploy
 
 ## Smoke-test end-to-end command
-To run a fast smoke-test across all stages into a fresh workspace (uses `scripts/run_e2e.py` defaults `--count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10`; production/MVP promotion uses the stricter `750` / `0.85` / `0.03` gates in the stage table below):
+To run a fast smoke-test across all stages into a fresh workspace (`scripts/run_e2e.py` loads smoke-test defaults `--count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10` from `params.yaml`; full DVC reproduction via `dvc repro` uses the stricter `params.yaml` scorer `--threshold 0.85` and evaluator `--max-dup-rate 0.03` gates):
 
 ```bash
 python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
 ```
+
+Or reproduce the full committed MVP pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) via DVC:
+
+```bash
+dvc repro
+```
+
+> Note: `dvc repro` exiting `0` does **not** imply `KEEP`. The `evaluate` stage passes `--no-fail-on-discard` so DVC records `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json`, and `deploy` uses `deploy.on_discard: allow-baseline` to benchmark the committed TF-IDF baseline (while still failing on any non-baseline `DISCARD` model). Always inspect `promotion.decision` in `eval/v<version>-eval.json` before promoting.
 
 ## Stage-by-stage flow (follow in order, stop when blocked)
 

@@ -6,6 +6,7 @@ from typing import Any
 
 VALID_QUANTIZATIONS: tuple[str, ...] = ("Q4_K_M", "Q5_K_M", "Q8_0", "F16")
 VALID_BACKENDS: tuple[str, ...] = ("local", "ollama", "llama-cli")
+VALID_ON_DISCARD_POLICIES: tuple[str, ...] = ("fail", "allow-baseline", "force")
 BACKEND_MODEL_TYPES: dict[str, str] = {
     "local": "baseline-tfidf-lookup",
     "ollama": "gguf-ollama",
@@ -42,6 +43,7 @@ class PackageConfig:
     max_reply_chars: int = 300
     eval_report_path: str | None = None
     force: bool = False
+    on_discard: str = "fail"
 
     def __post_init__(self) -> None:
         _validate_non_empty_str(self.checkpoint_dir, "checkpoint_dir")
@@ -50,6 +52,10 @@ class PackageConfig:
         if self.quantization not in VALID_QUANTIZATIONS:
             raise ValueError(
                 f"quantization must be one of {VALID_QUANTIZATIONS}, got {self.quantization!r}"
+            )
+        if self.on_discard not in VALID_ON_DISCARD_POLICIES:
+            raise ValueError(
+                f"on_discard must be one of {VALID_ON_DISCARD_POLICIES}, got {self.on_discard!r}"
             )
         _validate_max_reply_chars(self.max_reply_chars)
 

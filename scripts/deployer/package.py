@@ -145,8 +145,10 @@ def package_model(config: PackageConfig) -> PackageArtifact:
             "output_dir must be distinct from and outside checkpoint_dir to preserve source checkpoint"
         )
 
+    checkpoint_meta = _read_checkpoint_meta(checkpoint_dir)
     promotion_decision: str | None = None
     checkpoint_mismatched = False
+    discard_overridden = False
     if config.eval_report_path is None:
         if not config.force:
             raise ValueError(
@@ -178,11 +180,22 @@ def package_model(config: PackageConfig) -> PackageArtifact:
 
         promo = eval_data.get("promotion")
         promotion_decision = promo.get("decision") if isinstance(promo, dict) else None
-        if promotion_decision != "KEEP" and not config.force:
-            raise ValueError(
-                f"Refusing to package checkpoint with promotion decision {promotion_decision!r} "
-                f"(from {eval_path}); pass --force to override."
+        if promotion_decision != "KEEP":
+            allow_by_policy = (
+                config.force
+                or config.on_discard == "force"
+                or (
+                    config.on_discard == "allow-baseline"
+                    and checkpoint_meta.get("backend") == "baseline"
+                )
             )
+            if not allow_by_policy:
+                raise ValueError(
+                    f"Refusing to package checkpoint with promotion decision {promotion_decision!r} "
+                    f"(from {eval_path}, backend={checkpoint_meta.get('backend')!r}); "
+                    "pass --force to override."
+                )
+            discard_overridden = True
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -202,7 +215,6 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH,
     )
 
-    checkpoint_meta = _read_checkpoint_meta(checkpoint_dir)
     source_files = sorted(p.name for p in checkpoint_dir.iterdir() if p.is_file())
     manifest_payload: dict[str, Any] = {
         "model_name": config.model_name,
@@ -215,11 +227,14 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         "eval_report_path": config.eval_report_path,
         "promotion_decision": promotion_decision,
         "forced": bool(
-            config.force
-            and (
-                config.eval_report_path is None
-                or promotion_decision != "KEEP"
-                or checkpoint_mismatched
+            discard_overridden
+            or (
+                config.force
+                and (
+                    config.eval_report_path is None
+                    or promotion_decision != "KEEP"
+                    or checkpoint_mismatched
+                )
             )
         ),
         "generated_files": {

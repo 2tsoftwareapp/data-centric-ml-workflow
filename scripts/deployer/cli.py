@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from .infer import benchmark_latency, run_inference
-from .models import VALID_BACKENDS, VALID_QUANTIZATIONS, InferenceConfig, PackageConfig
+from .models import (
+    VALID_BACKENDS,
+    VALID_ON_DISCARD_POLICIES,
+    VALID_QUANTIZATIONS,
+    InferenceConfig,
+    PackageConfig,
+)
 from .package import package_model
 
 
@@ -80,6 +86,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Allow packaging even if --eval-report decision is not KEEP.",
+    )
+    pkg_parser.add_argument(
+        "--on-discard",
+        choices=VALID_ON_DISCARD_POLICIES,
+        default="fail",
+        help=(
+            "Behavior when --eval-report decision is DISCARD: 'fail' (default), "
+            "'allow-baseline' (only allow baseline checkpoints), or 'force'."
+        ),
     )
 
     demo_parser = subparsers.add_parser(
@@ -200,8 +215,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 max_reply_chars=args.max_reply_chars,
                 eval_report_path=args.eval_report,
                 force=args.force,
+                on_discard=args.on_discard,
             )
             artifact = package_model(pkg_config)
+            if args.eval_report:
+                eval_payload = json.loads(Path(args.eval_report).read_text(encoding="utf-8"))
+                promo = eval_payload.get("promotion") if isinstance(eval_payload, dict) else None
+                decision = promo.get("decision") if isinstance(promo, dict) else None
+                if decision != "KEEP":
+                    print(
+                        f"[deployer] WARNING: packaged checkpoint despite promotion.decision={decision!r} "
+                        f"(from {args.eval_report}, on_discard={args.on_discard!r}, force={args.force}).",
+                        file=sys.stderr,
+                    )
             print(json.dumps(artifact.to_dict(), ensure_ascii=False, indent=2))
         elif args.command == "demo":
             infer_config = InferenceConfig(

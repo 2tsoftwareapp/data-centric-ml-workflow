@@ -105,9 +105,16 @@ examples/
 ```
 
 ## Quickstart (End-to-End Verification)
-Run the entire pipeline from synthetic data generation through deployment benchmarking into a fresh directory (defaults to smoke-test bounds `--count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10`; see Known limitations below for strict MVP settings):
+Run the entire pipeline from synthetic data generation through deployment benchmarking into a fresh directory (`scripts/run_e2e.py` reads smoke-test defaults from `params.yaml`; see Known limitations below for strict MVP settings):
 ```bash
 python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
+```
+
+Or reproduce the full 7-stage DVC pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) from `params.yaml` and `dvc.yaml` (install DVC first if not already available):
+```bash
+python3 -m pip install dvc
+dvc dag
+dvc repro
 ```
 
 Install dev dependencies and run the full test suite:
@@ -128,7 +135,7 @@ python3 -m pytest tests/ -v
 - **GGUF / Ollama packaging (#24):** `convert_and_quantize.sh` requires a merged Hugging Face checkpoint exported from `--backend unsloth`; `--backend local` benchmarks the TF-IDF baseline lookup (`model_type: "baseline-tfidf-lookup"`).
 - **Frozen test set size (#20):** The committed `v1.0.0` MVP test split contains 91 turns; scale to `>= 200` frozen turns before a production promotion per `examples/vn-groupchat-mvp/README.md`.
 - **Bridge evaluation in E2E (#23):** `scripts/run_e2e.py` currently evaluates a standalone baseline without `--baseline-checkpoint`; pairwise bridge win-rate (`>= 55%`) is exercised in `scripts/evaluator` and `tests/test_train_eval.py` once a prior checkpoint exists.
-- **DVC pipeline completeness and remote reproducibility (#19, #21):** `dvc.yaml` currently covers data stages (`collect` → `version`) with a local remote; adding shared `params.yaml`, train/eval/deploy stages, and a persistent remote with CI verification is tracked in #19 and #21.
+- **DVC remote reproducibility (#21):** `params.yaml` and `dvc.yaml` cover all 7 stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`), while `.dvc/config` currently has no active remote configured yet (only commented templates); configuring a persistent remote with CI verification is tracked in #21.
 
 ## Tech Stack
 - Data versioning: DVC + Git
