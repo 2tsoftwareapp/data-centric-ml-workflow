@@ -2,3 +2,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 *.gguf
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+.dvc/cache/

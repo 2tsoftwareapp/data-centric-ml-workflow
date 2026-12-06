@@ -330,3 +330,20 @@ def test_deployer_on_discard_policy(tmp_path: Path) -> None:
     )
     assert mismatch_proc.returncode == 1
     assert "does not match target checkpoint" in mismatch_proc.stderr
+
+
+def test_check_dvc_lock_ignores_unpulled_outputs_but_flags_stale_lock() -> None:
+    from scripts.check_dvc_lock import find_stale
+
+    unpulled = {
+        "train": [{"changed outs": {"models/v1": "deleted"}}],
+        "evaluate": [{"changed deps": {"models/v1": "deleted"}}],
+    }
+    assert find_stale(unpulled) == []
+
+    stale = {
+        "score": [{"changed deps": {"scripts/scorer": "modified"}}],
+        "train": [{"changed outs": {"models/v1": "deleted"}}],
+    }
+    assert find_stale(stale) == ["score: changed deps scripts/scorer (modified)"]
+    assert find_stale({}) == []
