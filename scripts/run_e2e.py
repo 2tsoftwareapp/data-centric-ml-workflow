@@ -337,6 +337,11 @@ def run_bridge_pipeline(
     _run([py, "-m", "scripts.cleaner", "--input", str(v2_batch_raw), "--output", str(v2_batch_clean), "--report", str(v2_batch_clean_report)])
     _run([py, "-m", "scripts.scorer", "--input", str(v2_batch_clean), "--output", str(v2_batch_scored), "--report", str(v2_batch_score_report), "--threshold", str(threshold)])
     v2_kept_count = json.loads(v2_batch_score_report.read_text(encoding="utf-8"))["kept"]
+    if v2_kept_count == 0:
+        raise ValueError(
+            f"bridge batch produced no kept samples at threshold {threshold}; "
+            f"cannot create candidate version v{next_version}"
+        )
 
     # Version v(N+1) from the new scored batch while preserving v(N)'s frozen test set;
     # prior v(N) training records enter v(N+1) training through the trainer's replay buffer.
