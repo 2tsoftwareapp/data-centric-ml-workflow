@@ -45,6 +45,10 @@ python3 -m scripts.deployer benchmark \
   --target-p95-ms 1500
 ```
 
+## Backend Notes
+- `convert_and_quantize.sh` requires a **merged Hugging Face checkpoint** (exported from `--backend unsloth`, e.g. via `model.save_pretrained_merged(..., save_method="merged_16bit")`). The generated script checks for incompatible TF-IDF baseline or unmerged LoRA adapter checkpoints before calling `convert_hf_to_gguf.py`.
+- `--backend local` runs the lightweight TF-IDF baseline checkpoint for fast local/CI demos and records `"model_type": "baseline-tfidf-lookup"` in `latency_report.json` (while `--backend ollama` and `--backend llama-cli` record `"gguf-ollama"` and `"gguf-llama-cli"`).
+
 ## Rules
 - Measure latency directly on the actual target stack before reporting numbers.
 - Enforce reply length constraints (`max_reply_chars = 300`) at the inference boundary.
@@ -52,5 +56,5 @@ python3 -m scripts.deployer benchmark \
 
 ## Output
 - Packaging artifacts (`Modelfile`, `convert_and_quantize.sh`, `deploy_manifest.json`)
-- Measured latency report (`latency_report.json` with `p50_ms`, `p95_ms`, `mean_ms`, `passed_gate`, and `platform`)
+- Measured latency report (`latency_report.json` with `backend`, `model_type`, `p50_ms`, `p95_ms`, `mean_ms`, `passed_gate`, and `platform`)
 - Runnable demo CLI

@@ -22,6 +22,7 @@ from scripts.deployer import (
     run_inference,
 )
 from scripts.deployer.cli import main as deployer_main
+from scripts.trainer.backends import DEFAULT_SYSTEM_PROMPT, build_system_prompt
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BASELINE_CHECKPOINT = (
@@ -117,6 +118,15 @@ class TestConfigValidation:
                 max_reply_chars=10,
             )
 
+    @pytest.mark.parametrize("timeout_sec", [0, -1.5, True, float("nan"), float("inf")])
+    def test_inference_config_rejects_invalid_timeout_sec(self, timeout_sec: float) -> None:
+        with pytest.raises(ValueError, match="timeout_sec"):
+            InferenceConfig(
+                backend="local",
+                checkpoint_dir=str(BASELINE_CHECKPOINT),
+                timeout_sec=timeout_sec,
+            )
+
 
 class TestPackageModel:
     def test_package_model_writes_artifacts_without_modifying_checkpoint(
@@ -153,7 +163,7 @@ class TestPackageModel:
         modelfile_text = modelfile.read_text(encoding="utf-8")
         assert "FROM ./vn-groupchat-mvp-Q4_K_M.gguf" in modelfile_text
         assert "SYSTEM" in modelfile_text
-        assert "tiếng Việt" in modelfile_text
+        assert DEFAULT_SYSTEM_PROMPT in modelfile_text
         assert "PARAMETER temperature 0.4" in modelfile_text
         assert "PARAMETER num_predict 128" in modelfile_text
 
@@ -161,6 +171,8 @@ class TestPackageModel:
         assert "convert_hf_to_gguf.py" in script_text
         assert "llama-quantize" in script_text
         assert "ollama create" in script_text
+        assert 'QUANT_GGUF="${OUT_DIR}/${MODEL_NAME}-${QUANTIZATION}.gguf"' in script_text
+        assert "save_pretrained_merged" in script_text
         assert os.access(script, os.X_OK)
 
         manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
@@ -186,6 +198,61 @@ class TestPackageModel:
         cfg = PackageConfig(checkpoint_dir=str(ckpt), output_dir=str(ckpt))
         with pytest.raises(ValueError, match="distinct"):
             package_model(cfg)
+
+    def test_package_model_refuses_subdirectory_of_checkpoint(self, tmp_path: Path) -> None:
+        ckpt = tmp_path / "ckpt"
+        ckpt.mkdir()
+        cfg = PackageConfig(checkpoint_dir=str(ckpt), output_dir=str(ckpt / "deploy"))
+        with pytest.raises(ValueError, match="outside checkpoint_dir"):
+            package_model(cfg)
+
+    def test_quantize_script_passes_bash_syntax_with_quotes_and_spaces(
+        self, tmp_path: Path
+    ) -> None:
+        ckpt = tmp_path / "ckpt 'quoted' \"dir\" space"
+        ckpt.mkdir()
+        (ckpt / "model.json").write_text("{}", encoding="utf-8")
+        out_dir = tmp_path / "out 'pkg' space"
+
+        artifact = package_model(
+            PackageConfig(
+                checkpoint_dir=str(ckpt),
+                output_dir=str(out_dir),
+                model_name="vn-groupchat-mvp",
+                quantization="F16",
+            )
+        )
+        syntax_check = subprocess.run(
+            ["bash", "-n", artifact.quantize_script_path],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert syntax_check.returncode == 0, syntax_check.stderr
+
+        # Preflight should reject TF-IDF baseline checkpoint before llama.cpp conversion.
+        run_baseline = subprocess.run(
+            ["bash", artifact.quantize_script_path],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert run_baseline.returncode == 1
+        assert "TF-IDF baseline checkpoint" in run_baseline.stderr
+
+        # Preflight should also reject unmerged LoRA adapter checkpoint.
+        lora_ckpt = tmp_path / "lora_ckpt"
+        lora_ckpt.mkdir()
+        (lora_ckpt / "adapter_config.json").write_text("{}", encoding="utf-8")
+        run_lora = subprocess.run(
+            ["bash", artifact.quantize_script_path],
+            env={**os.environ, "CHECKPOINT_DIR": str(lora_ckpt)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert run_lora.returncode == 1
+        assert "save_pretrained_merged" in run_lora.stderr
 
 
 class TestReplyConstraints:
@@ -251,23 +318,98 @@ class TestInferenceAndBenchmark:
             run_inference("ctx", "q?", cfg)
 
     def test_run_inference_llama_cli_mocked(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(
-            "scripts.deployer.infer.shutil.which", lambda name: f"/usr/local/bin/{name}"
-        )
-        monkeypatch.setattr(
-            "scripts.deployer.infer.subprocess.run",
-            lambda *args, **kwargs: SimpleNamespace(
+        captured: dict[str, object] = {}
+
+        def _fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+            captured["cmd"] = cmd
+            captured["kwargs"] = kwargs
+            return SimpleNamespace(
                 returncode=0,
                 stdout="Ok chốt lịch 12h20 nha mọi người!\n",
                 stderr="",
-            ),
+            )
+
+        monkeypatch.setattr(
+            "scripts.deployer.infer.shutil.which", lambda name: f"/usr/local/bin/{name}"
         )
-        cfg = InferenceConfig(backend="llama-cli", gguf_path="/tmp/model.gguf")
-        result = run_inference("Linh: Trưa nay ăn gì?", "12h20 ổn không?", cfg)
+        monkeypatch.setattr("scripts.deployer.infer.subprocess.run", _fake_run)
+        cfg = InferenceConfig(
+            backend="llama-cli",
+            gguf_path="/tmp/model.gguf",
+            timeout_sec=12.5,
+        )
+        result = run_inference(
+            "Linh: Trưa nay ăn gì?",
+            "12h20 ổn không?",
+            cfg,
+            tone="informal",
+        )
         assert result.backend == "llama-cli"
         assert result.reply == "Ok chốt lịch 12h20 nha mọi người!"
         assert result.truncated is False
         assert result.latency_ms >= 0.0
+
+        cmd = captured["cmd"]
+        assert isinstance(cmd, list)
+        assert "-no-cnv" in cmd
+        assert "--no-display-prompt" in cmd
+        prompt_arg = cmd[cmd.index("-p") + 1]
+        assert build_system_prompt("informal") in prompt_arg
+        assert "Phong cách:" not in prompt_arg
+        kwargs = captured["kwargs"]
+        assert isinstance(kwargs, dict)
+        assert kwargs["timeout"] == 12.5
+
+    @pytest.mark.parametrize(
+        ("backend", "extra_kwargs", "match_text"),
+        [
+            ("ollama", {"model_name": "vn-groupchat-mvp"}, "ollama run timed out"),
+            ("llama-cli", {"gguf_path": "/tmp/model.gguf"}, "llama-cli timed out"),
+        ],
+    )
+    def test_run_inference_timeout_raises_runtime_error(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        backend: str,
+        extra_kwargs: dict[str, str],
+        match_text: str,
+    ) -> None:
+        def _timeout_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+            raise subprocess.TimeoutExpired(cmd=cmd, timeout=float(kwargs["timeout"]))
+
+        monkeypatch.setattr(
+            "scripts.deployer.infer.shutil.which", lambda name: f"/usr/local/bin/{name}"
+        )
+        monkeypatch.setattr("scripts.deployer.infer.subprocess.run", _timeout_run)
+
+        cfg = InferenceConfig(backend=backend, timeout_sec=1.5, **extra_kwargs)
+        with pytest.raises(RuntimeError, match=match_text):
+            run_inference("ctx", "q?", cfg)
+
+    def test_benchmark_latency_runs_warmup_on_non_local_backend(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        llama_calls = 0
+
+        def _fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+            nonlocal llama_calls
+            if cmd and "llama-cli" in str(cmd[0]):
+                llama_calls += 1
+            return SimpleNamespace(returncode=0, stdout="Ok nha!\n", stderr="")
+
+        monkeypatch.setattr(
+            "scripts.deployer.infer.shutil.which", lambda name: f"/usr/local/bin/{name}"
+        )
+        monkeypatch.setattr("scripts.deployer.infer.subprocess.run", _fake_run)
+
+        queries = _load_test_queries(limit=3)
+        cfg = InferenceConfig(backend="llama-cli", gguf_path="/tmp/model.gguf")
+        report = benchmark_latency(queries=queries, config=cfg, target_p95_ms=1500.0)
+        assert llama_calls == 4  # 1 warm-up + 3 measured queries
+        assert report.num_queries == 3
+        assert report.backend == "llama-cli"
+        assert report.model_type == "gguf-llama-cli"
+        assert report.to_dict()["model_type"] == "gguf-llama-cli"
 
     def test_benchmark_latency_passes_gate(self) -> None:
         queries = _load_test_queries(limit=25)
@@ -278,6 +420,8 @@ class TestInferenceAndBenchmark:
         report = benchmark_latency(queries=queries, config=cfg, target_p95_ms=1500.0)
         assert isinstance(report, LatencyReport)
         assert report.backend == "local"
+        assert report.model_type == "baseline-tfidf-lookup"
+        assert report.to_dict()["model_type"] == "baseline-tfidf-lookup"
         assert report.num_queries == 25
         assert report.p50_ms > 0.0
         assert report.p50_ms <= report.p95_ms <= report.max_ms
@@ -382,9 +526,35 @@ class TestCLI:
         assert bench_proc.returncode == 0, bench_proc.stderr
         assert report_path.is_file()
         report_json = json.loads(report_path.read_text(encoding="utf-8"))
+        assert report_json["model_type"] == "baseline-tfidf-lookup"
         assert report_json["num_queries"] == 20
         assert report_json["passed_gate"] is True
         assert report_json["p95_ms"] < 1500.0
+
+    def test_cli_benchmark_refuses_output_inside_checkpoint(self, tmp_path: Path) -> None:
+        ckpt_copy = tmp_path / "checkpoint"
+        ckpt_copy.mkdir()
+        for fname in ("checkpoint_meta.json", "model.json"):
+            (ckpt_copy / fname).write_bytes((BASELINE_CHECKPOINT / fname).read_bytes())
+        before_hashes = _snapshot_dir_hashes(ckpt_copy)
+
+        rc = deployer_main(
+            [
+                "benchmark",
+                "--backend",
+                "local",
+                "--checkpoint",
+                str(ckpt_copy),
+                "--input",
+                str(TEST_DATASET),
+                "--output",
+                str(ckpt_copy / "model.json"),
+                "--limit",
+                "5",
+            ]
+        )
+        assert rc == 1
+        assert _snapshot_dir_hashes(ckpt_copy) == before_hashes
 
     def test_cli_returns_nonzero_on_error(self) -> None:
         rc = deployer_main(

@@ -209,6 +209,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "benchmark":
             if args.limit is not None and args.limit < 1:
                 raise ValueError(f"--limit must be >= 1, got {args.limit}")
+            out_path = Path(args.output)
+            if args.checkpoint:
+                resolved_out = out_path.resolve()
+                resolved_ckpt = Path(args.checkpoint).resolve()
+                if resolved_out == resolved_ckpt or resolved_ckpt in resolved_out.parents:
+                    raise ValueError(
+                        "benchmark --output must be outside --checkpoint to preserve source checkpoint"
+                    )
             infer_config = InferenceConfig(
                 backend=args.backend,
                 checkpoint_dir=args.checkpoint,
@@ -222,7 +230,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 config=infer_config,
                 target_p95_ms=args.target_p95_ms,
             )
-            out_path = Path(args.output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             with out_path.open("w", encoding="utf-8") as handle:
                 json.dump(report.to_dict(), handle, ensure_ascii=False, indent=2)

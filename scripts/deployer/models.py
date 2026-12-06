@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
 VALID_QUANTIZATIONS: tuple[str, ...] = ("Q4_K_M", "Q5_K_M", "Q8_0", "F16")
 VALID_BACKENDS: tuple[str, ...] = ("local", "ollama", "llama-cli")
+BACKEND_MODEL_TYPES: dict[str, str] = {
+    "local": "baseline-tfidf-lookup",
+    "ollama": "gguf-ollama",
+    "llama-cli": "gguf-llama-cli",
+}
 
 
 def _validate_non_empty_str(value: str | None, field_name: str) -> None:
@@ -15,6 +21,16 @@ def _validate_non_empty_str(value: str | None, field_name: str) -> None:
 def _validate_max_reply_chars(value: int) -> None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 20:
         raise ValueError(f"max_reply_chars must be an integer >= 20, got {value!r}")
+
+
+def _validate_timeout_sec(value: float) -> None:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise ValueError(f"timeout_sec must be a finite number > 0, got {value!r}")
 
 
 @dataclass(frozen=True)
@@ -65,6 +81,7 @@ class InferenceConfig:
     model_name: str | None = None
     gguf_path: str | None = None
     max_reply_chars: int = 300
+    timeout_sec: float = 30.0
 
     def __post_init__(self) -> None:
         if self.backend not in VALID_BACKENDS:
@@ -72,6 +89,7 @@ class InferenceConfig:
                 f"backend must be one of {VALID_BACKENDS}, got {self.backend!r}"
             )
         _validate_max_reply_chars(self.max_reply_chars)
+        _validate_timeout_sec(self.timeout_sec)
 
         if self.backend == "local":
             _validate_non_empty_str(self.checkpoint_dir, "checkpoint_dir")
@@ -100,6 +118,7 @@ class InferenceResult:
 @dataclass(frozen=True)
 class LatencyReport:
     backend: str
+    model_type: str
     num_queries: int
     p50_ms: float
     p95_ms: float
@@ -112,6 +131,7 @@ class LatencyReport:
     def to_dict(self) -> dict[str, Any]:
         return {
             "backend": self.backend,
+            "model_type": self.model_type,
             "num_queries": self.num_queries,
             "p50_ms": self.p50_ms,
             "p95_ms": self.p95_ms,

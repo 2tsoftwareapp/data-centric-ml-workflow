@@ -10,9 +10,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from scripts.trainer.backends import BaselineModel
+from scripts.trainer.backends import BaselineModel, build_system_prompt
 
-from .models import InferenceConfig, InferenceResult, LatencyReport
+from .models import BACKEND_MODEL_TYPES, InferenceConfig, InferenceResult, LatencyReport
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _MODEL_CACHE: dict[tuple[str, int], BaselineModel] = {}
@@ -53,48 +53,70 @@ def _load_cached_local_model(checkpoint_dir: str) -> BaselineModel:
 
 
 def _format_prompt(context: str, question: str, tone: str | None = None) -> str:
+    system_prompt = build_system_prompt(tone)
     parts: list[str] = []
     if context and context.strip():
         parts.append(f"Ngữ cảnh: {context.strip()}")
     if question and question.strip():
         parts.append(f"Câu hỏi: {question.strip()}")
-    if tone and tone.strip():
-        parts.append(f"Phong cách: {tone.strip()}")
-    return "\n".join(parts) if parts else "Hãy phản hồi tin nhắn trong nhóm."
+    user_content = "\n".join(parts) if parts else "Hãy phản hồi tin nhắn trong nhóm."
+    return f"{system_prompt}\n\n{user_content}"
 
 
-def _run_ollama(prompt: str, model_name: str) -> str:
+def _run_ollama(prompt: str, model_name: str, timeout_sec: float = 30.0) -> str:
     executable = shutil.which("ollama")
     if executable is None:
         raise RuntimeError(
             "ollama executable not found on PATH; install Ollama or use backend='local'"
         )
 
-    proc = subprocess.run(
-        [executable, "run", model_name, prompt],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [executable, "run", model_name, prompt],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout_sec,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"ollama run timed out after {timeout_sec}s for model '{model_name}'"
+        ) from exc
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout).strip()
         raise RuntimeError(f"ollama run failed (exit {proc.returncode}): {err}")
     return proc.stdout
 
 
-def _run_llama_cli(prompt: str, gguf_path: str) -> str:
+def _run_llama_cli(prompt: str, gguf_path: str, timeout_sec: float = 30.0) -> str:
     executable = shutil.which("llama-cli")
     if executable is None:
         raise RuntimeError(
             "llama-cli executable not found on PATH; install llama.cpp or use backend='local'"
         )
 
-    proc = subprocess.run(
-        [executable, "-m", gguf_path, "-p", prompt, "-n", "128"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [
+                executable,
+                "-m",
+                gguf_path,
+                "-p",
+                prompt,
+                "-n",
+                "128",
+                "-no-cnv",
+                "--no-display-prompt",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout_sec,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"llama-cli timed out after {timeout_sec}s for '{gguf_path}'"
+        ) from exc
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout).strip()
         raise RuntimeError(f"llama-cli failed (exit {proc.returncode}): {err}")
@@ -121,7 +143,7 @@ def run_inference(
         assert config.model_name is not None
         prompt = _format_prompt(context, question, tone)
         start = time.perf_counter()
-        raw_reply = _run_ollama(prompt, config.model_name)
+        raw_reply = _run_ollama(prompt, config.model_name, timeout_sec=config.timeout_sec)
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
         )
@@ -130,7 +152,7 @@ def run_inference(
         assert config.gguf_path is not None
         prompt = _format_prompt(context, question, tone)
         start = time.perf_counter()
-        raw_reply = _run_llama_cli(prompt, config.gguf_path)
+        raw_reply = _run_llama_cli(prompt, config.gguf_path, timeout_sec=config.timeout_sec)
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
         )
@@ -171,6 +193,14 @@ def _extract_field(record: dict[str, Any], keys: tuple[str, ...]) -> str:
     return ""
 
 
+def _extract_query_args(record: dict[str, Any]) -> tuple[str, str, str | None]:
+    context = _extract_field(record, ("context",))
+    question = _extract_field(record, ("question", "input", "prompt"))
+    raw_tone = record.get("tone")
+    tone = str(raw_tone).strip() if raw_tone is not None and str(raw_tone).strip() else None
+    return context, question, tone
+
+
 def benchmark_latency(
     queries: Sequence[dict[str, Any]],
     config: InferenceConfig,
@@ -182,15 +212,18 @@ def benchmark_latency(
     if isinstance(target_p95_ms, bool) or target_p95_ms <= 0:
         raise ValueError(f"target_p95_ms must be > 0, got {target_p95_ms!r}")
 
-    if config.backend == "local" and config.checkpoint_dir is not None:
-        _load_cached_local_model(config.checkpoint_dir)
+    # Perform 1 warm-up query (excluded from latency stats) for every backend.
+    warmup_context, warmup_question, warmup_tone = _extract_query_args(queries[0])
+    run_inference(
+        context=warmup_context,
+        question=warmup_question,
+        config=config,
+        tone=warmup_tone,
+    )
 
     latencies: list[float] = []
     for record in queries:
-        context = _extract_field(record, ("context",))
-        question = _extract_field(record, ("question", "input", "prompt"))
-        raw_tone = record.get("tone")
-        tone = str(raw_tone).strip() if raw_tone is not None and str(raw_tone).strip() else None
+        context, question, tone = _extract_query_args(record)
         result = run_inference(context=context, question=question, config=config, tone=tone)
         latencies.append(result.latency_ms)
 
@@ -201,6 +234,7 @@ def benchmark_latency(
 
     return LatencyReport(
         backend=config.backend,
+        model_type=BACKEND_MODEL_TYPES[config.backend],
         num_queries=len(latencies),
         p50_ms=p50_ms,
         p95_ms=p95_ms,
