@@ -47,8 +47,8 @@ python3 -m scripts.versioner \
   --note "Added new high-quality batch"
 ```
 
-## DVC Remote Configuration (Optional)
-Small MVP artifacts in `dvc.yaml` use `cache: false` so they stay cleanly tracked in Git without DVC conflicts. When scaling to larger datasets with DVC caching:
+## DVC Remote Configuration
+`.dvc/config` ships a persistent `localstore` remote (`~/dvc-storage/data-centric-ml-workflow`); model checkpoints use `cache: true` and are restored with `dvc pull`. Small MVP artifacts (datasets, reports) use `cache: false` and stay in Git so tests run without credentials. To use a shared remote or move more data under DVC caching:
 
 1. Install DVC (e.g., `pip install dvc` or `brew install dvc`).
 2. Configure a persistent remote (avoid ephemeral `/tmp` paths). See `.dvc/config` for templates, or run one of:
