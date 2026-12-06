@@ -2,7 +2,7 @@
 
 End-to-end workflow tools + modular agent skills for building high-quality, versioned training data and improving model performance in a measurable, reproducible way.
 
-> **Note**: The repository name is temporary. The tool is designed to be general-purpose and applicable to any domain or task. The Vietnamese group-chat text generation model is only the first MVP demo use-case.
+> **Note**: This is a general-purpose tool. The Vietnamese group-chat text generation model is only the first MVP demo use-case.
 
 ## Brief
 
@@ -28,10 +28,31 @@ Prove the pipeline works with a concrete, demanding use-case:
 - Small model (1.5B–3B), latency < 1–1.5s
 - Natural short replies that respect group context and tone
 
+## Using psstack (Agent Skills Framework)
+
+This project is designed to be built and operated with rigorous agent workflows. We recommend **psstack** (Lauren Tan / poteto's skill stack) for Claude Code, Cursor, Codex, etc.
+
+### Install psstack (Claude Code example)
+```bash
+# In Claude Code
+/plugin marketplace add psanders/psstack
+/plugin install ps@psstack
+```
+Or use community ports / skills.sh for other harnesses.
+
+### Recommended usage with this repo
+1. Clone this repo.
+2. Start a session and run `/ps:poteto-mode` (or equivalent router).
+3. Ask the agent to implement the next pipeline stage (e.g. "scaffold quality-score skill and script").
+4. Follow the playbook + principles (especially **Prove It Works** and verification skills).
+5. Keep skills and scripts versioned in this repo.
+
+See `skills/` for project-specific skills that agents can load alongside psstack.
+
 ## Detailed Plan
 
 ### 1. Define
-- Task + success metric (accuracy / F1 / loss / latency / preference win-rate / LLM-as-judge)
+- Task + success metric
 - Data schema + label rules + quality dimensions
 
 ### 2. Collect
@@ -44,18 +65,17 @@ Prove the pipeline works with a concrete, demanding use-case:
 
 ### 4. Version & Split
 - DVC + Git (immutable + changelog)
-- Semantic versioning (MAJOR on schema/label/distribution change)
-- Train / Val / Test split (no leakage)
+- Semantic versioning
+- Train / Val / Test split
 
 ### 5. Train
-- Initial train or continue-train
+- Initial or continue-train
 - Only accept new data if it improves the target metric
-- Replay / regularization to reduce forgetting when continuing
+- Replay to reduce forgetting
 
 ### 6. Evaluate
-- Same frozen test set across versions
-- Bridge runs
-- Keep or discard based on clear thresholds
+- Frozen test set + bridge runs
+- Keep or discard based on thresholds
 
 ### 7. Workflow Skills Structure
 ```
@@ -75,20 +95,20 @@ scripts/
   trainer/
   evaluator/
 examples/
-  vn-groupchat-mvp/   # first demo use-case
+  vn-groupchat-mvp/
 ```
 
 ## Next Steps
-- [ ] Scaffold general skill folders + SKILL.md templates
+- [ ] Scaffold skill folders + SKILL.md templates
 - [ ] Implement core quality scoring framework
-- [ ] Create first example (Vietnamese group-chat MVP data + train)
-- [ ] Set up evaluation harness (metric comparison between versions)
+- [ ] Create first example (Vietnamese group-chat MVP)
+- [ ] Set up evaluation harness
 
 ## Tech Stack
 - Data versioning: DVC + Git
-- Training: Unsloth, TRL, PEFT (or any framework)
-- Inference: llama.cpp, Ollama, GGUF (optional)
-- Orchestration: Agent skills
+- Training: Unsloth, TRL, PEFT
+- Inference: llama.cpp, Ollama, GGUF
+- Orchestration: Agent skills (psstack + custom skills)
 
 ---
-General-purpose data-centric ML workflow tool. First MVP demo: fast Vietnamese group-chat replies.
+General-purpose data-centric ML workflow tool.
