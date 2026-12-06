@@ -74,10 +74,14 @@ def test_pii_masking_replaces_email_phone_and_cccd_preserving_chat_numbers() -> 
     assert counts == {"email": 1, "phone": 3, "id_number": 2}
 
     id_variants, id_counts = mask_pii(
-        "căn cước 001203004567, CCCD số 0792 0300 1234, số CCCD: 0792.0300.1234"
+        "căn cước 001203004567, CCCD số 0792 0300 1234, số CCCD: 0792.0300.1234, "
+        "CCCD 001203004567 2 lần nha, CMND 12345678 9 người, thẻ 100000000 đồng, STK 0912345678"
     )
-    assert id_variants == "căn cước [ID], CCCD số [ID], số CCCD [ID]"
-    assert id_counts == {"id_number": 3}
+    assert id_variants == (
+        "căn cước [ID], CCCD số [ID], số CCCD [ID], "
+        "CCCD [ID] 2 lần nha, CMND 12345678 9 người, thẻ 100000000 đồng, STK [ID]"
+    )
+    assert id_counts == {"id_number": 5}
 
     records = [
         {
@@ -381,3 +385,35 @@ def test_cli_end_to_end_and_malformed_jsonl_failure(tmp_path: Path) -> None:
 
     assert bad_proc.returncode != 0
     assert ":2:" in bad_proc.stderr
+
+
+def test_emoji_only_replies_do_not_collide_as_exact_duplicates() -> None:
+    records = [
+        {"id": "e1", "context": "Nhóm tán gẫu.", "question": "Đi không?", "reply": "👍👍👍👍"},
+        {"id": "e2", "context": "Nhóm tán gẫu.", "question": "Ổn chứ?", "reply": "🎉🎉🎉🎉"},
+    ]
+    cleaned, report = clean_records(records)
+    assert len(cleaned) == 2
+    assert report.exact_duplicates_removed == 0
+
+
+def test_cli_handles_deeply_nested_json_without_traceback(tmp_path: Path) -> None:
+    deep_path = tmp_path / "deep.jsonl"
+    deep_path.write_text("[" * 5000 + "]" * 5000 + "\n", encoding="utf-8")
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.cleaner",
+            "--input",
+            str(deep_path),
+            "--output",
+            str(tmp_path / "deep_out.jsonl"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 1
+    assert "Error:" in proc.stderr
+    assert "Traceback" not in proc.stderr

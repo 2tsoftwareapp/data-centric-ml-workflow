@@ -9,12 +9,23 @@ from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD, shingles, tokenize
 _CONTROL_AND_ZERO_WIDTH_RE = re.compile(r"[\x00-\x08\x0e-\x1f\x7f\u00ad\u200b-\u200d\u2060\ufeff]")
 _WHITESPACE_RE = re.compile(r"\s+")
 
-# Order matters: phone must run before id_number; id_number requires a contextual label.
+# Order matters: labeled id_number runs before phone so `STK 0912345678` masks as `[ID]` not `[PHONE]`.
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "email",
         re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
         "[EMAIL]",
+    ),
+    (
+        "id_number",
+        re.compile(
+            r"(?i)\b("
+            r"(?:số\s+)?(?:cccd|cmnd|cmt|căn\s*cước(?:\s*công\s*dân)?|stk|tài\s*khoản)"
+            r"(?:\s+số)?"
+            r"|số\s+thẻ|thẻ\s+số"
+            r")\s*[:#-]?\s*(?:\d{9,16}|\d{3,4}(?:[\s.-]\d{3,4}){2,3})(?!\d)"
+        ),
+        r"\1 [ID]",
     ),
     (
         "phone",
@@ -26,16 +37,6 @@ PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
             r")(?!\d)"
         ),
         "[PHONE]",
-    ),
-    (
-        "id_number",
-        re.compile(
-            r"(?i)\b("
-            r"(?:số\s+)?(?:cccd|cmnd|cmt|căn\s*cước(?:\s*công\s*dân)?|stk|tài\s*khoản|thẻ)"
-            r"(?:\s+số)?"
-            r")\s*[:#-]?\s*\d(?:[\s.-]?\d){8,15}(?!\d)"
-        ),
-        r"\1 [ID]",
     ),
 )
 
