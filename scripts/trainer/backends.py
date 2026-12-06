@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import platform
 import random
 import re
 import subprocess
@@ -446,6 +447,37 @@ def _get_code_version() -> str | None:
     return version or None
 
 
+def _collect_hardware_info() -> dict[str, Any]:
+    """Capture host and optional CUDA GPU/VRAM telemetry for checkpoint provenance."""
+    info: dict[str, Any] = {
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "cuda_available": False,
+    }
+    if importlib.util.find_spec("torch") is None:
+        return info
+    try:
+        import torch  # type: ignore[import-not-found]
+    except ImportError:
+        return info
+    if not torch.cuda.is_available():
+        return info
+
+    device_idx = torch.cuda.current_device()
+    props = torch.cuda.get_device_properties(device_idx)
+    info["cuda_available"] = True
+    info["gpu_count"] = int(torch.cuda.device_count())
+    info["gpu_name"] = str(props.name)
+    info["vram_gb"] = round(float(props.total_memory) / (1024**3), 2)
+    try:
+        peak_bytes = float(torch.cuda.max_memory_allocated(device_idx))
+        if peak_bytes > 0.0:
+            info["peak_vram_gb"] = round(peak_bytes / (1024**3), 2)
+    except (AttributeError, RuntimeError):
+        pass
+    return info
+
+
 def _train_unsloth(
     config: TrainConfig,
     train_records: list[dict[str, Any]],
@@ -472,7 +504,7 @@ def _train_unsloth(
     if missing:
         raise RuntimeError(
             f"Unsloth backend requires optional GPU packages ({', '.join(missing)}). "
-            "Install them with: pip install unsloth trl peft datasets"
+            "Install them with: pip install -r requirements-train.txt"
         )
 
     from datasets import Dataset  # type: ignore[import-not-found]
@@ -556,6 +588,19 @@ def _train_unsloth(
     model.save_pretrained(str(out_path))
     tokenizer.save_pretrained(str(out_path))
 
+    if config.save_merged_dir is not None:
+        merged_path = Path(config.save_merged_dir)
+        if merged_path.resolve() == out_path.resolve():
+            raise ValueError(
+                "save_merged_dir must be distinct from output_dir to preserve the LoRA adapter"
+            )
+        merged_path.mkdir(parents=True, exist_ok=True)
+        model.save_pretrained_merged(
+            str(merged_path),
+            tokenizer,
+            save_method="merged_16bit",
+        )
+
     # Persist a compact replay buffer for future continue-training runs.
     replay_path = out_path / "replay_buffer.jsonl"
     with replay_path.open("w", encoding="utf-8") as handle:
@@ -635,6 +680,8 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         created_at=datetime.now(timezone.utc).isoformat(),
         artifact_files=tuple(artifacts),
         code_version=_get_code_version(),
+        hardware=_collect_hardware_info(),
+        merged_checkpoint_dir=config.save_merged_dir,
     )
 
     meta_path = out_dir / "checkpoint_meta.json"

@@ -28,6 +28,7 @@ class TrainConfig:
     replay_ratio: float = 0.1
     previous_checkpoint: str | None = None
     seed: int = 42
+    save_merged_dir: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.data_dir, str) or not self.data_dir.strip():
@@ -60,6 +61,13 @@ class TrainConfig:
             raise ValueError("previous_checkpoint must be None or a non-empty string")
         if not _is_valid_int(self.seed):
             raise ValueError(f"seed must be an integer, got {self.seed!r}")
+        if self.save_merged_dir is not None:
+            if not isinstance(self.save_merged_dir, str) or not self.save_merged_dir.strip():
+                raise ValueError("save_merged_dir must be None or a non-empty string")
+            if self.backend != "unsloth":
+                raise ValueError(
+                    "save_merged_dir is only supported with backend='unsloth'"
+                )
 
 
 @dataclass(frozen=True)
@@ -84,9 +92,11 @@ class TrainMetadata:
     created_at: str
     artifact_files: tuple[str, ...]
     code_version: str | None = None
+    hardware: dict[str, Any] | None = None
+    merged_checkpoint_dir: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "backend": self.backend,
             "base_model": self.base_model,
             "data_dir": self.data_dir,
@@ -108,3 +118,8 @@ class TrainMetadata:
             "created_at": self.created_at,
             "artifact_files": list(self.artifact_files),
         }
+        if self.hardware is not None:
+            payload["hardware"] = self.hardware
+        if self.merged_checkpoint_dir is not None:
+            payload["merged_checkpoint_dir"] = self.merged_checkpoint_dir
+        return payload

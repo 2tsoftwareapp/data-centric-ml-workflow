@@ -690,3 +690,66 @@ class TestCLIEndToEnd:
         assert mismatched.frozen_test_verified is False
         assert mismatched.promotion.decision == "DISCARD"
         assert any("frozen_test_verified is False" in r for r in mismatched.promotion.reasons)
+
+
+def test_collect_hardware_info_and_train_metadata_records_hardware(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    from scripts.trainer.backends import _collect_hardware_info
+
+    # Default local/CPU path always returns platform, python_version, and boolean cuda_available.
+    hw_default = _collect_hardware_info()
+    assert isinstance(hw_default["platform"], str) and hw_default["platform"]
+    assert isinstance(hw_default["python_version"], str) and hw_default["python_version"]
+    assert isinstance(hw_default["cuda_available"], bool)
+
+    # Mock CUDA GPU telemetry.
+    fake_props = types.SimpleNamespace(name="NVIDIA L4", total_memory=24 * (1024**3))
+    fake_cuda = types.SimpleNamespace(
+        is_available=lambda: True,
+        current_device=lambda: 0,
+        device_count=lambda: 1,
+        get_device_properties=lambda _idx: fake_props,
+        max_memory_allocated=lambda _idx: 6 * (1024**3),
+    )
+    fake_torch = types.SimpleNamespace(cuda=fake_cuda)
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: object() if name == "torch" else None)
+
+    hw_gpu = _collect_hardware_info()
+    assert hw_gpu["cuda_available"] is True
+    assert hw_gpu["gpu_name"] == "NVIDIA L4"
+    assert hw_gpu["gpu_count"] == 1
+    assert hw_gpu["vram_gb"] == 24.0
+    assert hw_gpu["peak_vram_gb"] == 6.0
+
+
+def test_save_merged_dir_validation_and_requirements_train() -> None:
+    with pytest.raises(ValueError, match="only supported with backend='unsloth'"):
+        TrainConfig(
+            data_dir="data",
+            output_dir="out",
+            backend="baseline",
+            save_merged_dir="out-merged",
+        )
+
+    with pytest.raises(ValueError, match="save_merged_dir"):
+        TrainConfig(
+            data_dir="data",
+            output_dir="out",
+            backend="unsloth",
+            save_merged_dir="   ",
+        )
+
+    cfg = TrainConfig(
+        data_dir="data",
+        output_dir="out",
+        backend="unsloth",
+        save_merged_dir="out-merged",
+    )
+    assert cfg.save_merged_dir == "out-merged"
+
+    req_path = Path(__file__).resolve().parents[1] / "requirements-train.txt"
+    assert req_path.is_file()
+    req_text = req_path.read_text(encoding="utf-8")
+    for pkg in ("torch", "transformers", "datasets", "peft", "trl", "unsloth"):
+        assert pkg in req_text
