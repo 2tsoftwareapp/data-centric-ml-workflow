@@ -76,6 +76,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=42,
         help="Random seed for deterministic training and replay sampling (default: 42).",
     )
+    parser.add_argument(
+        "--save-merged-dir",
+        default=None,
+        help=(
+            "Optional directory to also export a merged 16-bit Hugging Face checkpoint "
+            "(unsloth backend only; ready for scripts/deployer GGUF conversion)."
+        ),
+    )
     return parser
 
 
@@ -96,6 +104,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             replay_ratio=args.replay_ratio,
             previous_checkpoint=args.previous_checkpoint,
             seed=args.seed,
+            save_merged_dir=args.save_merged_dir,
         )
         metadata = train_model(config)
         print(json.dumps(metadata.to_dict(), ensure_ascii=False, indent=2))

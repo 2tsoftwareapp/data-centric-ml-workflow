@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import platform
 import random
 import re
 import subprocess
@@ -446,13 +447,40 @@ def _get_code_version() -> str | None:
     return version or None
 
 
+def _collect_hardware_info(*, include_gpu: bool = False) -> dict[str, Any]:
+    """Capture host and optional CUDA GPU/VRAM telemetry for checkpoint provenance."""
+    info: dict[str, Any] = {
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "cuda_available": False,
+    }
+    if not include_gpu or importlib.util.find_spec("torch") is None:
+        return info
+    try:
+        import torch  # type: ignore[import-not-found]
+        if not torch.cuda.is_available():
+            return info
+        device_idx = torch.cuda.current_device()
+        props = torch.cuda.get_device_properties(device_idx)
+        info["cuda_available"] = True
+        info["gpu_count"] = int(torch.cuda.device_count())
+        info["gpu_name"] = str(props.name)
+        info["vram_gb"] = round(float(props.total_memory) / (1024**3), 2)
+        peak_bytes = float(torch.cuda.max_memory_allocated(device_idx))
+        if peak_bytes > 0.0:
+            info["peak_vram_gb"] = round(peak_bytes / (1024**3), 2)
+    except Exception:
+        return info
+    return info
+
+
 def _train_unsloth(
     config: TrainConfig,
     train_records: list[dict[str, Any]],
     val_records: list[dict[str, Any]],
     replay_records: list[dict[str, Any]],
     excluded_records: Sequence[dict[str, Any]] | None = None,
-) -> tuple[int, list[str]]:
+) -> tuple[int, list[str], Any, Any]:
     has_existing_adapter = False
     if config.previous_checkpoint is not None:
         prev_dir = Path(config.previous_checkpoint)
@@ -472,7 +500,7 @@ def _train_unsloth(
     if missing:
         raise RuntimeError(
             f"Unsloth backend requires optional GPU packages ({', '.join(missing)}). "
-            "Install them with: pip install unsloth trl peft datasets"
+            "Install them with: pip install -r requirements-train.txt"
         )
 
     from datasets import Dataset  # type: ignore[import-not-found]
@@ -563,7 +591,7 @@ def _train_unsloth(
             handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     artifacts = sorted(p.name for p in out_path.iterdir() if p.is_file())
-    return len(selected_replay), artifacts
+    return len(selected_replay), artifacts, model, tokenizer
 
 
 def train_model(config: TrainConfig) -> TrainMetadata:
@@ -590,6 +618,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     out_dir = Path(config.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    unsloth_pair: tuple[Any, Any] | None = None
     if config.backend == "baseline":
         model = BaselineModel().fit(
             train_records=train_records,
@@ -602,44 +631,67 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         replay_used = model.replay_count
         artifacts = ["model.json", "checkpoint_meta.json"]
     elif config.backend == "unsloth":
-        replay_used, unsloth_artifacts = _train_unsloth(
+        replay_used, unsloth_artifacts, u_model, u_tokenizer = _train_unsloth(
             config=config,
             train_records=train_records,
             val_records=val_records,
             replay_records=replay_records,
             excluded_records=excluded_records,
         )
+        unsloth_pair = (u_model, u_tokenizer)
         artifacts = sorted(set(unsloth_artifacts) | {"checkpoint_meta.json"})
     else:
         raise ValueError(f"Unsupported backend: {config.backend!r}")
 
-    elapsed_sec = time.perf_counter() - start_time
-    metadata = TrainMetadata(
-        backend=config.backend,
-        base_model=config.base_model,
-        data_dir=str(config.data_dir),
-        output_dir=str(config.output_dir),
-        dataset_version=dataset_version,
-        train_samples=len(train_records),
-        val_samples=len(val_records),
-        replay_samples=replay_used,
-        total_effective_samples=len(train_records) + replay_used,
-        epochs=config.epochs,
-        learning_rate=config.learning_rate,
-        lora_r=config.lora_r,
-        max_seq_length=config.max_seq_length,
-        replay_ratio=config.replay_ratio,
-        previous_checkpoint=config.previous_checkpoint,
-        seed=config.seed,
-        training_time_sec=elapsed_sec,
-        created_at=datetime.now(timezone.utc).isoformat(),
-        artifact_files=tuple(artifacts),
-        code_version=_get_code_version(),
-    )
+    created_at = datetime.now(timezone.utc).isoformat()
+    code_version = _get_code_version()
 
+    def _build_meta(merged_dir: str | None) -> TrainMetadata:
+        return TrainMetadata(
+            backend=config.backend,
+            base_model=config.base_model,
+            data_dir=str(config.data_dir),
+            output_dir=str(config.output_dir),
+            dataset_version=dataset_version,
+            train_samples=len(train_records),
+            val_samples=len(val_records),
+            replay_samples=replay_used,
+            total_effective_samples=len(train_records) + replay_used,
+            epochs=config.epochs,
+            learning_rate=config.learning_rate,
+            lora_r=config.lora_r,
+            max_seq_length=config.max_seq_length,
+            replay_ratio=config.replay_ratio,
+            previous_checkpoint=config.previous_checkpoint,
+            seed=config.seed,
+            training_time_sec=time.perf_counter() - start_time,
+            created_at=created_at,
+            artifact_files=tuple(artifacts),
+            code_version=code_version,
+            hardware=_collect_hardware_info(include_gpu=(config.backend == "unsloth")),
+            merged_checkpoint_dir=merged_dir,
+        )
+
+    # Write checkpoint_meta.json before optional merged-16bit export so an OOM/disk
+    # error during merge never leaves the saved LoRA adapter without metadata.
     meta_path = out_dir / "checkpoint_meta.json"
+    metadata = _build_meta(merged_dir=None)
     with meta_path.open("w", encoding="utf-8") as handle:
         json.dump(metadata.to_dict(), handle, ensure_ascii=False, indent=2)
         handle.write("\n")
+
+    if config.save_merged_dir is not None and unsloth_pair is not None:
+        u_model, u_tokenizer = unsloth_pair
+        merged_path = Path(config.save_merged_dir)
+        merged_path.mkdir(parents=True, exist_ok=True)
+        u_model.save_pretrained_merged(
+            str(merged_path),
+            u_tokenizer,
+            save_method="merged_16bit",
+        )
+        metadata = _build_meta(merged_dir=config.save_merged_dir)
+        with meta_path.open("w", encoding="utf-8") as handle:
+            json.dump(metadata.to_dict(), handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
 
     return metadata

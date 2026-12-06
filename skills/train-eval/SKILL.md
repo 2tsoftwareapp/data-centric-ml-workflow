@@ -24,7 +24,33 @@ python3 -m scripts.trainer \
   --seed 42
 ```
 
-For GPU QLoRA fine-tuning (requires `pip install unsloth trl peft datasets`), pass `--backend unsloth --base-model Qwen/Qwen2.5-1.5B-Instruct --epochs 3`.
+For GPU QLoRA fine-tuning on an NVIDIA CUDA host (Colab, Kaggle, RunPod, or local CUDA GPU):
+
+```bash
+python3 -m pip install -r requirements-train.txt
+
+python3 -m scripts.trainer \
+  --data-dir examples/vn-groupchat-mvp/versions/v1.1.0 \
+  --output-dir examples/vn-groupchat-mvp/models/v1.1.0-unsloth \
+  --save-merged-dir examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged \
+  --backend unsloth \
+  --base-model Qwen/Qwen2.5-1.5B-Instruct \
+  --epochs 3 \
+  --learning-rate 2e-4 \
+  --lora-r 16 \
+  --max-seq-length 512 \
+  --seed 42
+
+python3 -m scripts.evaluator \
+  --checkpoint examples/vn-groupchat-mvp/models/v1.1.0-unsloth \
+  --baseline-checkpoint examples/vn-groupchat-mvp/models/v1.1.0-baseline \
+  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
+  --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-eval.json \
+  --max-p95-latency-ms 1500 \
+  --min-win-rate 0.55
+```
+
+`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`. Track and push GPU checkpoints via DVC (`dvc add examples/vn-groupchat-mvp/models/v1.1.0-unsloth examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
 
 Continue-train on a newer data version with a replay buffer:
 

@@ -690,3 +690,125 @@ class TestCLIEndToEnd:
         assert mismatched.frozen_test_verified is False
         assert mismatched.promotion.decision == "DISCARD"
         assert any("frozen_test_verified is False" in r for r in mismatched.promotion.reasons)
+
+
+def test_collect_hardware_info_and_train_metadata_records_hardware(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    from scripts.trainer.backends import _collect_hardware_info
+
+    # Default local/CPU path always returns platform, python_version, and boolean cuda_available.
+    hw_default = _collect_hardware_info()
+    assert isinstance(hw_default["platform"], str) and hw_default["platform"]
+    assert isinstance(hw_default["python_version"], str) and hw_default["python_version"]
+    assert isinstance(hw_default["cuda_available"], bool)
+
+    # Mock CUDA GPU telemetry.
+    fake_props = types.SimpleNamespace(name="NVIDIA L4", total_memory=24 * (1024**3))
+    fake_cuda = types.SimpleNamespace(
+        is_available=lambda: True,
+        current_device=lambda: 0,
+        device_count=lambda: 1,
+        get_device_properties=lambda _idx: fake_props,
+        max_memory_allocated=lambda _idx: 6 * (1024**3),
+    )
+    fake_torch = types.SimpleNamespace(cuda=fake_cuda)
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: object() if name == "torch" else None)
+
+    hw_cpu_only = _collect_hardware_info(include_gpu=False)
+    assert hw_cpu_only["cuda_available"] is False
+    assert "gpu_name" not in hw_cpu_only
+
+    hw_gpu = _collect_hardware_info(include_gpu=True)
+    assert hw_gpu["cuda_available"] is True
+    assert hw_gpu["gpu_name"] == "NVIDIA L4"
+    assert hw_gpu["gpu_count"] == 1
+    assert hw_gpu["vram_gb"] == 24.0
+    assert hw_gpu["peak_vram_gb"] == 6.0
+
+    # End-to-end baseline train_model records hardware in TrainMetadata and checkpoint_meta.json.
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    _write_jsonl(
+        data_dir / "train.jsonl",
+        [
+            {
+                "id": "hw-1",
+                "context": "Nhóm bàn ăn trưa.",
+                "question": "Trưa ăn gì?",
+                "reply": "Ăn cơm tấm ở quán đầu ngõ nhé.",
+                "tone": "informal",
+            }
+        ],
+    )
+    out_dir = tmp_path / "baseline_ckpt"
+    meta = train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(out_dir), backend="baseline"))
+    assert meta.hardware is not None
+    assert meta.hardware["cuda_available"] is False
+    saved_meta = json.loads((out_dir / "checkpoint_meta.json").read_text(encoding="utf-8"))
+    assert saved_meta["hardware"] == meta.hardware
+
+
+def test_save_merged_dir_validation_and_requirements_train(tmp_path: Path) -> None:
+    import re
+
+    with pytest.raises(ValueError, match="only supported with backend='unsloth'"):
+        TrainConfig(
+            data_dir="data",
+            output_dir="out",
+            backend="baseline",
+            save_merged_dir="out-merged",
+        )
+
+    with pytest.raises(ValueError, match="save_merged_dir"):
+        TrainConfig(
+            data_dir="data",
+            output_dir="out",
+            backend="unsloth",
+            save_merged_dir="   ",
+        )
+
+    out_dir = tmp_path / "lora_out"
+    with pytest.raises(ValueError, match="non-overlapping"):
+        TrainConfig(
+            data_dir="data",
+            output_dir=str(out_dir),
+            backend="unsloth",
+            save_merged_dir=str(out_dir),
+        )
+    with pytest.raises(ValueError, match="non-overlapping"):
+        TrainConfig(
+            data_dir="data",
+            output_dir=str(out_dir),
+            backend="unsloth",
+            save_merged_dir=str(out_dir / "nested_merged"),
+        )
+
+    cfg = TrainConfig(
+        data_dir="data",
+        output_dir=str(out_dir),
+        backend="unsloth",
+        save_merged_dir=str(tmp_path / "merged_out"),
+    )
+    assert cfg.save_merged_dir == str(tmp_path / "merged_out")
+
+    req_path = Path(__file__).resolve().parents[1] / "requirements-train.txt"
+    assert req_path.is_file()
+    declared: set[str] = set()
+    for raw_line in req_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        match = re.match(r"^([A-Za-z0-9_.-]+)", line)
+        assert match is not None, f"Unparseable requirement line: {raw_line!r}"
+        declared.add(match.group(1).lower())
+    assert declared == {
+        "torch",
+        "transformers",
+        "datasets",
+        "peft",
+        "trl",
+        "accelerate",
+        "bitsandbytes",
+        "unsloth",
+    }
