@@ -6,25 +6,65 @@ description: Train or continue-train a model on the versioned dataset, evaluate 
 # Train & Evaluate Skill
 
 ## When to use
-After a new data version has been created and split.
+After `skills/version-split` has created an immutable dataset version (`train.jsonl`, `val.jsonl`, `test.jsonl`, `manifest.json`).
 
-## Steps
-1. Load the correct data version (train/val/test).
-2. Train from scratch or continue from previous checkpoint.
-3. Use replay buffer if continuing training.
-4. Evaluate on the frozen test set.
-5. Run bridge evaluation (old model on new data, new model on old data).
-6. Measure secondary metrics (latency if relevant).
-7. Compare against previous best version.
-8. Decide: Keep or Discard.
+## Implementation
+- Training package: `scripts/trainer/` (`python3 -m scripts.trainer`), supporting `--backend baseline` (pure Python stdlib, runnable in CI without a GPU) and `--backend unsloth` (Unsloth QLoRA + TRL `SFTTrainer` for GPU fine-tuning).
+- Evaluation package: `scripts/evaluator/` (`python3 -m scripts.evaluator`), measuring quality score, reference token F1, real wall-clock p50/p95 latency, guardrail rates, bridge comparison, and automated `KEEP`/`DISCARD` decisions.
 
-## Rules
-- Only promote if the primary metric improves (or stays equal with clear secondary gains).
-- Record full experiment metadata (data version, code version, hyperparameters, metrics).
-- Prefer verification over assumption.
+## CLI Usage
+
+Train an initial model on `v1.0.0`:
+
+```bash
+python3 -m scripts.trainer \
+  --data-dir examples/vn-groupchat-mvp/versions/v1.0.0 \
+  --output-dir examples/vn-groupchat-mvp/models/v1.0.0-baseline \
+  --backend baseline \
+  --seed 42
+```
+
+For GPU QLoRA fine-tuning (requires `pip install unsloth trl peft datasets`), pass `--backend unsloth --base-model Qwen/Qwen2.5-1.5B-Instruct --epochs 3`.
+
+Continue-train on a newer data version with a replay buffer:
+
+```bash
+python3 -m scripts.trainer \
+  --data-dir examples/vn-groupchat-mvp/versions/v1.1.0 \
+  --output-dir examples/vn-groupchat-mvp/models/v1.1.0-candidate \
+  --previous-checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline \
+  --replay-ratio 0.1 \
+  --backend baseline
+```
+
+Evaluate on the frozen test set (with optional `--baseline-checkpoint` for a bridge run):
+
+```bash
+python3 -m scripts.evaluator \
+  --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline \
+  --test examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl \
+  --output examples/vn-groupchat-mvp/eval/v1.0.0-eval.json \
+  --max-p95-latency-ms 1500 \
+  --min-win-rate 0.55
+```
+
+## Keep / Discard Decision Logic
+
+`scripts/evaluator/engine.py` (`decide_promotion`) returns `KEEP` only when every gate passes:
+1. **Latency gate:** `latency_p95_ms < 1500.0`.
+2. **Guardrails:** `empty_rate <= 0.01`, `off_topic_rate <= 0.05`, `dup_rate <= 0.03`.
+3. **Quality floor (always enforced):** `mean_quality_score >= 0.65` (including bridge runs).
+4. **Bridge win-rate gate (when `--baseline-checkpoint` is set):** `candidate_win_rate >= 0.55` on the frozen test set, where ties count as `0.5` (`(candidate_wins + 0.5 * ties) / total`). Because ties dilute win-rate toward `0.50`, a candidate must win by a clear margin over the full test set rather than only on a handful of samples.
+5. **Provenance gate:** `frozen_test_verified` must be `True` (comparing `--test` SHA-256 against `manifest.json["split_sha256"]["test"]` from `checkpoint_meta.json["data_dir"]`). Both `False` (SHA-256 mismatch) and `None` (missing manifest/provenance) trigger `DISCARD` by default; pass `--allow-unverified-test` only for ad-hoc local runs without a versioned manifest.
+
+If any gate fails, the decision is `DISCARD` with concrete failure reasons, and `python3 -m scripts.evaluator` exits with code **`2`** (after writing `--output` and printing the JSON report) so CI/automation fails closed on rejected checkpoints. Exit code `0` indicates `KEEP`; exit code `1` indicates a runtime/input error.
+
+## Provenance & Frozen Test Note
+- `checkpoint_meta.json` records `code_version` (short Git SHA) alongside `dataset_version`, hyperparameters, and artifact files.
+- Evaluation reports record `test_sha256` (raw bytes SHA-256 of `--test`) and `frozen_test_verified`.
+- **Committed MVP baseline status:** Under the strict MVP gate (`max_dup_rate=0.03`), `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates `v1.0.0-baseline` as **`DISCARD`** (`dup_rate=0.0769 > 0.03`, `mean_quality_score=0.8678`, `latency_p95_ms=1.60ms`), demonstrating fail-closed promotion gating until replaced by a GPU `--backend unsloth` model.
+- Manual release check (not enforced in `EvalConfig`): `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; before a production release, manually confirm the frozen test set has at least 200 turns per `examples/vn-groupchat-mvp/README.md`.
 
 ## Output
-- Model checkpoint path
-- Metrics comparison table
-- Keep / Discard decision + reason
-- Suggested next data improvements
+- Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`)
+- Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `metrics`, optional `bridge`, and `promotion` decision)

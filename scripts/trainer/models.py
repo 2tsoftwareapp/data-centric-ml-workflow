@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any
+
+VALID_BACKENDS: frozenset[str] = frozenset({"baseline", "unsloth"})
+
+
+def _is_valid_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _is_valid_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+@dataclass(frozen=True)
+class TrainConfig:
+    data_dir: str
+    output_dir: str
+    backend: str = "baseline"
+    base_model: str = "Qwen/Qwen2.5-1.5B-Instruct"
+    epochs: int = 3
+    learning_rate: float = 2e-4
+    lora_r: int = 16
+    max_seq_length: int = 512
+    replay_ratio: float = 0.1
+    previous_checkpoint: str | None = None
+    seed: int = 42
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.data_dir, str) or not self.data_dir.strip():
+            raise ValueError("data_dir must be a non-empty string")
+        if not isinstance(self.output_dir, str) or not self.output_dir.strip():
+            raise ValueError("output_dir must be a non-empty string")
+        if self.backend not in VALID_BACKENDS:
+            raise ValueError(
+                f"backend must be one of {sorted(VALID_BACKENDS)}, got {self.backend!r}"
+            )
+        if not isinstance(self.base_model, str) or not self.base_model.strip():
+            raise ValueError("base_model must be a non-empty string")
+        if not _is_valid_int(self.epochs) or self.epochs < 1:
+            raise ValueError(f"epochs must be an integer >= 1, got {self.epochs!r}")
+        if not _is_valid_number(self.learning_rate) or self.learning_rate <= 0.0:
+            raise ValueError(f"learning_rate must be > 0, got {self.learning_rate!r}")
+        if not _is_valid_int(self.lora_r) or self.lora_r < 1:
+            raise ValueError(f"lora_r must be an integer >= 1, got {self.lora_r!r}")
+        if not _is_valid_int(self.max_seq_length) or self.max_seq_length < 64:
+            raise ValueError(
+                f"max_seq_length must be an integer >= 64, got {self.max_seq_length!r}"
+            )
+        if not _is_valid_number(self.replay_ratio) or not (0.0 <= self.replay_ratio <= 1.0):
+            raise ValueError(
+                f"replay_ratio must be between 0.0 and 1.0, got {self.replay_ratio!r}"
+            )
+        if self.previous_checkpoint is not None and (
+            not isinstance(self.previous_checkpoint, str) or not self.previous_checkpoint.strip()
+        ):
+            raise ValueError("previous_checkpoint must be None or a non-empty string")
+        if not _is_valid_int(self.seed):
+            raise ValueError(f"seed must be an integer, got {self.seed!r}")
+
+
+@dataclass(frozen=True)
+class TrainMetadata:
+    backend: str
+    base_model: str
+    data_dir: str
+    output_dir: str
+    dataset_version: str | None
+    train_samples: int
+    val_samples: int
+    replay_samples: int
+    total_effective_samples: int
+    epochs: int
+    learning_rate: float
+    lora_r: int
+    max_seq_length: int
+    replay_ratio: float
+    previous_checkpoint: str | None
+    seed: int
+    training_time_sec: float
+    created_at: str
+    artifact_files: tuple[str, ...]
+    code_version: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "backend": self.backend,
+            "base_model": self.base_model,
+            "data_dir": self.data_dir,
+            "output_dir": self.output_dir,
+            "dataset_version": self.dataset_version,
+            "code_version": self.code_version,
+            "train_samples": self.train_samples,
+            "val_samples": self.val_samples,
+            "replay_samples": self.replay_samples,
+            "total_effective_samples": self.total_effective_samples,
+            "epochs": self.epochs,
+            "learning_rate": self.learning_rate,
+            "lora_r": self.lora_r,
+            "max_seq_length": self.max_seq_length,
+            "replay_ratio": self.replay_ratio,
+            "previous_checkpoint": self.previous_checkpoint,
+            "seed": self.seed,
+            "training_time_sec": round(self.training_time_sec, 4),
+            "created_at": self.created_at,
+            "artifact_files": list(self.artifact_files),
+        }
