@@ -4,20 +4,27 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD
+
 ALLOWED_TONES: frozenset[str] = frozenset({"informal", "formal", "teencode"})
 
 
 def _is_valid_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, float):
+        return math.isfinite(value)
+    return True
 
 
 @dataclass(frozen=True)
 class CleanerConfig:
-    near_dedup_threshold: float = 0.50
+    near_dedup_threshold: float = DEFAULT_NEAR_DUP_THRESHOLD
     mask_pii: bool = True
     normalize_nfc: bool = True
     allowed_tones: frozenset[str] = ALLOWED_TONES
-    min_reply_chars: int = 1
+    min_reply_chars: int = 4
+    max_reply_chars: int = 300
 
     def __post_init__(self) -> None:
         if not _is_valid_number(self.near_dedup_threshold) or not (
@@ -38,11 +45,27 @@ class CleanerConfig:
             )
 
         if (
+            isinstance(self.max_reply_chars, bool)
+            or not isinstance(self.max_reply_chars, int)
+            or self.max_reply_chars < self.min_reply_chars
+        ):
+            raise ValueError(
+                f"max_reply_chars must be an integer >= min_reply_chars ({self.min_reply_chars}), "
+                f"got {self.max_reply_chars!r}"
+            )
+
+        if (
             not isinstance(self.allowed_tones, (frozenset, set))
             or not self.allowed_tones
             or any(not isinstance(t, str) or not t.strip() for t in self.allowed_tones)
         ):
             raise ValueError("allowed_tones must be a non-empty set of non-empty strings")
+
+        object.__setattr__(
+            self,
+            "allowed_tones",
+            frozenset(t.strip().lower() for t in self.allowed_tones),
+        )
 
 
 @dataclass(frozen=True)

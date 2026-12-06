@@ -70,6 +70,10 @@ def clean_records(
             drop("reply_too_short")
             continue
 
+        if len(reply) > cfg.max_reply_chars:
+            drop("reply_too_long")
+            continue
+
         norm_tone: str | None = None
         if "tone" in record and record["tone"] is not None:
             if not isinstance(record["tone"], str):

@@ -60,23 +60,28 @@ def test_nfd_vietnamese_text_is_converted_to_nfc_and_counted() -> None:
 def test_pii_masking_replaces_email_phone_and_cccd_preserving_chat_numbers() -> None:
     raw = (
         "Gửi mail về minh@example.com hoặc gọi 0912 345 678 / +84 987-654-321 / "
-        "(+84) 98.765.4321, số CCCD là 079203001234. Hẹn 10h30 ở quận 3, trễ 30 phút nha."
+        "(+84) 98.765.4321, CCCD 079203001234 và STK 0123456789012. "
+        "Chuyển khoản 150000000 cho đơn 202612061, hẹn 10h30 ở quận 3, trễ 30 phút nha."
     )
 
     masked, counts = mask_pii(raw)
 
     assert masked == (
         "Gửi mail về [EMAIL] hoặc gọi [PHONE] / [PHONE] / "
-        "[PHONE], số CCCD là [ID]. Hẹn 10h30 ở quận 3, trễ 30 phút nha."
+        "[PHONE], CCCD [ID] và STK [ID]. "
+        "Chuyển khoản 150000000 cho đơn 202612061, hẹn 10h30 ở quận 3, trễ 30 phút nha."
     )
-    assert counts == {"email": 1, "phone": 3, "id_number": 1}
+    assert counts == {"email": 1, "phone": 3, "id_number": 2}
 
     records = [
         {
             "id": "pii-1",
             "context": "Liên hệ đặt bàn qua minh@example.com lúc 10h30 ở quận 3.",
-            "question": "Số điện thoại và CCCD của bạn là gì?",
-            "reply": "Số mình là 0912 345 678 hoặc +84 987-654-321, CCCD 079203001234, 30 phút nữa tới.",
+            "question": "Số điện thoại, CCCD và STK của bạn là gì?",
+            "reply": (
+                "Số mình là 0912 345 678 hoặc +84 987-654-321, CCCD 079203001234, "
+                "STK 0123456789012, cọc 150000000 mã 202612061, 30 phút nữa tới."
+            ),
         }
     ]
     cleaned, report = clean_records(records)
@@ -84,9 +89,10 @@ def test_pii_masking_replaces_email_phone_and_cccd_preserving_chat_numbers() -> 
     assert len(cleaned) == 1
     assert cleaned[0]["context"] == "Liên hệ đặt bàn qua [EMAIL] lúc 10h30 ở quận 3."
     assert cleaned[0]["reply"] == (
-        "Số mình là [PHONE] hoặc [PHONE], CCCD [ID], 30 phút nữa tới."
+        "Số mình là [PHONE] hoặc [PHONE], CCCD [ID], "
+        "STK [ID], cọc 150000000 mã 202612061, 30 phút nữa tới."
     )
-    assert report.pii_masked_counts == {"email": 1, "phone": 2, "id_number": 1}
+    assert report.pii_masked_counts == {"email": 1, "phone": 2, "id_number": 2}
 
 
 def test_exact_duplicate_keeps_first_and_drops_second() -> None:
@@ -207,6 +213,52 @@ def test_schema_enforcement_drops_missing_fields_and_invalid_tone_without_invent
     }
 
 
+def test_reply_length_bounds_and_mixed_case_allowed_tones_normalization() -> None:
+    cfg = CleanerConfig(allowed_tones={"Formal", " informal "})
+    assert cfg.allowed_tones == frozenset({"formal", "informal"})
+
+    records = [
+        {
+            "id": "too-short",
+            "context": "Nhóm hỏi xác nhận.",
+            "question": "Đi không?",
+            "reply": "Ok!",
+            "tone": "informal",
+        },
+        {
+            "id": "too-long",
+            "context": "Nhóm hỏi tóm tắt cuộc họp.",
+            "question": "Họp hôm nay có gì mới không?",
+            "reply": "a" * 301,
+            "tone": "formal",
+        },
+        {
+            "id": "boundary-ok",
+            "context": "Nhóm hỏi xác nhận đi ăn.",
+            "question": "Tối nay đi không?",
+            "reply": "Okie",
+            "tone": "  Formal ",
+        },
+        {
+            "id": "disallowed-tone",
+            "context": "Nhóm bạn nói chuyện.",
+            "question": "Đi chơi không?",
+            "reply": "Đi luôn nha bạn ơi.",
+            "tone": "teencode",
+        },
+    ]
+
+    cleaned, report = clean_records(records, cfg)
+
+    assert [r["id"] for r in cleaned] == ["boundary-ok"]
+    assert cleaned[0]["tone"] == "formal"
+    assert report.dropped_reasons == {
+        "reply_too_short": 1,
+        "reply_too_long": 1,
+        "invalid_tone": 1,
+    }
+
+
 def test_invalid_cleaner_config_raises_value_error() -> None:
     assert ALLOWED_TONES == frozenset({"informal", "formal", "teencode"})
 
@@ -219,11 +271,20 @@ def test_invalid_cleaner_config_raises_value_error() -> None:
     with pytest.raises(ValueError, match="near_dedup_threshold"):
         CleanerConfig(near_dedup_threshold=float("nan"))
 
+    with pytest.raises(ValueError, match="near_dedup_threshold"):
+        CleanerConfig(near_dedup_threshold=10**400)
+
     with pytest.raises(ValueError, match="min_reply_chars"):
         CleanerConfig(min_reply_chars=0)
 
     with pytest.raises(ValueError, match="min_reply_chars"):
         CleanerConfig(min_reply_chars=True)  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError, match="max_reply_chars"):
+        CleanerConfig(min_reply_chars=10, max_reply_chars=5)
+
+    with pytest.raises(ValueError, match="max_reply_chars"):
+        CleanerConfig(max_reply_chars=True)  # type: ignore[arg-type]
 
     with pytest.raises(ValueError, match="allowed_tones"):
         CleanerConfig(allowed_tones=frozenset())

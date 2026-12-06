@@ -12,9 +12,9 @@ After raw data has been collected (`skills/data-collection`), before running `sk
 Core cleaner package: `scripts/cleaner/` (pure Python stdlib, runnable as `python3 -m scripts.cleaner`).
 
 ### Processing steps enforced
-1. **Schema enforcement** — validates dict records and required non-empty fields (`context`, `question`, `reply`), normalizes `input`/`prompt` and `output`/`response` aliases, and validates optional `tone` against `informal`, `formal`, `teencode` without inventing missing values.
+1. **Schema enforcement** — validates dict records and required non-empty fields (`context`, `question`, `reply`), enforces reply length within `[4, 300]` characters (`reply_too_short` / `reply_too_long`), normalizes `input`/`prompt` and `output`/`response` aliases, and validates optional `tone` against `informal`, `formal`, `teencode` without inventing missing values.
 2. **Unicode normalization** — converts text fields to Unicode NFC, strips C0 control and zero-width characters, and collapses repeated whitespace.
-3. **PII masking** — masks emails (`[EMAIL]`), Vietnamese/international phone numbers (`[PHONE]`), and standalone 9 to 12 digit ID numbers (`[ID]`).
+3. **PII masking** — masks emails (`[EMAIL]`), Vietnamese/international phone numbers (`[PHONE]`), and context-labeled 9 to 16 digit CCCD/CMND/bank account numbers (`CCCD`, `CMND`, `CMT`, `STK`, `số tài khoản`, `tài khoản`, `số thẻ` -> `<label> [ID]`), while preserving standalone money amounts and order/date codes.
 4. **Deduplication** — removes exact duplicates and shingle-based near-duplicates (`--near-dedup-threshold`, default `0.50`) while keeping the first occurrence.
 
 ## CLI Usage

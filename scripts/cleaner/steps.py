@@ -3,12 +3,13 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD, shingles, tokenize
+
 # Strip C0 control chars (except standard whitespace) and invisible zero-width chars.
 _CONTROL_AND_ZERO_WIDTH_RE = re.compile(r"[\x00-\x08\x0e-\x1f\x7f\u00ad\u200b-\u200d\u2060\ufeff]")
 _WHITESPACE_RE = re.compile(r"\s+")
-_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
-# Order matters: phone must run before id_number, and domestic phone bounds exclude 12-digit CCCD.
+# Order matters: phone must run before id_number; id_number requires a contextual label.
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "email",
@@ -28,8 +29,10 @@ PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "id_number",
-        re.compile(r"\b\d{9,12}\b"),
-        "[ID]",
+        re.compile(
+            r"(?i)\b(cccd|cmnd|cmt|stk|số\s*tài\s*khoản|tài\s*khoản|số\s*thẻ)\s*[:#-]?\s*\d{9,16}\b"
+        ),
+        r"\1 [ID]",
     ),
 )
 
@@ -56,45 +59,33 @@ def mask_pii(text: str) -> tuple[str, dict[str, int]]:
     return current, counts
 
 
-def _tokenize(text: str) -> list[str]:
-    return [tok.lower() for tok in _TOKEN_RE.findall(text)]
-
-
-def _shingles(tokens: list[str], normalized_text: str) -> frozenset[str]:
-    if len(tokens) >= 2:
-        bigrams = {f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)}
-        return frozenset(set(tokens) | bigrams)
-    if len(normalized_text) >= 3:
-        return frozenset(
-            normalized_text[i : i + 3] for i in range(len(normalized_text) - 2)
-        )
-    return frozenset(tokens)
-
-
 class DuplicateFilter:
     """Deterministic prior-only exact and near-duplicate detector."""
 
-    def __init__(self, near_dedup_threshold: float = 0.50) -> None:
+    def __init__(self, near_dedup_threshold: float = DEFAULT_NEAR_DUP_THRESHOLD) -> None:
         self.near_dedup_threshold = near_dedup_threshold
         self._seen_exact: set[str] = set()
         self._seen_shingles: list[frozenset[str]] = []
 
     def check_and_add(self, reply: str) -> str | None:
-        tokens = _tokenize(reply)
+        tokens = tokenize(reply)
         norm = " ".join(tokens)
 
         if norm in self._seen_exact:
             return "exact_duplicate"
 
-        shingles = _shingles(tokens, norm)
-        if shingles:
+        reply_shingles = shingles(tokens, norm)
+        if reply_shingles:
             for prev_shingles in self._seen_shingles:
                 if not prev_shingles:
                     continue
-                union_size = len(shingles | prev_shingles)
-                if union_size and (len(shingles & prev_shingles) / union_size) >= self.near_dedup_threshold:
+                union_size = len(reply_shingles | prev_shingles)
+                similarity = (
+                    len(reply_shingles & prev_shingles) / union_size if union_size else 0.0
+                )
+                if similarity > self.near_dedup_threshold:
                     return "near_duplicate"
 
         self._seen_exact.add(norm)
-        self._seen_shingles.append(shingles)
+        self._seen_shingles.append(reply_shingles)
         return None
