@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DVC_REMOTE_URL: ${{ secrets.DVC_REMOTE_URL }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,6 +34,9 @@ jobs:
         run: python3 -m pip install "dvc[s3,gs,ssh]>=3.0,<4"
       - name: Pull DVC-tracked artifacts (only when a remote secret is provided)
         if: ${{ env.DVC_REMOTE_URL != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
           dvc remote modify --local localstore url "$DVC_REMOTE_URL"
           dvc pull
