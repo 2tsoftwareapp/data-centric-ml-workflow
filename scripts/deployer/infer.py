@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 import platform
 import re
 import shutil
@@ -10,7 +11,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from scripts.trainer.backends import BaselineModel, build_system_prompt
+from scripts.trainer.backends import TONE_INSTRUCTIONS, BaselineModel, build_system_prompt
 
 from .models import BACKEND_MODEL_TYPES, InferenceConfig, InferenceResult, LatencyReport
 
@@ -59,6 +60,45 @@ def _format_user_turn(context: str, question: str) -> str:
     if question and question.strip():
         parts.append(f"Câu hỏi: {question.strip()}")
     return "\n".join(parts) if parts else "Hãy phản hồi tin nhắn trong nhóm."
+
+
+def _format_ollama_prompt(context: str, question: str, tone: str | None = None) -> str:
+    """Include per-request tone guidance because Ollama Modelfile embeds a static SYSTEM prompt."""
+    user_turn = _format_user_turn(context, question)
+    norm_tone = tone.strip().lower() if isinstance(tone, str) and tone.strip() else None
+    if norm_tone and norm_tone in TONE_INSTRUCTIONS:
+        return f"Giọng điệu ({norm_tone}): {TONE_INSTRUCTIONS[norm_tone]}\n{user_turn}"
+    if norm_tone:
+        return f"Giọng điệu: {norm_tone}\n{user_turn}"
+    return user_turn
+
+
+def _collect_hardware_info() -> dict[str, Any]:
+    """Collect pure-stdlib host CPU/RAM/accelerator metadata for latency reports."""
+    machine = platform.machine() or "unknown"
+    cpu = platform.processor() or machine
+    sys_name = platform.system()
+    accelerator = "apple-silicon" if sys_name == "Darwin" and machine == "arm64" else "cpu"
+
+    ram_gb: float | None = None
+    if hasattr(os, "sysconf"):
+        try:
+            page_size = int(os.sysconf("SC_PAGE_SIZE"))
+            phys_pages = int(os.sysconf("SC_PHYS_PAGES"))
+            if page_size > 0 and phys_pages > 0:
+                ram_gb = round((page_size * phys_pages) / (1024**3), 2)
+        except (OSError, ValueError):
+            ram_gb = None
+
+    info: dict[str, Any] = {
+        "machine": machine,
+        "cpu": cpu,
+        "cpu_count": os.cpu_count() or 0,
+        "accelerator": accelerator,
+    }
+    if ram_gb is not None:
+        info["ram_gb"] = ram_gb
+    return info
 
 
 def _run_ollama(prompt: str, model_name: str, timeout_sec: float = 30.0) -> str:
@@ -140,10 +180,11 @@ def run_inference(
         latency_ms = round((time.perf_counter() - start) * 1000.0, 4)
     elif config.backend == "ollama":
         assert config.model_name is not None
-        # Ollama Modelfile already embeds SYSTEM; send only the user turn to avoid duplicate system prompts.
-        user_turn = _format_user_turn(context, question)
+        # Ollama Modelfile embeds the base SYSTEM prompt; prepend per-request tone guidance
+        # so --tone formal|informal|teencode reaches the model without duplicating SYSTEM.
+        ollama_prompt = _format_ollama_prompt(context, question, tone=tone)
         start = time.perf_counter()
-        raw_reply = _run_ollama(user_turn, config.model_name, timeout_sec=config.timeout_sec)
+        raw_reply = _run_ollama(ollama_prompt, config.model_name, timeout_sec=config.timeout_sec)
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
         )
@@ -249,4 +290,5 @@ def benchmark_latency(
         target_p95_ms=float(target_p95_ms),
         passed_gate=p95_ms < target_p95_ms,
         platform=platform.platform(),
+        hardware=_collect_hardware_info(),
     )

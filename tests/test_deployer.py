@@ -684,3 +684,56 @@ class TestCLI:
         keep_manifest = json.loads(Path(keep_art.manifest_path).read_text(encoding="utf-8"))
         assert keep_manifest["promotion_decision"] == "KEEP"
         assert keep_manifest["forced"] is False
+
+
+def test_ollama_backend_preserves_tone_with_distinct_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.trainer.backends import TONE_INSTRUCTIONS
+
+    captured_prompts: list[str] = []
+
+    def fake_which(name: str) -> str | None:
+        return "/usr/local/bin/ollama" if name == "ollama" else None
+
+    def fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+        if "ollama" in str(cmd[0]):
+            captured_prompts.append(str(cmd[-1]))
+            return SimpleNamespace(returncode=0, stdout="Ok đi quán đầu ngõ nhé.", stderr="")
+        return subprocess.run(cmd, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr("scripts.deployer.infer.shutil.which", fake_which)
+    monkeypatch.setattr("scripts.deployer.infer.subprocess.run", fake_run)
+
+    cfg = InferenceConfig(backend="ollama", model_name="vn-groupchat-mvp")
+    tones = ("formal", "informal", "teencode", None)
+    for tone in tones:
+        res = run_inference(
+            context="Nhóm đang bàn ăn trưa.",
+            question="Trưa nay ăn gì?",
+            config=cfg,
+            tone=tone,
+        )
+        assert res.backend == "ollama"
+        assert res.reply == "Ok đi quán đầu ngõ nhé."
+
+    assert len(captured_prompts) == 4
+    assert len(set(captured_prompts)) == 4, "Each tone must produce a distinct Ollama prompt"
+    assert TONE_INSTRUCTIONS["formal"] in captured_prompts[0]
+    assert TONE_INSTRUCTIONS["informal"] in captured_prompts[1]
+    assert TONE_INSTRUCTIONS["teencode"] in captured_prompts[2]
+    assert "Giọng điệu" not in captured_prompts[3]
+
+
+def test_benchmark_latency_records_hardware_metadata() -> None:
+    cfg = InferenceConfig(backend="local", checkpoint_dir=str(BASELINE_CHECKPOINT))
+    queries = _load_test_queries(limit=5)
+    report = benchmark_latency(queries=queries, config=cfg, target_p95_ms=1500.0)
+    payload = report.to_dict()
+
+    assert isinstance(payload.get("hardware"), dict)
+    hw = payload["hardware"]
+    assert isinstance(hw["machine"], str) and hw["machine"]
+    assert isinstance(hw["cpu"], str) and hw["cpu"]
+    assert isinstance(hw["cpu_count"], int) and hw["cpu_count"] >= 1
+    assert hw["accelerator"] in ("apple-silicon", "cpu", "cuda")
+    if "ram_gb" in hw:
+        assert hw["ram_gb"] > 0
