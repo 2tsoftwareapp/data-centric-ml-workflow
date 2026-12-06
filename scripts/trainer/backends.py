@@ -643,8 +643,6 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     else:
         raise ValueError(f"Unsupported backend: {config.backend!r}")
 
-    elapsed_sec = time.perf_counter() - start_time
-    hardware_info = _collect_hardware_info(include_gpu=(config.backend == "unsloth"))
     created_at = datetime.now(timezone.utc).isoformat()
     code_version = _get_code_version()
 
@@ -666,11 +664,11 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             replay_ratio=config.replay_ratio,
             previous_checkpoint=config.previous_checkpoint,
             seed=config.seed,
-            training_time_sec=elapsed_sec,
+            training_time_sec=time.perf_counter() - start_time,
             created_at=created_at,
             artifact_files=tuple(artifacts),
             code_version=code_version,
-            hardware=hardware_info,
+            hardware=_collect_hardware_info(include_gpu=(config.backend == "unsloth")),
             merged_checkpoint_dir=merged_dir,
         )
 
