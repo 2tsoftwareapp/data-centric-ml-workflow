@@ -52,14 +52,18 @@ def _load_cached_local_model(checkpoint_dir: str) -> BaselineModel:
     return model
 
 
-def _format_prompt(context: str, question: str, tone: str | None = None) -> str:
-    system_prompt = build_system_prompt(tone)
+def _format_user_turn(context: str, question: str) -> str:
     parts: list[str] = []
     if context and context.strip():
         parts.append(f"Ngữ cảnh: {context.strip()}")
     if question and question.strip():
         parts.append(f"Câu hỏi: {question.strip()}")
-    user_content = "\n".join(parts) if parts else "Hãy phản hồi tin nhắn trong nhóm."
+    return "\n".join(parts) if parts else "Hãy phản hồi tin nhắn trong nhóm."
+
+
+def _format_prompt(context: str, question: str, tone: str | None = None) -> str:
+    system_prompt = build_system_prompt(tone)
+    user_content = _format_user_turn(context, question)
     return f"{system_prompt}\n\n{user_content}"
 
 
@@ -88,26 +92,27 @@ def _run_ollama(prompt: str, model_name: str, timeout_sec: float = 30.0) -> str:
     return proc.stdout
 
 
-def _run_llama_cli(prompt: str, gguf_path: str, timeout_sec: float = 30.0) -> str:
+def _run_llama_cli(
+    prompt: str,
+    gguf_path: str,
+    *,
+    system_prompt: str | None = None,
+    timeout_sec: float = 30.0,
+) -> str:
     executable = shutil.which("llama-cli")
     if executable is None:
         raise RuntimeError(
             "llama-cli executable not found on PATH; install llama.cpp or use backend='local'"
         )
 
+    cmd = [executable, "-m", gguf_path]
+    if system_prompt:
+        cmd.extend(["-sys", system_prompt])
+    cmd.extend(["-p", prompt, "-n", "128", "-no-cnv", "--no-display-prompt"])
+
     try:
         proc = subprocess.run(
-            [
-                executable,
-                "-m",
-                gguf_path,
-                "-p",
-                prompt,
-                "-n",
-                "128",
-                "-no-cnv",
-                "--no-display-prompt",
-            ],
+            cmd,
             capture_output=True,
             text=True,
             check=False,
@@ -141,18 +146,25 @@ def run_inference(
         latency_ms = round((time.perf_counter() - start) * 1000.0, 4)
     elif config.backend == "ollama":
         assert config.model_name is not None
-        prompt = _format_prompt(context, question, tone)
+        # Ollama Modelfile already embeds SYSTEM; send only the user turn to avoid duplicate system prompts.
+        user_turn = _format_user_turn(context, question)
         start = time.perf_counter()
-        raw_reply = _run_ollama(prompt, config.model_name, timeout_sec=config.timeout_sec)
+        raw_reply = _run_ollama(user_turn, config.model_name, timeout_sec=config.timeout_sec)
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
         )
         latency_ms = round((time.perf_counter() - start) * 1000.0, 4)
     elif config.backend == "llama-cli":
         assert config.gguf_path is not None
-        prompt = _format_prompt(context, question, tone)
+        system_prompt = build_system_prompt(tone)
+        user_turn = _format_user_turn(context, question)
         start = time.perf_counter()
-        raw_reply = _run_llama_cli(prompt, config.gguf_path, timeout_sec=config.timeout_sec)
+        raw_reply = _run_llama_cli(
+            user_turn,
+            config.gguf_path,
+            system_prompt=system_prompt,
+            timeout_sec=config.timeout_sec,
+        )
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
         )

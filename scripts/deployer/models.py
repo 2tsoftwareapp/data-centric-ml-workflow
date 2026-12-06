@@ -40,6 +40,8 @@ class PackageConfig:
     model_name: str = "vn-groupchat-mvp"
     quantization: str = "Q4_K_M"
     max_reply_chars: int = 300
+    eval_report_path: str | None = None
+    force: bool = False
 
     def __post_init__(self) -> None:
         _validate_non_empty_str(self.checkpoint_dir, "checkpoint_dir")

@@ -71,6 +71,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=300,
         help="Maximum reply character limit (default: 300).",
     )
+    pkg_parser.add_argument(
+        "--eval-report",
+        default=None,
+        help="Optional evaluator report JSON; refuses to package unless promotion.decision == 'KEEP' (unless --force).",
+    )
+    pkg_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Allow packaging even if --eval-report decision is not KEEP.",
+    )
 
     demo_parser = subparsers.add_parser(
         "demo",
@@ -188,6 +198,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 model_name=args.model_name,
                 quantization=args.quantization,
                 max_reply_chars=args.max_reply_chars,
+                eval_report_path=args.eval_report,
+                force=args.force,
             )
             artifact = package_model(pkg_config)
             print(json.dumps(artifact.to_dict(), ensure_ascii=False, indent=2))

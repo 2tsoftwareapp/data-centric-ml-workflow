@@ -13,12 +13,13 @@ Core deployment and inference package: `scripts/deployer/` (pure Python stdlib, 
 
 ## CLI Usage
 
-1. Package a kept checkpoint for GGUF quantization and Ollama serving (keeps the original checkpoint untouched for future continue-training):
+1. Package a kept merged Hugging Face checkpoint (exported from `--backend unsloth`) for GGUF quantization and Ollama serving (keeps the original checkpoint untouched for future continue-training):
 
 ```bash
 python3 -m scripts.deployer package \
-  --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline \
+  --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-merged-hf \
   --output-dir examples/vn-groupchat-mvp/deploy/v1.0.0 \
+  --eval-report examples/vn-groupchat-mvp/eval/v1.0.0-eval.json \
   --model-name vn-groupchat-mvp \
   --quantization Q4_K_M
 ```

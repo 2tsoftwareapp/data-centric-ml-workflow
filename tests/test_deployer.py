@@ -353,9 +353,12 @@ class TestInferenceAndBenchmark:
         assert isinstance(cmd, list)
         assert "-no-cnv" in cmd
         assert "--no-display-prompt" in cmd
+        assert "-sys" in cmd
+        assert cmd[cmd.index("-sys") + 1] == build_system_prompt("informal")
         prompt_arg = cmd[cmd.index("-p") + 1]
-        assert build_system_prompt("informal") in prompt_arg
-        assert "Phong cách:" not in prompt_arg
+        assert build_system_prompt("informal") not in prompt_arg
+        assert "Ngữ cảnh: Linh: Trưa nay ăn gì?" in prompt_arg
+        assert "Câu hỏi: 12h20 ổn không?" in prompt_arg
         kwargs = captured["kwargs"]
         assert isinstance(kwargs, dict)
         assert kwargs["timeout"] == 12.5

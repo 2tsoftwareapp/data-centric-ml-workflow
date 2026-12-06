@@ -46,6 +46,18 @@ MODEL_NAME="${{MODEL_NAME:-$DEFAULT_MODEL_NAME}}"
 QUANTIZATION="${{QUANTIZATION:-$DEFAULT_QUANTIZATION}}"
 LLAMA_CPP_DIR="${{LLAMA_CPP_DIR:-$HOME/llama.cpp}}"
 
+# Preflight: ensure runtime OUTPUT_DIR never overwrites or writes inside CHECKPOINT_DIR.
+python3 - "$CHECKPOINT_DIR" "$OUT_DIR" <<'PY'
+import sys
+from pathlib import Path
+ckpt = Path(sys.argv[1]).resolve()
+out = Path(sys.argv[2]).resolve()
+if out == ckpt or ckpt in out.parents:
+    raise SystemExit(
+        f"Error: OUTPUT_DIR ({{out}}) must be distinct from and outside CHECKPOINT_DIR ({{ckpt}})."
+    )
+PY
+
 # Preflight: convert_hf_to_gguf.py requires a merged Hugging Face checkpoint.
 if [[ -f "$CHECKPOINT_DIR/model.json" && ! -f "$CHECKPOINT_DIR/config.json" ]]; then
   echo "Error: '$CHECKPOINT_DIR' is a TF-IDF baseline checkpoint (model.json without config.json)." >&2
@@ -132,6 +144,18 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         raise ValueError(
             "output_dir must be distinct from and outside checkpoint_dir to preserve source checkpoint"
         )
+
+    if config.eval_report_path is not None and not config.force:
+        eval_path = Path(config.eval_report_path)
+        if not eval_path.is_file():
+            raise FileNotFoundError(f"Evaluation report not found: {eval_path}")
+        eval_data = json.loads(eval_path.read_text(encoding="utf-8"))
+        decision = eval_data.get("promotion", {}).get("decision")
+        if decision != "KEEP":
+            raise ValueError(
+                f"Refusing to package checkpoint with promotion decision {decision!r} "
+                f"(from {eval_path}); pass --force to override."
+            )
 
     output_dir.mkdir(parents=True, exist_ok=True)
 

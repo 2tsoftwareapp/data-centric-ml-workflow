@@ -15,6 +15,18 @@ MODEL_NAME="${MODEL_NAME:-$DEFAULT_MODEL_NAME}"
 QUANTIZATION="${QUANTIZATION:-$DEFAULT_QUANTIZATION}"
 LLAMA_CPP_DIR="${LLAMA_CPP_DIR:-$HOME/llama.cpp}"
 
+# Preflight: ensure runtime OUTPUT_DIR never overwrites or writes inside CHECKPOINT_DIR.
+python3 - "$CHECKPOINT_DIR" "$OUT_DIR" <<'PY'
+import sys
+from pathlib import Path
+ckpt = Path(sys.argv[1]).resolve()
+out = Path(sys.argv[2]).resolve()
+if out == ckpt or ckpt in out.parents:
+    raise SystemExit(
+        f"Error: OUTPUT_DIR ({out}) must be distinct from and outside CHECKPOINT_DIR ({ckpt})."
+    )
+PY
+
 # Preflight: convert_hf_to_gguf.py requires a merged Hugging Face checkpoint.
 if [[ -f "$CHECKPOINT_DIR/model.json" && ! -f "$CHECKPOINT_DIR/config.json" ]]; then
   echo "Error: '$CHECKPOINT_DIR' is a TF-IDF baseline checkpoint (model.json without config.json)." >&2
