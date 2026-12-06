@@ -1,35 +1,35 @@
 {
   "version": "1.1.0",
   "source_path": "examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl",
-  "source_sha256": "5467bb4821549909f9e388e047b1f09a26ad6a95723d568923de729e92faf412",
+  "source_sha256": "e050044138ad5d21eee99a77a8db175d338b218780c15c71c5fd639e738f09a2",
   "seed": 42,
   "stratify_by": "tone",
   "frozen_test_preserved": false,
   "counts": {
-    "train": 1014,
-    "val": 218,
-    "test": 217,
-    "total": 1449
+    "train": 1042,
+    "val": 224,
+    "test": 222,
+    "total": 1488
   },
   "split_sha256": {
-    "train": "0f56699c7f5a4e6da2b68d48ff3017aafe11bec9b966269746df5030ff05ffd9",
-    "val": "88bec15ee530a9600d556dcaff30f203a17f86f80b63024d5480f1d40f2c8c97",
-    "test": "1b1258eb90d87cfcc6b44f429feeb8b5ef968697bc2078b02b4d624fbdd331ba"
+    "train": "1dc57b0cdb5feb919be8a5a009ace84bce6a9f4e2a21378aab10860a15f6e371",
+    "val": "8020997379be2953be614367e0b7d96b9a5640b0a10e1103e0817bfd17c0debc",
+    "test": "e786c99bb2b71c20ff0ecb4d0571fabba526d907eadf59e4d792e3f1e12d7055"
   },
   "tone_distribution": {
     "train": {
-      "formal": 330,
-      "informal": 359,
-      "teencode": 325
+      "formal": 344,
+      "informal": 370,
+      "teencode": 328
     },
     "val": {
-      "formal": 71,
-      "informal": 77,
-      "teencode": 70
+      "formal": 74,
+      "informal": 79,
+      "teencode": 71
     },
     "test": {
-      "formal": 70,
-      "informal": 77,
+      "formal": 73,
+      "informal": 79,
       "teencode": 70
     }
   },

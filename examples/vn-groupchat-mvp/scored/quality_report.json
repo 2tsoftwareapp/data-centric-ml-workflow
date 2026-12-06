@@ -1,22 +1,21 @@
 {
   "total": 2100,
-  "kept": 1449,
-  "rejected": 651,
-  "reject_rate": 0.31,
+  "kept": 1488,
+  "rejected": 612,
+  "reject_rate": 0.2914,
   "threshold": 0.85,
-  "mean_score": 0.8727,
-  "min_score": 0.7183,
+  "mean_score": 0.8736,
+  "min_score": 0.7167,
   "max_score": 0.9937,
   "dimension_means": {
-    "relevance": 0.8289,
+    "relevance": 0.8315,
     "completeness": 1.0,
-    "uniqueness": 0.6632,
+    "uniqueness": 0.6627,
     "style": 1.0
   },
   "reject_reason_counts": {
-    "composite_below_threshold": 651,
-    "relevance: low topical overlap with context/question": 49,
-    "uniqueness: near-duplicate of prior sample": 446,
-    "relevance_below_floor": 1
+    "composite_below_threshold": 612,
+    "relevance: low topical overlap with context/question": 44,
+    "uniqueness: near-duplicate of prior sample": 428
   }
 }

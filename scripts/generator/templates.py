@@ -1243,7 +1243,7 @@ SCENARIOS: tuple[ScenarioTemplate, ...] = (
             "budget": ("2 triệu", "3 triệu rưỡi", "1 triệu rưỡi", "5 triệu", "800 nghìn", "4 triệu"),
             "issue": ("ngồi làm việc cả ngày nhanh mệt", "góc làm việc thiếu tiện nghi", "làm việc tại nhà kém tập trung", "mỏi người khi họp trực tuyến lâu", "bàn làm việc chưa gọn gàng", "tư thế làm việc chưa thoải mái"),
             "tip": ("chỉnh màn hình ngang tầm mắt", "kê thêm đệm cổ tay", "dùng khay đi dây dưới mặt bàn", "bật đèn nền ấm khi làm tối", "nghỉ giải lao mỗi 45 phút", "test kỹ chính sách bảo hành 24 tháng"),
-            "day": ("thứ Hai tuần sau", "chiều thứ Năm", "sáng mai", "đầu tháng tới", "cuối tuần này", "trưa thứ Tư"),
+            "day": ("thứ Hai tuần sau", "thứ Năm tuần này", "ngày mai", "thứ Bảy này", "Chủ nhật tới", "thứ Tư tuần này"),
         },
         context_turns=(
             "{s1}: Đợt này làm việc tại nhà nhiều nên mình bị {issue} quá mọi người ơi.",
@@ -1267,7 +1267,7 @@ SCENARIOS: tuple[ScenarioTemplate, ...] = (
             "teencode": (
                 "Tầm {budget} xúc {gear} ở {store} để đỡ {issue} ổn ko mng?",
                 "Ai xài {gear} WFH r cho mik xin review vs, có cần {tip} thêm ko?",
-                "Tầm {day} có bạn nào rảnh đi {store} xem {gear} chung vs mik ko?",
+                "Vào {day} có bạn nào rảnh đi {store} xem {gear} chung vs mik ko?",
             ),
         },
         replies={
@@ -1297,12 +1297,12 @@ SCENARIOS: tuple[ScenarioTemplate, ...] = (
             ),
             "teencode": (
                 "Mik đang xài {gear} mua bên {store} tầm {budget} nè, dùng xong đỡ {issue} hẳn luôn á.",
-                "Tầm {day} bạn cứ ra {store} test thử {gear} trực tiếp đi, nhớ {tip} nữa là bao êm.",
+                "Vào {day} bạn cứ ra {store} test thử {gear} trực tiếp đi, nhớ {tip} nữa là bao êm.",
                 "Tầm {budget} xúc {gear} là quá hợp lý r, mua ở {store} đc cái bảo hành nhanh gọn.",
                 "Hồi trc mik cx bị {issue} miết, từ lúc sắm {gear} vs chịu khó {tip} thấy khỏe hơn nhiều.",
-                "Hôm {day} mik rảnh đó, để mik đi chung qua {store} coi {gear} vs bạn cho vui.",
+                "Vào {day} mik rảnh đó, để mik đi chung qua {store} coi {gear} vs bạn cho vui.",
                 "Nên đầu tư {gear} nha bạn, tầm {budget} xài bền vài năm mà giải quyết dứt điểm {issue}.",
-                "Bên {store} hay có ưu đãi nhẹ dịp {day}, bạn canh đặt {gear} là vừa đẹp túi tiền {budget}.",
+                "Bên {store} hay có ưu đãi nhẹ vào {day}, bạn canh đặt {gear} là vừa đẹp túi tiền {budget}.",
                 "Mua {gear} xong nhớ {tip} nha, chứ setup xịn mà ngồi sai tư thế cx dễ {issue} lắm.",
                 "Mik thấy {gear} ở {store} chất lượng ổn áp đó, đo sẵn góc bàn r qua {day} chốt luôn.",
                 "Đáng tiền nha bạn, {budget} cho {gear} giúp làm việc tại nhà thoải mái hơn nhiều luôn.",

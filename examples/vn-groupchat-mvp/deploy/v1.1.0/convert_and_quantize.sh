@@ -5,19 +5,12 @@ set -euo pipefail
 # Source checkpoint is read-only and preserved for future continue-training.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEFAULT_CHECKPOINT_DIR=examples/vn-groupchat-mvp/models/v1.1.0-baseline
-DEFAULT_OUTPUT_DIR=examples/vn-groupchat-mvp/deploy/v1.1.0
+DEFAULT_CHECKPOINT_REL=../../models/v1.1.0-baseline
 DEFAULT_MODEL_NAME=vn-groupchat-mvp
 DEFAULT_QUANTIZATION=Q4_K_M
 
 if [[ -z "${CHECKPOINT_DIR:-}" ]]; then
-  if [[ "$DEFAULT_CHECKPOINT_DIR" = /* ]]; then
-    CHECKPOINT_DIR="$DEFAULT_CHECKPOINT_DIR"
-  elif [[ -d "$DEFAULT_CHECKPOINT_DIR" ]]; then
-    CHECKPOINT_DIR="$DEFAULT_CHECKPOINT_DIR"
-  else
-    CHECKPOINT_DIR="$(cd "$SCRIPT_DIR/../../../.." && pwd)/$DEFAULT_CHECKPOINT_DIR"
-  fi
+  CHECKPOINT_DIR="$SCRIPT_DIR/$DEFAULT_CHECKPOINT_REL"
 fi
 
 if [[ -z "${OUTPUT_DIR:-}" ]]; then

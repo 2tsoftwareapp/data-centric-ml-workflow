@@ -85,6 +85,6 @@ We expanded `scripts/generator/templates.py` from `10` → `20` Vietnamese group
 | Baseline `dup_rate` | `0.0769` (`7 / 91`) | See `eval/v1.1.0-eval.json` | Not directly comparable |
 
 ### 3. Why strict gates (`threshold = 0.85`, `max_dup_rate = 0.03`) stay unchanged
-Even after doubling scenario diversity to 20 topics, a stateless retrieval model over `train.jsonl` faces a high reference collision expectation on a `70 / 15 / 15` split (`N_test / N_train ≈ 0.214`): under uniform random retrieval with replacement, the expected duplicate rate is `N_test / (2 * N_train) ≈ 10.7%` (deterministic TF-IDF achieves ~`5–6%`, better than uniform random but still above `3%`).
+Even after doubling scenario diversity to 20 topics, a stateless retrieval model over `train.jsonl` faces a high reference collision expectation on a `70 / 15 / 15` split (`N_test / N_train ≈ 0.214`): under uniform random retrieval with replacement, the expected duplicate rate is `N_test / (2 * N_train) ≈ 10.7%` (deterministic TF-IDF still remains above `3%`; see `examples/vn-groupchat-mvp/eval/v1.1.0-eval.json` for the exact measured `dup_rate`).
 
 Accordingly, we **do not loosen** `max_dup_rate = 0.03` or `threshold = 0.85`: the `v1.1.0` TF-IDF baseline remains `DISCARD`, preserving a strict metric gate that requires sufficiently diverse replies (for example, a generative fine-tuned model in #22).

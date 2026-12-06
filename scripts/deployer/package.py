@@ -25,8 +25,8 @@ def _render_modelfile(config: PackageConfig) -> str:
 
 
 def _render_quantize_script(config: PackageConfig, checkpoint_dir: Path, output_dir: Path) -> str:
-    quoted_checkpoint = shlex.quote(str(checkpoint_dir))
-    quoted_output = shlex.quote(str(output_dir))
+    rel_checkpoint = os.path.relpath(checkpoint_dir.resolve(), output_dir.resolve())
+    quoted_rel_checkpoint = shlex.quote(rel_checkpoint)
     quoted_model_name = shlex.quote(config.model_name)
     quoted_quantization = shlex.quote(config.quantization)
     return f"""#!/usr/bin/env bash
@@ -36,19 +36,12 @@ set -euo pipefail
 # Source checkpoint is read-only and preserved for future continue-training.
 
 SCRIPT_DIR="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
-DEFAULT_CHECKPOINT_DIR={quoted_checkpoint}
-DEFAULT_OUTPUT_DIR={quoted_output}
+DEFAULT_CHECKPOINT_REL={quoted_rel_checkpoint}
 DEFAULT_MODEL_NAME={quoted_model_name}
 DEFAULT_QUANTIZATION={quoted_quantization}
 
 if [[ -z "${{CHECKPOINT_DIR:-}}" ]]; then
-  if [[ "$DEFAULT_CHECKPOINT_DIR" = /* ]]; then
-    CHECKPOINT_DIR="$DEFAULT_CHECKPOINT_DIR"
-  elif [[ -d "$DEFAULT_CHECKPOINT_DIR" ]]; then
-    CHECKPOINT_DIR="$DEFAULT_CHECKPOINT_DIR"
-  else
-    CHECKPOINT_DIR="$(cd "$SCRIPT_DIR/../../../.." && pwd)/$DEFAULT_CHECKPOINT_DIR"
-  fi
+  CHECKPOINT_DIR="$SCRIPT_DIR/$DEFAULT_CHECKPOINT_REL"
 fi
 
 if [[ -z "${{OUTPUT_DIR:-}}" ]]; then

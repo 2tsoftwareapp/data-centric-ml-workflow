@@ -96,7 +96,7 @@ def generate_samples(
         turns = rng.randint(cfg.min_context_turns, cfg.max_context_turns)
         question_pool = scenario.questions[tone]
         reply_pool = scenario.replies[tone]
-        bucket_shingles = seen_shingles_by_topic.setdefault(scenario.topic, [])
+        topic_shingles = seen_shingles_by_topic.setdefault(scenario.topic, [])
 
         chosen_slot_values: dict[str, str] = {}
         chosen_reply = ""
@@ -109,13 +109,13 @@ def generate_samples(
             if normalized in seen_replies:
                 continue
             candidate_shingles = shingles(tokens, normalized)
-            if _is_near_duplicate(candidate_shingles, bucket_shingles, cfg.max_reply_similarity):
+            if _is_near_duplicate(candidate_shingles, topic_shingles, cfg.max_reply_similarity):
                 continue
             chosen_slot_values = slot_values
             chosen_reply = reply
             chosen_tokens = tokens
             seen_replies.add(normalized)
-            bucket_shingles.append(candidate_shingles)
+            topic_shingles.append(candidate_shingles)
             break
         else:
             raise RuntimeError(
