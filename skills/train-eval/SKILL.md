@@ -50,7 +50,7 @@ python3 -m scripts.evaluator \
   --min-win-rate 0.55
 ```
 
-`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`. Push checkpoints via `dvc push` rather than committing model weights to Git.
+`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`. Track and push GPU checkpoints via DVC (`dvc add examples/vn-groupchat-mvp/models/v1.1.0-unsloth examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
 
 Continue-train on a newer data version with a replay buffer:
 

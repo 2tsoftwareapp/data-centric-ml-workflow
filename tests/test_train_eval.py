@@ -726,8 +726,32 @@ def test_collect_hardware_info_and_train_metadata_records_hardware(tmp_path: Pat
     assert hw_gpu["vram_gb"] == 24.0
     assert hw_gpu["peak_vram_gb"] == 6.0
 
+    # End-to-end baseline train_model records hardware in TrainMetadata and checkpoint_meta.json.
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    _write_jsonl(
+        data_dir / "train.jsonl",
+        [
+            {
+                "id": "hw-1",
+                "context": "Nhóm bàn ăn trưa.",
+                "question": "Trưa ăn gì?",
+                "reply": "Ăn cơm tấm ở quán đầu ngõ nhé.",
+                "tone": "informal",
+            }
+        ],
+    )
+    out_dir = tmp_path / "baseline_ckpt"
+    meta = train_model(TrainConfig(data_dir=str(data_dir), output_dir=str(out_dir), backend="baseline"))
+    assert meta.hardware is not None
+    assert meta.hardware["cuda_available"] is False
+    saved_meta = json.loads((out_dir / "checkpoint_meta.json").read_text(encoding="utf-8"))
+    assert saved_meta["hardware"] == meta.hardware
+
 
 def test_save_merged_dir_validation_and_requirements_train(tmp_path: Path) -> None:
+    import re
+
     with pytest.raises(ValueError, match="only supported with backend='unsloth'"):
         TrainConfig(
             data_dir="data",
@@ -770,6 +794,21 @@ def test_save_merged_dir_validation_and_requirements_train(tmp_path: Path) -> No
 
     req_path = Path(__file__).resolve().parents[1] / "requirements-train.txt"
     assert req_path.is_file()
-    req_text = req_path.read_text(encoding="utf-8")
-    for pkg in ("torch", "transformers", "datasets", "peft", "trl>=0.16", "unsloth"):
-        assert pkg in req_text
+    declared: set[str] = set()
+    for raw_line in req_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        match = re.match(r"^([A-Za-z0-9_.-]+)", line)
+        assert match is not None, f"Unparseable requirement line: {raw_line!r}"
+        declared.add(match.group(1).lower())
+    assert declared == {
+        "torch",
+        "transformers",
+        "datasets",
+        "peft",
+        "trl",
+        "accelerate",
+        "bitsandbytes",
+        "unsloth",
+    }
