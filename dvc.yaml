@@ -1,9 +1,9 @@
 # End-to-end DVC pipeline for the vn-groupchat-mvp workflow.
 # All tunable parameters live in `params.yaml`.
-# Note: Outputs below use `cache: false` so DVC does not conflict with small MVP
-# artifacts tracked directly in Git. When scaling to larger datasets backed by
-# remote DVC storage (see `.dvc/config`), remove those files from Git
-# (`git rm --cached ...`), set `cache: true`, and push with `dvc push`.
+# Small, test-critical MVP artifacts (datasets, reports, deploy metadata) use
+# `cache: false` and stay in Git so `pytest` works on a fresh clone without
+# credentials. Large artifacts (model checkpoints) use `cache: true` and are
+# stored through the DVC remote configured in `.dvc/config` (`dvc pull` / `dvc push`).
 stages:
   generate:
     cmd: >-
@@ -121,7 +121,7 @@ stages:
       - train.replay_ratio
     outs:
       - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}:
-          cache: false
+          cache: true
 
   evaluate:
     cmd: >-

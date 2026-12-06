@@ -123,6 +123,24 @@ python3 -m pip install -r requirements-dev.txt
 python3 -m pytest tests/ -v
 ```
 
+## Data & artifact workflow (DVC)
+Small, test-critical files (datasets, reports, deploy metadata) stay in Git. Large artifacts (model checkpoints such as `examples/vn-groupchat-mvp/models/v1.1.0-baseline`) are tracked by DVC with `cache: true` and stored in the remote configured in `.dvc/config` (default `localstore`, a persistent directory at `~/dvc-storage/data-centric-ml-workflow`, never `/tmp`).
+
+```bash
+python3 -m pip install dvc
+dvc pull          # restore model checkpoints (requires a populated shared remote, see below)
+dvc repro         # re-run only stale stages
+dvc push          # upload new/updated artifacts, then commit dvc.lock
+```
+
+The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. GGUF files are git-ignored but are not yet DVC pipeline outputs (planned with the real fine-tune in #22/#24).
+
+Point the remote at shared storage instead (S3/GCS/SSH) without editing the committed config:
+```bash
+dvc remote modify --local localstore url s3://your-bucket/data-centric-ml-workflow/dvc
+```
+CI runs `dvc status --json | python3 -m scripts.check_dvc_lock` and fails when `dvc.lock` is stale; when the `DVC_REMOTE_URL` repository secret is set it also runs `dvc pull` against that remote.
+
 ## MVP Milestones
 - [x] Scaffold skill folders + SKILL.md templates
 - [x] Implement core quality scoring framework (`scripts/scorer/`)
@@ -134,7 +152,7 @@ python3 -m pytest tests/ -v
 - **Baseline vs GPU fine-tuning (#22):** Under the strict MVP gate (`--threshold 0.85`, `max_dup_rate=0.03`), the pure-stdlib TF-IDF `BaselineModel` returns `DISCARD` (exit code `2`) on `v1.1.0` due to retrieval collision dynamics documented in `examples/vn-groupchat-mvp/scored/TUNING.md`. Passing the strict gate requires a model with higher reply diversity, such as a fine-tuned 1.5B–3B model via `--backend unsloth` on a GPU host.
 - **GGUF / Ollama packaging (#24):** `convert_and_quantize.sh` requires a merged Hugging Face checkpoint exported from `--backend unsloth`; `--backend local` benchmarks the TF-IDF baseline lookup (`model_type: "baseline-tfidf-lookup"`).
 - **Bridge evaluation in E2E (#23):** `scripts/run_e2e.py` currently evaluates a standalone baseline without `--baseline-checkpoint`; pairwise bridge win-rate (`>= 55%`) is exercised in `scripts/evaluator` and `tests/test_train_eval.py` once a prior checkpoint exists.
-- **DVC remote reproducibility (#21):** `params.yaml` and `dvc.yaml` cover all 7 stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`), while `.dvc/config` currently has no active remote configured yet (only commented templates); configuring a persistent remote with CI verification is tracked in #21.
+- **DVC remote reproducibility (#21):** `params.yaml` and `dvc.yaml` cover all 7 stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`), with a persistent local `localstore` remote by default; switching to a shared cloud remote requires the repo owner to provide its URL and CI secret (see Data & artifact workflow).
 
 ## Tech Stack
 - Data versioning: DVC + Git

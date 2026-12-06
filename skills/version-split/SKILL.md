@@ -47,15 +47,15 @@ python3 -m scripts.versioner \
   --note "Added new high-quality batch"
 ```
 
-## DVC Remote Configuration (Optional)
-Small MVP artifacts in `dvc.yaml` use `cache: false` so they stay cleanly tracked in Git without DVC conflicts. When scaling to larger datasets with DVC caching:
+## DVC Remote Configuration
+`.dvc/config` ships a persistent `localstore` remote (`~/dvc-storage/data-centric-ml-workflow`); model checkpoints use `cache: true` and are restored with `dvc pull`. Small MVP artifacts (datasets, reports) use `cache: false` and stay in Git so tests run without credentials. To use a shared remote or move more data under DVC caching:
 
-1. Install DVC (e.g., `pip install dvc` or `brew install dvc`).
+1. Install DVC with the backend extra you need (e.g., `pip install "dvc[s3,gs,ssh]"` for cloud/SSH remotes, or `pip install dvc` / `brew install dvc` for local storage).
 2. Configure a persistent remote (avoid ephemeral `/tmp` paths). See `.dvc/config` for templates, or run one of:
-   - S3: `dvc remote add -d s3store s3://your-bucket/data-centric-ml-workflow/dvc`
-   - GCS: `dvc remote add -d gcsstore gs://your-bucket/data-centric-ml-workflow/dvc`
-   - SSH: `dvc remote add -d sshstore ssh://user@your-host/srv/dvc/data-centric-ml-workflow`
-   - Persistent local directory: `dvc remote add -d localstore ~/dvc-storage/data-centric-ml-workflow`
+   - S3: `dvc remote modify --local localstore url s3://your-bucket/data-centric-ml-workflow/dvc`
+   - GCS: `dvc remote modify --local localstore url gs://your-bucket/data-centric-ml-workflow/dvc`
+   - SSH: `dvc remote modify --local localstore url ssh://user@your-host/srv/dvc/data-centric-ml-workflow`
+   - Persistent local directory: `dvc remote modify --local localstore url ~/dvc-storage/data-centric-ml-workflow`
 3. Switch the relevant `outs` in `dvc.yaml` from `cache: false` to `cache: true` (after removing them from Git tracking with `git rm --cached ...`), or pass `--run-dvc` to `scripts.versioner` to invoke `dvc add <output-dir>`.
 4. Run `dvc repro` and `dvc push` to sync versioned snapshots to remote storage.
 
