@@ -6,8 +6,8 @@
   "min_context_turns": 2,
   "max_context_turns": 5,
   "unique_replies": 2100,
-  "distinct_1": 0.0241,
-  "distinct_2": 0.2069,
+  "distinct_1": 0.0237,
+  "distinct_2": 0.2046,
   "tone_counts": {
     "formal": 700,
     "informal": 700,
@@ -36,9 +36,9 @@
     "weekend_travel": 105
   },
   "context_turns_counts": {
-    "2": 518,
-    "3": 543,
-    "4": 508,
-    "5": 531
+    "2": 520,
+    "3": 523,
+    "4": 538,
+    "5": 519
   }
 }

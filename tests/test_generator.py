@@ -319,6 +319,9 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
 
 def test_committed_v1_1_0_frozen_test_size_and_zero_leakage() -> None:
     import hashlib
+    from collections import Counter
+
+    from scripts.versioner.engine import normalize_reply
 
     v_dir = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.1.0"
     manifest = json.loads((v_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -337,14 +340,26 @@ def test_committed_v1_1_0_frozen_test_size_and_zero_leakage() -> None:
         assert len(splits[name]) == manifest["counts"][name]
 
     assert len(splits["test"]) >= 200
-    test_tones = {rec["tone"] for rec in splits["test"]}
-    assert test_tones == set(ALLOWED_TONES)
+
+    # Verify tone stratification across train, val, and test (within 2% of overall ratio).
+    overall_tones = Counter(rec["tone"] for rows in splits.values() for rec in rows)
+    total_rows = sum(overall_tones.values())
+    assert set(overall_tones) == set(ALLOWED_TONES)
+    for name, rows in splits.items():
+        split_tones = Counter(rec["tone"] for rec in rows)
+        assert dict(split_tones) == manifest["tone_distribution"][name]
+        for tone in ALLOWED_TONES:
+            overall_ratio = overall_tones[tone] / total_rows
+            split_ratio = split_tones[tone] / len(rows)
+            assert abs(split_ratio - overall_ratio) <= 0.02, (
+                f"Tone {tone!r} skewed in {name}: {split_ratio:.3f} vs overall {overall_ratio:.3f}"
+            )
 
     seen_ids: dict[str, set[str]] = {}
     seen_replies: dict[str, set[str]] = {}
     for name, rows in splits.items():
         seen_ids[name] = {str(r["id"]) for r in rows}
-        seen_replies[name] = {" ".join(str(r["reply"]).lower().split()) for r in rows}
+        seen_replies[name] = {normalize_reply(r) for r in rows}
 
     for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
         assert seen_ids[left].isdisjoint(seen_ids[right]), f"ID leakage between {left} and {right}"
