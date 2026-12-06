@@ -19,6 +19,12 @@ To run a fast smoke-test across all stages into a fresh workspace (`scripts/run_
 python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
 ```
 
+To exercise the 2-version bridge flow (`v(N)` → new scored batch as `v(N+1)` with `--frozen-test` → continue-train with replay → pairwise `--baseline-checkpoint` win-rate gate `>= 55%` → metric-gated deploy):
+
+```bash
+python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-bridge --bridge --count 150 --bridge-count 300
+```
+
 Or reproduce the full committed MVP pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) via DVC:
 
 ```bash
