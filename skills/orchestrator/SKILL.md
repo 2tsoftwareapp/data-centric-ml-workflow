@@ -25,6 +25,8 @@ Or reproduce the full committed MVP pipeline (`generate` → `clean` → `score`
 dvc repro
 ```
 
+> Note: `dvc repro` exiting `0` does **not** imply `KEEP`. The `evaluate` stage passes `--no-fail-on-discard` so DVC records `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json`, and `deploy` uses `deploy.on_discard: allow-baseline` to benchmark the committed TF-IDF baseline (while still failing on any non-baseline `DISCARD` model). Always inspect `promotion.decision` in `eval/v<version>-eval.json` before promoting.
+
 ## Stage-by-stage flow (follow in order, stop when blocked)
 
 | Stage | Skill | Concrete command | Gate / Decision |

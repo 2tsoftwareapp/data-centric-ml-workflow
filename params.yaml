@@ -26,11 +26,13 @@ deploy:
   model_name: vn-groupchat-mvp
   quantization: Q4_K_M
   max_reply_chars: 300
+  # 'local' (baseline) or 'ollama' (uses model_name); for llama-cli invoke CLI with --gguf directly.
   benchmark_backend: local
   benchmark_limit: 50
-  # 'force' allows benchmarking the v1.0.0 TF-IDF baseline despite DISCARD;
-  # set to 'fail' for production / GPU fine-tune promotion.
-  on_discard: force
+  # 'allow-baseline' permits benchmarking the v1.0.0 TF-IDF baseline despite DISCARD
+  # while still refusing any non-baseline (e.g. unsloth) DISCARD checkpoint.
+  # Set to 'fail' to block even baseline DISCARD checkpoints.
+  on_discard: allow-baseline
 
 # Fast smoke-test defaults used by `python3 -m scripts.run_e2e`.
 smoke_test:

@@ -117,9 +117,7 @@ stages:
       - train.max_seq_length
       - train.replay_ratio
     outs:
-      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/model.json:
-          cache: false
-      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/checkpoint_meta.json:
+      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}:
           cache: false
 
   evaluate:
@@ -135,7 +133,9 @@ stages:
       --no-fail-on-discard
     deps:
       - scripts/evaluator
-      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/model.json
+      - scripts/scorer
+      - scripts/trainer
+      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}
       - examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl
       - examples/vn-groupchat-mvp/versions/v${data.version}/manifest.json
     params:
@@ -164,6 +164,7 @@ stages:
         python3 -m scripts.deployer benchmark
         --backend ${deploy.benchmark_backend}
         --checkpoint examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}
+        --model-name ${deploy.model_name}
         --input examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl
         --output examples/vn-groupchat-mvp/deploy/v${data.version}/latency_report.json
         --limit ${deploy.benchmark_limit}
@@ -171,7 +172,8 @@ stages:
         --max-reply-chars ${deploy.max_reply_chars}
     deps:
       - scripts/deployer
-      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}/model.json
+      - scripts/trainer
+      - examples/vn-groupchat-mvp/models/v${data.version}-${train.backend}
       - examples/vn-groupchat-mvp/eval/v${data.version}-eval.json
       - examples/vn-groupchat-mvp/versions/v${data.version}/test.jsonl
     params:

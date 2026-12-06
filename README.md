@@ -110,8 +110,9 @@ Run the entire pipeline from synthetic data generation through deployment benchm
 python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
 ```
 
-Or reproduce the full 7-stage DVC pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) from `params.yaml` and `dvc.yaml`:
+Or reproduce the full 7-stage DVC pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) from `params.yaml` and `dvc.yaml` (install DVC first if not already available):
 ```bash
+python3 -m pip install dvc
 dvc dag
 dvc repro
 ```

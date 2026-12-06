@@ -22,8 +22,8 @@ _DEFAULT_MAX_DUP_RATE = float(_PARAMS["smoke_test"]["max_dup_rate"])
 _DEFAULT_MIN_QUALITY_SCORE = float(_PARAMS["smoke_test"]["min_quality_score"])
 _DEFAULT_MAX_P95_LATENCY_MS = float(_PARAMS["evaluate"]["max_p95_latency_ms"])
 _DEFAULT_BENCHMARK_LIMIT = int(_PARAMS["smoke_test"]["benchmark_limit"])
-_DEFAULT_TRAIN_BACKEND = str(_PARAMS["train"]["backend"])
-_DEFAULT_BENCHMARK_BACKEND = str(_PARAMS["deploy"]["benchmark_backend"])
+_SMOKE_TRAIN_BACKEND = "baseline"
+_SMOKE_BENCHMARK_BACKEND = "local"
 
 
 def _run(cmd: list[str], *, allowed_codes: tuple[int, ...] = (0,)) -> int:
@@ -116,7 +116,7 @@ def run_pipeline(
             py, "-m", "scripts.trainer",
             "--data-dir", str(version_dir),
             "--output-dir", str(model_dir),
-            "--backend", _DEFAULT_TRAIN_BACKEND,
+            "--backend", _SMOKE_TRAIN_BACKEND,
             "--seed", str(seed),
         ]
     )
@@ -150,7 +150,7 @@ def run_pipeline(
         _run(
             [
                 py, "-m", "scripts.deployer", "benchmark",
-                "--backend", _DEFAULT_BENCHMARK_BACKEND,
+                "--backend", _SMOKE_BENCHMARK_BACKEND,
                 "--checkpoint", str(model_dir),
                 "--input", str(version_dir / "test.jsonl"),
                 "--output", str(latency_report),
