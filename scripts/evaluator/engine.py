@@ -306,9 +306,16 @@ def decide_promotion(
     metrics: EvalMetrics,
     config: EvalConfig,
     bridge: BridgeComparison | None = None,
+    *,
+    frozen_test_verified: bool | None = None,
 ) -> PromotionDecision:
     """Decide whether to KEEP or DISCARD a candidate checkpoint based on hard gates."""
     failures: list[str] = []
+
+    if frozen_test_verified is False:
+        failures.append(
+            "frozen_test_verified is False (test file SHA-256 does not match manifest split_sha256.test)"
+        )
 
     if metrics.latency_p95_ms >= config.max_p95_latency_ms:
         failures.append(
@@ -409,7 +416,12 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
             token_f1_delta=cand_metrics.mean_token_f1 - base_metrics.mean_token_f1,
         )
 
-    promotion = decide_promotion(cand_metrics, config, bridge=bridge)
+    promotion = decide_promotion(
+        cand_metrics,
+        config,
+        bridge=bridge,
+        frozen_test_verified=frozen_test_verified,
+    )
     return EvalReport(
         checkpoint_dir=config.checkpoint_dir,
         test_path=config.test_path,

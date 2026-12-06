@@ -54,14 +54,15 @@ python3 -m scripts.evaluator \
 1. **Latency gate:** `latency_p95_ms < 1500.0`.
 2. **Guardrails:** `empty_rate <= 0.01`, `off_topic_rate <= 0.05`, `dup_rate <= 0.03`.
 3. **Quality floor (always enforced):** `mean_quality_score >= 0.65` (including bridge runs).
-4. **Bridge win-rate gate (when `--baseline-checkpoint` is set):** `candidate_win_rate >= 0.55` on the frozen test set, where ties count as `0.5` (`(candidate_wins + 0.5 * ties) / total`).
+4. **Bridge win-rate gate (when `--baseline-checkpoint` is set):** `candidate_win_rate >= 0.55` on the frozen test set, where ties count as `0.5` (`(candidate_wins + 0.5 * ties) / total`). Because ties dilute win-rate toward `0.50`, a candidate must win by a clear margin over the full test set rather than only on a handful of samples.
+5. **Provenance gate:** When `checkpoint_meta.json` references a versioned `manifest.json`, `frozen_test_verified` must not be `False` (a test file SHA-256 mismatch triggers `DISCARD`).
 
 If any gate fails, the decision is `DISCARD` with concrete failure reasons, and `python3 -m scripts.evaluator` exits with code **`2`** (after writing `--output` and printing the JSON report) so CI/automation fails closed on rejected checkpoints. Exit code `0` indicates `KEEP`; exit code `1` indicates a runtime/input error.
 
 ## Provenance & Frozen Test Note
 - `checkpoint_meta.json` records `code_version` (short Git SHA) alongside `dataset_version`, hyperparameters, and artifact files.
 - Evaluation reports record `test_sha256` (raw bytes SHA-256 of `--test`) and `frozen_test_verified` (comparing `test_sha256` against `manifest.json["split_sha256"]["test"]` from the checkpoint's `data_dir`).
-- Note: `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; production promotion requires `>= 200` frozen test turns per `examples/vn-groupchat-mvp/README.md`.
+- Manual release check (not enforced in `EvalConfig`): `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; before a production release, manually confirm the frozen test set has at least 200 turns per `examples/vn-groupchat-mvp/README.md`.
 
 ## Output
 - Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`)
