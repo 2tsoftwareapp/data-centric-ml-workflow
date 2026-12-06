@@ -729,6 +729,7 @@ def test_ollama_backend_preserves_tone_with_distinct_prompts(monkeypatch: pytest
         config=cfg,
         tone="unknown-tone",
     )
+    assert len(captured_prompts) == 5
     assert captured_prompts[-1] == captured_prompts[3]
 
 
