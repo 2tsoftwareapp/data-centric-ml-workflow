@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import random
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +15,12 @@ from scripts.generator import (
     generate_samples,
     validate_record,
 )
-from scripts.scorer import Sample, score_samples
+from scripts.generator.engine import _render_context
+from scripts.generator.templates import SCENARIOS
+from scripts.scorer import Sample, ScorerConfig, score_samples
+
+_CONSECUTIVE_DUP_RE = re.compile(r"\b([^\W\d_]+)\s+\1\b", re.IGNORECASE | re.UNICODE)
+_REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_generate_600_samples_coverage_validity_and_uniqueness() -> None:
@@ -69,8 +76,15 @@ def test_tone_filtering_and_context_turn_bounds() -> None:
         {"tones": ()},
         {"tones": ("sarcastic",)},
         {"min_context_turns": 0},
+        {"min_context_turns": 1},
+        {"max_context_turns": 6},
         {"max_context_turns": 11},
         {"min_context_turns": 5, "max_context_turns": 3},
+        {"max_reply_similarity": 0.0},
+        {"max_reply_similarity": -0.2},
+        {"max_reply_similarity": 1.1},
+        {"max_reply_similarity": True},
+        {"max_reply_similarity": float("nan")},
         {"source": "   "},
         {"id_prefix": ""},
     ],
@@ -177,3 +191,88 @@ def test_cli_end_to_end_and_error_handling(tmp_path: Path) -> None:
     )
     assert bad_proc.returncode != 0
     assert "Error:" in bad_proc.stderr
+
+
+def test_750_sample_batch_has_zero_consecutive_repeated_words() -> None:
+    samples, report = generate_samples(GeneratorConfig(count=750, seed=42))
+    assert len(samples) == 750
+    assert report.unique_replies == 750
+
+    offenders: list[tuple[str, str, str]] = []
+    for sample in samples:
+        for field_name in ("context", "question", "reply"):
+            text = getattr(sample, field_name)
+            match = _CONSECUTIVE_DUP_RE.search(text)
+            if match:
+                offenders.append((sample.id, field_name, match.group(0)))
+
+    assert offenders == [], f"Found consecutive repeated words: {offenders[:10]}"
+
+
+def test_render_context_produces_contiguous_slices() -> None:
+    rng = random.Random(42)
+    for scenario in SCENARIOS:
+        slot_values = {k: opts[0] for k, opts in scenario.slots.items()}
+        for idx in range(1, 7):
+            slot_values[f"s{idx}"] = f"Speaker{idx}"
+
+        full_turns = [tmpl.format(**slot_values) for tmpl in scenario.context_turns]
+        for turns in range(2, 6):
+            for _ in range(10):
+                rendered = _render_context(scenario, slot_values, turns, rng)
+                parts = rendered.split(" | ")
+                assert len(parts) == turns
+                start_idx = full_turns.index(parts[0])
+                assert parts == full_turns[start_idx : start_idx + turns]
+
+
+def test_dedup_exhaustion_raises_runtime_error() -> None:
+    cfg = GeneratorConfig(count=50, seed=42, tones=("informal",), max_reply_similarity=0.05)
+    with pytest.raises(RuntimeError, match="Exhausted"):
+        generate_samples(cfg)
+
+
+def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
+    raw_path = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "raw" / "synthetic_vn_groupchat.jsonl"
+    report_path = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "raw" / "collection_report.json"
+
+    assert raw_path.exists(), f"Missing committed dataset: {raw_path}"
+    assert report_path.exists(), f"Missing collection report: {report_path}"
+
+    lines = raw_path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 750
+    records = [json.loads(line) for line in lines]
+
+    offenders: list[tuple[str, str, str]] = []
+    for record in records:
+        validate_record(record)
+        assert 2 <= record["context_turns"] <= 5
+        assert len(record["context"].split(" | ")) == record["context_turns"]
+        for field_name in ("context", "question", "reply"):
+            match = _CONSECUTIVE_DUP_RE.search(record[field_name])
+            if match:
+                offenders.append((record["id"], field_name, match.group(0)))
+    assert offenders == [], f"Found consecutive repeated words in committed JSONL: {offenders[:10]}"
+
+    collection_report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert collection_report["total"] == 750
+    assert collection_report["valid"] == 750
+    assert collection_report["unique_replies"] == 750
+    assert collection_report["min_context_turns"] == 2
+    assert collection_report["max_context_turns"] == 5
+
+    scorer_samples = [Sample.from_dict(rec) for rec in records]
+    _, quality_report = score_samples(scorer_samples, ScorerConfig(threshold=0.65))
+    keep_rate = quality_report.kept / quality_report.total
+    assert keep_rate >= 0.98, (
+        f"Expected >= 98% kept on committed MVP dataset, got {keep_rate:.2%} "
+        f"(reject_reasons={quality_report.reject_reason_counts})"
+    )
+    uniqueness_rejections = {
+        reason: count
+        for reason, count in quality_report.reject_reason_counts.items()
+        if "uniqueness" in reason.lower() or "duplicate" in reason.lower()
+    }
+    assert uniqueness_rejections == {}, (
+        f"Expected 0 uniqueness rejections, got {uniqueness_rejections}"
+    )
