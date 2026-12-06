@@ -1,0 +1,60 @@
+stages:
+  generate:
+    cmd: >-
+      python3 -m scripts.generator
+      --count 600
+      --seed 42
+      --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
+      --report examples/vn-groupchat-mvp/raw/collection_report.json
+    deps:
+      - scripts/generator
+    outs:
+      - examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
+      - examples/vn-groupchat-mvp/raw/collection_report.json
+
+  clean:
+    cmd: >-
+      python3 -m scripts.cleaner
+      --input examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
+      --output examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
+      --report examples/vn-groupchat-mvp/processed/processing_report.json
+    deps:
+      - scripts/cleaner
+      - examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl
+    outs:
+      - examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
+      - examples/vn-groupchat-mvp/processed/processing_report.json
+
+  score:
+    cmd: >-
+      python3 -m scripts.scorer
+      --input examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
+      --output examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
+      --report examples/vn-groupchat-mvp/scored/quality_report.json
+      --threshold 0.70
+    deps:
+      - scripts/scorer
+      - examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl
+    outs:
+      - examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
+    metrics:
+      - examples/vn-groupchat-mvp/scored/quality_report.json:
+          cache: false
+
+  version_split:
+    cmd: >-
+      python3 -m scripts.versioner
+      --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
+      --output-dir examples/vn-groupchat-mvp/splits/v1.0.0
+      --version 1.0.0
+      --changelog examples/vn-groupchat-mvp/splits/CHANGELOG.md
+      --seed 42
+      --note "Initial v1.0.0 stratified split"
+    deps:
+      - scripts/versioner
+      - examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl
+    outs:
+      - examples/vn-groupchat-mvp/splits/v1.0.0/train.jsonl
+      - examples/vn-groupchat-mvp/splits/v1.0.0/val.jsonl
+      - examples/vn-groupchat-mvp/splits/v1.0.0/test.jsonl
+      - examples/vn-groupchat-mvp/splits/v1.0.0/manifest.json

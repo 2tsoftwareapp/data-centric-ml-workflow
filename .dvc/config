@@ -1,0 +1,7 @@
+# DVC local-storage remote configuration template.
+# Once DVC is installed (`pip install dvc`), run `dvc push` to sync tracked
+# dataset artifacts to the configured remote storage.
+[core]
+    remote = localstore
+['remote "localstore"']
+    url = /tmp/dvc-storage/data-centric-ml-workflow
