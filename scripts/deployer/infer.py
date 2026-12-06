@@ -61,12 +61,6 @@ def _format_user_turn(context: str, question: str) -> str:
     return "\n".join(parts) if parts else "Hãy phản hồi tin nhắn trong nhóm."
 
 
-def _format_prompt(context: str, question: str, tone: str | None = None) -> str:
-    system_prompt = build_system_prompt(tone)
-    user_content = _format_user_turn(context, question)
-    return f"{system_prompt}\n\n{user_content}"
-
-
 def _run_ollama(prompt: str, model_name: str, timeout_sec: float = 30.0) -> str:
     executable = shutil.which("ollama")
     if executable is None:

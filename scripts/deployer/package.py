@@ -146,12 +146,32 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         )
 
     promotion_decision: str | None = None
+    checkpoint_mismatched = False
     if config.eval_report_path is not None:
         eval_path = Path(config.eval_report_path)
         if not eval_path.is_file():
             raise FileNotFoundError(f"Evaluation report not found: {eval_path}")
         eval_data = json.loads(eval_path.read_text(encoding="utf-8"))
-        promotion_decision = eval_data.get("promotion", {}).get("decision")
+        if not isinstance(eval_data, dict):
+            raise ValueError(f"Evaluation report must be a JSON object: {eval_path}")
+
+        report_ckpt = eval_data.get("checkpoint_dir")
+        if isinstance(report_ckpt, str) and report_ckpt.strip():
+            report_ckpt_path = Path(report_ckpt)
+            if not report_ckpt_path.is_absolute() and not report_ckpt_path.exists():
+                repo_candidate = Path(__file__).resolve().parents[2] / report_ckpt_path
+                if repo_candidate.exists():
+                    report_ckpt_path = repo_candidate
+            if report_ckpt_path.resolve() != ckpt_dir:
+                checkpoint_mismatched = True
+                if not config.force:
+                    raise ValueError(
+                        f"Evaluation report checkpoint_dir ({report_ckpt_path.resolve()}) does not "
+                        f"match target checkpoint ({ckpt_dir}); pass --force to override."
+                    )
+
+        promo = eval_data.get("promotion")
+        promotion_decision = promo.get("decision") if isinstance(promo, dict) else None
         if promotion_decision != "KEEP" and not config.force:
             raise ValueError(
                 f"Refusing to package checkpoint with promotion decision {promotion_decision!r} "
@@ -188,7 +208,11 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         "source_checkpoint_meta": checkpoint_meta,
         "eval_report_path": config.eval_report_path,
         "promotion_decision": promotion_decision,
-        "forced": config.force,
+        "forced": bool(
+            config.force
+            and config.eval_report_path is not None
+            and (promotion_decision != "KEEP" or checkpoint_mismatched)
+        ),
         "generated_files": {
             "modelfile": str(modelfile_path),
             "quantize_script": str(quantize_script_path),

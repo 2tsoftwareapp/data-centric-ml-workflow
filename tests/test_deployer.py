@@ -557,55 +557,6 @@ class TestCLI:
             ]
         )
         assert rc == 1
-
-    def test_package_eval_report_gate_keep_discard_missing_and_force(
-        self, tmp_path: Path
-    ) -> None:
-        keep_eval = tmp_path / "keep.json"
-        discard_eval = tmp_path / "discard.json"
-        keep_eval.write_text(json.dumps({"promotion": {"decision": "KEEP"}}), encoding="utf-8")
-        discard_eval.write_text(json.dumps({"promotion": {"decision": "DISCARD"}}), encoding="utf-8")
-
-        with pytest.raises(FileNotFoundError, match="Evaluation report not found"):
-            package_model(
-                PackageConfig(
-                    checkpoint_dir=str(BASELINE_CHECKPOINT),
-                    output_dir=str(tmp_path / "out_missing"),
-                    eval_report_path=str(tmp_path / "nope.json"),
-                )
-            )
-
-        with pytest.raises(ValueError, match="Refusing to package checkpoint"):
-            package_model(
-                PackageConfig(
-                    checkpoint_dir=str(BASELINE_CHECKPOINT),
-                    output_dir=str(tmp_path / "out_discard"),
-                    eval_report_path=str(discard_eval),
-                )
-            )
-
-        forced_art = package_model(
-            PackageConfig(
-                checkpoint_dir=str(BASELINE_CHECKPOINT),
-                output_dir=str(tmp_path / "out_forced"),
-                eval_report_path=str(discard_eval),
-                force=True,
-            )
-        )
-        forced_manifest = json.loads(Path(forced_art.manifest_path).read_text(encoding="utf-8"))
-        assert forced_manifest["promotion_decision"] == "DISCARD"
-        assert forced_manifest["forced"] is True
-
-        keep_art = package_model(
-            PackageConfig(
-                checkpoint_dir=str(BASELINE_CHECKPOINT),
-                output_dir=str(tmp_path / "out_keep"),
-                eval_report_path=str(keep_eval),
-            )
-        )
-        keep_manifest = json.loads(Path(keep_art.manifest_path).read_text(encoding="utf-8"))
-        assert keep_manifest["promotion_decision"] == "KEEP"
-        assert keep_manifest["forced"] is False
         assert _snapshot_dir_hashes(ckpt_copy) == before_hashes
 
     def test_cli_returns_nonzero_on_error(self) -> None:
@@ -622,13 +573,45 @@ class TestCLI:
         )
         assert rc == 1
 
-    def test_package_eval_report_gate_keep_discard_missing_and_force(
+    def test_package_eval_report_gate_keep_discard_mismatch_null_and_force(
         self, tmp_path: Path
     ) -> None:
         keep_eval = tmp_path / "keep.json"
         discard_eval = tmp_path / "discard.json"
-        keep_eval.write_text(json.dumps({"promotion": {"decision": "KEEP"}}), encoding="utf-8")
-        discard_eval.write_text(json.dumps({"promotion": {"decision": "DISCARD"}}), encoding="utf-8")
+        null_promo_eval = tmp_path / "null_promo.json"
+        other_ckpt_eval = tmp_path / "other_ckpt.json"
+
+        keep_eval.write_text(
+            json.dumps(
+                {
+                    "checkpoint_dir": str(BASELINE_CHECKPOINT),
+                    "promotion": {"decision": "KEEP"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        discard_eval.write_text(
+            json.dumps(
+                {
+                    "checkpoint_dir": str(BASELINE_CHECKPOINT),
+                    "promotion": {"decision": "DISCARD"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        null_promo_eval.write_text(
+            json.dumps({"checkpoint_dir": str(BASELINE_CHECKPOINT), "promotion": None}),
+            encoding="utf-8",
+        )
+        other_ckpt_eval.write_text(
+            json.dumps(
+                {
+                    "checkpoint_dir": str(tmp_path / "other_checkpoint"),
+                    "promotion": {"decision": "KEEP"},
+                }
+            ),
+            encoding="utf-8",
+        )
 
         with pytest.raises(FileNotFoundError, match="Evaluation report not found"):
             package_model(
@@ -645,6 +628,24 @@ class TestCLI:
                     checkpoint_dir=str(BASELINE_CHECKPOINT),
                     output_dir=str(tmp_path / "out_discard"),
                     eval_report_path=str(discard_eval),
+                )
+            )
+
+        with pytest.raises(ValueError, match="Refusing to package checkpoint"):
+            package_model(
+                PackageConfig(
+                    checkpoint_dir=str(BASELINE_CHECKPOINT),
+                    output_dir=str(tmp_path / "out_null_promo"),
+                    eval_report_path=str(null_promo_eval),
+                )
+            )
+
+        with pytest.raises(ValueError, match="does not match target checkpoint"):
+            package_model(
+                PackageConfig(
+                    checkpoint_dir=str(BASELINE_CHECKPOINT),
+                    output_dir=str(tmp_path / "out_mismatch"),
+                    eval_report_path=str(other_ckpt_eval),
                 )
             )
 
@@ -665,6 +666,7 @@ class TestCLI:
                 checkpoint_dir=str(BASELINE_CHECKPOINT),
                 output_dir=str(tmp_path / "out_keep"),
                 eval_report_path=str(keep_eval),
+                force=True,
             )
         )
         keep_manifest = json.loads(Path(keep_art.manifest_path).read_text(encoding="utf-8"))
