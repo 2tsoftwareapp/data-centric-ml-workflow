@@ -32,26 +32,31 @@ def score_samples(
 
         composite = sum(dim_scores[dim] * weight for dim, weight in norm_weights.items())
         reject_reasons: list[str] = []
+        reason_categories: list[str] = []
 
         for dim, floor in cfg.dimension_floors.items():
             if dim in results and results[dim].score < floor:
                 detail = f" ({results[dim].reason})" if results[dim].reason else ""
                 reject_reasons.append(
-                    f"{dim} below floor ({results[dim].score:.2f} < {floor:.2f}){detail}"
+                    f"{dim} below floor ({results[dim].score:.4f} < {floor:.4f}){detail}"
                 )
+                reason_categories.append(f"{dim}_below_floor")
 
         if composite < cfg.threshold:
             reject_reasons.append(
-                f"composite score below threshold ({composite:.2f} < {cfg.threshold:.2f})"
+                f"composite score below threshold ({composite:.4f} < {cfg.threshold:.4f})"
             )
+            reason_categories.append("composite_below_threshold")
             for dim, res in results.items():
                 if res.reason:
                     reject_reasons.append(f"{dim}: {res.reason}")
+                    base_reason = res.reason.split(" (similarity=")[0]
+                    reason_categories.append(f"{dim}: {base_reason}")
 
         kept = len(reject_reasons) == 0
         if not kept:
-            for reason in reject_reasons:
-                reason_counts[reason] += 1
+            for category in reason_categories:
+                reason_counts[category] += 1
 
         scored.append(
             ScoredSample(
