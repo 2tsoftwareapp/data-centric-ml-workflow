@@ -87,6 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run 'dvc add <output-dir>' after writing the versioned snapshot.",
     )
+    parser.add_argument(
+        "--idempotent",
+        action="store_true",
+        help="Exit 0 without rewriting if manifest.json already exists with identical checksums.",
+    )
     return parser
 
 
@@ -130,14 +135,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Preflight checks before writing any files.
         output_dir = Path(args.output_dir)
         manifest_path = output_dir / "manifest.json"
-        if manifest_path.exists():
+        split_targets = [output_dir / name for name in ("train.jsonl", "val.jsonl", "test.jsonl")]
+        if manifest_path.exists() and not args.idempotent:
             raise ValueError(
                 f"Refusing to overwrite existing version manifest at {manifest_path}; "
                 "versioned dataset snapshots are immutable."
             )
 
+        if not manifest_path.exists():
+            existing_splits = [p for p in split_targets if p.exists()]
+            if existing_splits:
+                raise ValueError(
+                    f"Refusing to overwrite pre-existing split file(s): "
+                    f"{', '.join(str(p) for p in existing_splits)}"
+                )
+
         changelog_path = Path(args.changelog) if args.changelog else None
-        if changelog_path and changelog_has_version(changelog_path, config.version):
+        if (
+            changelog_path
+            and changelog_has_version(changelog_path, config.version)
+            and not (args.idempotent and manifest_path.exists())
+        ):
             raise ValueError(
                 f"Version v{config.version} already exists in {changelog_path}; "
                 "dataset versions are immutable."
@@ -156,6 +174,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             "val": compute_records_sha256(result.val),
             "test": compute_records_sha256(result.test),
         }
+
+        if args.idempotent and manifest_path.exists():
+            import json
+
+            existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if (
+                existing_manifest.get("version") == config.version
+                and existing_manifest.get("source_sha256") == source_sha256
+                and existing_manifest.get("split_sha256") == split_sha256
+            ):
+                return 0
+            raise ValueError(
+                f"Existing manifest at {manifest_path} does not match computed checksums; "
+                "refusing to overwrite immutable version."
+            )
         counts = {
             "train": len(result.train),
             "val": len(result.val),

@@ -60,6 +60,7 @@ stages:
       --version 1.0.0
       --changelog examples/vn-groupchat-mvp/CHANGELOG.md
       --seed 42
+      --idempotent
       --note "Initial MVP dataset (611 scored Vietnamese group-chat samples, threshold 0.85)"
     deps:
       - scripts/versioner
@@ -67,9 +68,13 @@ stages:
     outs:
       - examples/vn-groupchat-mvp/versions/v1.0.0/train.jsonl:
           cache: false
+          persist: true
       - examples/vn-groupchat-mvp/versions/v1.0.0/val.jsonl:
           cache: false
+          persist: true
       - examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl:
           cache: false
+          persist: true
       - examples/vn-groupchat-mvp/versions/v1.0.0/manifest.json:
           cache: false
+          persist: true
