@@ -19,10 +19,12 @@ Core deployment and inference package: `scripts/deployer/` (pure Python stdlib, 
 python3 -m scripts.deployer package \
   --checkpoint <merged_hf_checkpoint_dir> \
   --output-dir examples/vn-groupchat-mvp/deploy/v1.0.0 \
-  --eval-report examples/vn-groupchat-mvp/eval/v1.0.0-eval.json \
+  --eval-report <kept_eval_report.json> \
   --model-name vn-groupchat-mvp \
   --quantization Q4_K_M
 ```
+
+To inspect packaging for the committed `v1.0.0` baseline (whose `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` decision is `DISCARD`), pass `--force` explicitly.
 
 2. Run a single-turn demo query (supports `--backend local`, `--backend ollama`, or `--backend llama-cli`):
 

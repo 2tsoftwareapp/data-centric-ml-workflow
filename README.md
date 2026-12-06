@@ -128,7 +128,7 @@ python3 -m pytest tests/ -v
 - **GGUF / Ollama packaging (#24):** `convert_and_quantize.sh` requires a merged Hugging Face checkpoint exported from `--backend unsloth`; `--backend local` benchmarks the TF-IDF baseline lookup (`model_type: "baseline-tfidf-lookup"`).
 - **Frozen test set size (#20):** The committed `v1.0.0` MVP test split contains 91 turns; scale to `>= 200` frozen turns before a production promotion per `examples/vn-groupchat-mvp/README.md`.
 - **Bridge evaluation in E2E (#23):** `scripts/run_e2e.py` currently evaluates a standalone baseline without `--baseline-checkpoint`; pairwise bridge win-rate (`>= 55%`) is exercised in `scripts/evaluator` and `tests/test_train_eval.py` once a prior checkpoint exists.
-- **DVC pipeline completeness and remote reproducibility (#19, #21):** `dvc.yaml` currently covers data stages (`collect` → `version`) with a local remote; adding shared `params.yaml`, train/eval/deploy stages, and a persistent remote with CI verification is tracked in #19 and #21.
+- **DVC pipeline completeness and remote reproducibility (#19, #21):** `dvc.yaml` currently covers data stages (`generate`, `clean`, `score`, `version_split`) and `.dvc/config` has no active remote configured yet (only commented templates); adding shared `params.yaml`, train/eval/deploy stages, and a persistent remote with CI verification is tracked in #19 and #21.
 
 ## Tech Stack
 - Data versioning: DVC + Git

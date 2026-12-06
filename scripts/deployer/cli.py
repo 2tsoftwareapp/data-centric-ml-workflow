@@ -74,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     pkg_parser.add_argument(
         "--eval-report",
         default=None,
-        help="Optional evaluator report JSON; refuses to package unless promotion.decision == 'KEEP' (unless --force).",
+        help="Evaluator report JSON (required unless --force); refuses to package unless promotion.decision == 'KEEP'.",
     )
     pkg_parser.add_argument(
         "--force",

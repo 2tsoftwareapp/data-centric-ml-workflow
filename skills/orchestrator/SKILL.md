@@ -13,7 +13,7 @@ You are guiding the end-to-end data-centric ML pipeline.
 - Deciding whether to collect, clean, score, version, train, evaluate, or deploy
 
 ## Smoke-test end-to-end command
-To run a fast smoke-test across all stages into a fresh workspace (uses `scripts/run_e2e.py` defaults `--count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10`; production/MVP promotion uses the stricter `750` / `0.85` / `0.03` gates in the stage table below):
+To run a fast smoke-test across all stages into a fresh workspace (uses `scripts/run_e2e.py` defaults `--count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10`; production/MVP promotion uses the stricter scorer `--threshold 0.85` and evaluator `--max-dup-rate 0.03` gates in the stage table below):
 
 ```bash
 python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
