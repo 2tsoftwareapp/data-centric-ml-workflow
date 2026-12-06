@@ -14,15 +14,13 @@
     "style": 0.8667
   },
   "reject_reason_counts": {
-    "relevance below floor (0.15 < 0.40) (trivial filler reply)": 1,
-    "completeness below floor (0.40 < 0.50) (reply shorter than 4 chars)": 1,
-    "composite score below threshold (0.55 < 0.65)": 1,
+    "relevance_below_floor": 2,
+    "completeness_below_floor": 1,
+    "composite_below_threshold": 2,
     "relevance: trivial filler reply": 1,
     "completeness: reply shorter than 4 chars": 1,
-    "relevance below floor (0.15 < 0.40) (low topical overlap with context/question)": 1,
-    "uniqueness below floor (0.00 < 0.50) (exact duplicate of prior sample)": 1,
-    "style below floor (0.20 < 0.50) (repeated punctuation spam; contains raw URL or HTML)": 1,
-    "composite score below threshold (0.64 < 0.65)": 1,
+    "uniqueness_below_floor": 1,
+    "style_below_floor": 1,
     "relevance: low topical overlap with context/question": 1,
     "style: repeated punctuation spam; contains raw URL or HTML": 1
   }
