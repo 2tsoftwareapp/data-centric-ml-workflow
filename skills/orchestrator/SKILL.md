@@ -13,23 +13,23 @@ You are guiding the end-to-end data-centric ML pipeline.
 - Deciding whether to collect, clean, score, version, train, evaluate, or deploy
 
 ## Smoke-test end-to-end command
-To run a fast smoke-test across all stages into a fresh workspace (uses relaxed smoke-test bounds `--threshold 0.83 --max-dup-rate 0.10`; production/MVP promotion uses the stricter `0.85` / `0.03` gates in the stage table below):
+To run a fast smoke-test across all stages into a fresh workspace (uses `scripts/run_e2e.py` defaults `--count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10`; production/MVP promotion uses the stricter `750` / `0.85` / `0.03` gates in the stage table below):
 
 ```bash
-python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1 --count 150 --version 1.0.0 --threshold 0.83 --max-dup-rate 0.10
+python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
 ```
 
 ## Stage-by-stage flow (follow in order, stop when blocked)
 
 | Stage | Skill | Concrete command | Gate / Decision |
 | :--- | :--- | :--- | :--- |
-| 1. Define | `skills/define/SKILL.md` | Lock `examples/<project>/README.md` | Schema, primary metric, and latency gate are explicit |
-| 2. Collect | `skills/data-collection/SKILL.md` | `python3 -m scripts.generator --count 750 --output .../raw/synthetic_vn_groupchat.jsonl --report .../raw/collection_report.json` | Valid schema, zero real PII, high diversity |
-| 3. Process | `skills/data-process/SKILL.md` | `python3 -m scripts.cleaner --input .../raw/... --output .../processed/... --report .../processed/processing_report.json` | NFC normalized, PII masked, exact + near-dups removed |
-| 4. Quality-score | `skills/quality-score/SKILL.md` | `python3 -m scripts.scorer --input .../processed/... --output .../scored/... --report .../scored/quality_report.json --threshold 0.85` | Keep rate is balanced; low-score tail rejected |
-| 5. Version & Split | `skills/version-split/SKILL.md` | `python3 -m scripts.versioner --input .../scored/... --output-dir .../versions/v1.0.0 --version 1.0.0 --changelog .../CHANGELOG.md` | Immutable SHA-256 manifest, zero leakage, frozen `test.jsonl` |
-| 6. Train & Eval | `skills/train-eval/SKILL.md` | `python3 -m scripts.trainer --data-dir .../versions/v1.0.0 --output-dir .../models/v1.0.0-baseline --backend baseline` then `python3 -m scripts.evaluator --checkpoint .../models/v1.0.0-baseline --test .../versions/v1.0.0/test.jsonl --output .../eval/v1.0.0-eval.json` | Promote **only** on `promotion.decision == "KEEP"` (exit `0`; `DISCARD` exits `2`) |
-| 7. Deploy & Infer | `skills/deploy-infer/SKILL.md` | `python3 -m scripts.deployer package --checkpoint .../models/v1.0.0-baseline --output-dir .../deploy/v1.0.0` then `python3 -m scripts.deployer benchmark --backend local --checkpoint .../models/v1.0.0-baseline --input .../versions/v1.0.0/test.jsonl --output .../deploy/v1.0.0/latency_report.json` | Real hardware p95 latency `< 1500ms`; original checkpoint untouched |
+| 1. Define | `skills/define/SKILL.md` | Lock `examples/vn-groupchat-mvp/README.md` | Schema, primary metric, and latency gate are explicit |
+| 2. Collect | `skills/data-collection/SKILL.md` | `python3 -m scripts.generator --count 750 --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/raw/collection_report.json` | Valid schema, zero real PII, high diversity |
+| 3. Process | `skills/data-process/SKILL.md` | `python3 -m scripts.cleaner --input examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --output examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/processed/processing_report.json` | NFC normalized, PII masked, exact + near-dups removed |
+| 4. Quality-score | `skills/quality-score/SKILL.md` | `python3 -m scripts.scorer --input examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl --output examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/scored/quality_report.json --threshold 0.85` | Keep rate is balanced; low-score tail rejected |
+| 5. Version & Split | `skills/version-split/SKILL.md` | `python3 -m scripts.versioner --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl --output-dir examples/vn-groupchat-mvp/versions/v1.0.0 --version 1.0.0 --changelog examples/vn-groupchat-mvp/CHANGELOG.md --idempotent` | Immutable SHA-256 manifest, zero leakage, frozen `test.jsonl` |
+| 6. Train & Eval | `skills/train-eval/SKILL.md` | `python3 -m scripts.trainer --data-dir examples/vn-groupchat-mvp/versions/v1.0.0 --output-dir examples/vn-groupchat-mvp/models/v1.0.0-baseline --backend baseline` then `python3 -m scripts.evaluator --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline --test examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl --output examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` | Promote **only** on `promotion.decision == "KEEP"` (exit `0`; `DISCARD` exits `2`) |
+| 7. Deploy & Infer | `skills/deploy-infer/SKILL.md` | `python3 -m scripts.deployer package --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline --output-dir examples/vn-groupchat-mvp/deploy/v1.0.0 --eval-report examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` (pass `--force` only when intentionally packaging a `DISCARD` baseline for local inspection) then `python3 -m scripts.deployer benchmark --backend local --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline --input examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl --output examples/vn-groupchat-mvp/deploy/v1.0.0/latency_report.json` | Real hardware p95 latency `< 1500ms`; original checkpoint untouched |
 
 ## Rules
 - Never skip a failing gate. If `scripts.evaluator` returns `DISCARD`, diagnose the failing metric and iterate on data quality before retraining.

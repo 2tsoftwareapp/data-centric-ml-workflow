@@ -9,7 +9,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_end_to_end_smoke_pipeline_keeps_and_deploys(tmp_path: Path) -> None:
-    """Smoke-test E2E flow using relaxed baseline bounds (--threshold 0.83, --max-dup-rate 0.10).
+    """Smoke-test E2E flow using default smoke-test bounds (--count 150, --threshold 0.83, --max-dup-rate 0.10).
 
     Note: Under strict MVP settings (750 samples / threshold 0.85 / max_dup_rate 0.03),
     the TF-IDF BaselineModel returns DISCARD (dup_rate ~0.077) as expected until replaced
@@ -23,16 +23,6 @@ def test_end_to_end_smoke_pipeline_keeps_and_deploys(tmp_path: Path) -> None:
             "scripts.run_e2e",
             "--work-dir",
             str(work_dir),
-            "--count",
-            "150",
-            "--version",
-            "1.0.0",
-            "--threshold",
-            "0.83",
-            "--seed",
-            "42",
-            "--max-dup-rate",
-            "0.10",
         ],
         cwd=_REPO_ROOT,
         capture_output=True,

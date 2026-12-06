@@ -114,3 +114,14 @@ Datasets are versioned with DVC and Git using semantic versions (`MAJOR.MINOR.PA
 | Web search, tool calling, and RAG over external docs | Out of scope for MVP | Adds latency and complexity outside the core data-centric fine-tuning loop. |
 | Multi-paragraph essays or formal document drafting | Out of scope for MVP | Conflicts with the short group-chat reply objective and `max_reply_chars` (`300`). |
 | Automated moderation or group-chat routing | Out of scope for MVP | Separate classification task; not part of reply generation. |
+
+## Follow-up roadmap
+
+Current MVP artifacts (`v1.0.0`) establish the end-to-end contract with a pure-stdlib TF-IDF baseline. Remaining production milestones are tracked in GitHub issues:
+
+- **#19:** Shared `params.yaml` and complete `dvc.yaml` stages (`train` / `evaluate` / `deploy`).
+- **#20:** Scale dataset to `v1.1.0` with a frozen test set of `>= 200` turns and reduce `dup_rate` under the strict `< 3%` gate.
+- **#21:** Configure a persistent DVC remote and CI reproducibility checks.
+- **#22:** Fine-tune a real 1.5B–3B model with `--backend unsloth` on GPU and evaluate against the TF-IDF baseline.
+- **#23:** Exercise bridge continue-training with replay and the `>= 55%` old-vs-new win-rate gate in `scripts/run_e2e.py`.
+- **#24:** Quantize and deploy the fine-tuned model via GGUF/Ollama with verified `< 1.5s` p95 latency on target hardware.
