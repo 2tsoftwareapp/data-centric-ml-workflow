@@ -1,67 +1,66 @@
-# VN GroupChat Data Pipeline
+# Data-Centric ML Workflow Tool
 
-End-to-end workflow tools + agent skills for building high-quality, versioned training data and fine-tuning ultra-fast, context-aware Vietnamese group-chat text generation models.
+End-to-end workflow tools + modular agent skills for building high-quality, versioned training data and improving model performance in a measurable, reproducible way.
+
+> **Note**: The repository name is temporary. The tool is designed to be general-purpose and applicable to any domain or task. The Vietnamese group-chat text generation model is only the first MVP demo use-case.
 
 ## Brief
 
-Build a complete, versioned, data-centric pipeline (from collection → quality scoring → training → evaluation) that produces small, low-latency models capable of generating natural, context-appropriate replies for Vietnamese group chats / forums.
+A general, data-centric pipeline system that takes you from raw data collection all the way to a versioned, high-quality dataset and a trained (or continued-trained) model. The system only promotes a new data/model version when it measurably improves the target metric.
 
-The system is designed around modular **agent skills** that guide one or more agents, backed by concrete scripts and tools.
+It is built around **modular agent skills** that guide one or more agents, supported by concrete scripts and tools for each stage.
 
 ## Goals
 
 ### Primary Goal
-A production-ready end-to-end workflow tool that can:
-1. Collect / generate data
-2. Clean, normalize, and score quality
-3. Version data (DVC + Git)
-4. Train / continue-train models only when quality improves metrics
-5. Evaluate and decide Keep / Discard
-6. Deploy fast inference (GGUF + llama.cpp / Ollama)
+A reusable end-to-end workflow tool that can be applied to any ML task:
+1. Define task, schema, and success metric
+2. Collect / generate data
+3. Clean, normalize, and quality-score
+4. Version data (DVC + Git) with immutable snapshots
+5. Train or continue-train only on new high-quality data that improves the metric
+6. Evaluate and decide Keep / Discard
+7. (Optional) Deploy inference
 
-### Secondary Goal (MVP)
-Prove the pipeline with a working MVP:
-- Fine-tuned small model (1.5B–3B)
-- Latency < 1–1.5s on typical hardware
-- Natural short replies that respect group context and Vietnamese tone/style
+### Secondary Goal (MVP Demo)
+Prove the pipeline works with a concrete, demanding use-case:
+- Fast, context-aware Vietnamese group-chat text generation
+- Small model (1.5B–3B), latency < 1–1.5s
+- Natural short replies that respect group context and tone
 
 ## Detailed Plan
 
 ### 1. Define
-- Task: Fast contextual text generation for Vietnamese group chats
-- Success metrics: Latency (p95), Preference win-rate, LLM-as-judge (relevance + brevity + naturalness + no hallucination)
-- Data schema: `context` (last N messages or summary), `question`, `reply`, `tone`, `quality_score`, metadata
+- Task + success metric (accuracy / F1 / loss / latency / preference win-rate / LLM-as-judge)
+- Data schema + label rules + quality dimensions
 
 ### 2. Collect
-- Real anonymized group chats (if available)
-- Synthetic generation (strong model + Vietnamese group style)
-- Public sources (cleaned & filtered)
+- Real data (anonymized), synthetic generation, or public sources
 
 ### 3. Process
-- Unicode NFC, teencode handling, PII removal, deduplication
-- Quality scoring (multi-dimensional)
+- Clean + normalize
+- Multi-dimensional quality scoring
 - Reject low-score samples
 
 ### 4. Version & Split
-- DVC + Git (immutable snapshots + changelog)
-- Semantic versioning (MAJOR on schema/label change)
-- Fixed train/val/test splits (no leakage)
+- DVC + Git (immutable + changelog)
+- Semantic versioning (MAJOR on schema/label/distribution change)
+- Train / Val / Test split (no leakage)
 
 ### 5. Train
-- Base: Qwen2.5-1.5B / 3B-Instruct or PhoGPT-4B
-- Method: QLoRA / Unsloth
-- Continue training only on new high-quality data that improves metrics
-- Replay buffer to reduce forgetting
+- Initial train or continue-train
+- Only accept new data if it improves the target metric
+- Replay / regularization to reduce forgetting when continuing
 
 ### 6. Evaluate
 - Same frozen test set across versions
-- Bridge runs (old model on new data, new model on old data)
-- Latency measured on target inference stack
+- Bridge runs
 - Keep or discard based on clear thresholds
 
 ### 7. Workflow Skills Structure
 ```
 skills/
+  define/
   data-collection/
   data-process/
   quality-score/
@@ -75,20 +74,21 @@ scripts/
   scorer/
   trainer/
   evaluator/
+examples/
+  vn-groupchat-mvp/   # first demo use-case
 ```
 
 ## Next Steps
-- [ ] Scaffold skill folders + SKILL.md templates
-- [ ] Implement core quality scoring script
-- [ ] Create first synthetic dataset (5–10k samples)
-- [ ] Train MVP model
-- [ ] Set up latency + judge evaluation harness
+- [ ] Scaffold general skill folders + SKILL.md templates
+- [ ] Implement core quality scoring framework
+- [ ] Create first example (Vietnamese group-chat MVP data + train)
+- [ ] Set up evaluation harness (metric comparison between versions)
 
 ## Tech Stack
 - Data versioning: DVC + Git
-- Training: Unsloth, TRL, PEFT
-- Inference: llama.cpp, Ollama, GGUF
-- Orchestration: Agent skills (Claude Code / custom agents)
+- Training: Unsloth, TRL, PEFT (or any framework)
+- Inference: llama.cpp, Ollama, GGUF (optional)
+- Orchestration: Agent skills
 
 ---
-Created as the foundation for a data-centric Vietnamese group-chat model pipeline.
+General-purpose data-centric ML workflow tool. First MVP demo: fast Vietnamese group-chat replies.
