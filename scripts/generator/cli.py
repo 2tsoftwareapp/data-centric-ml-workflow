@@ -6,6 +6,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD
+
 from .engine import generate_samples
 from .models import ALLOWED_TONES, CollectionReport, GeneratedSample, GeneratorConfig
 
@@ -84,8 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-similarity",
         type=float,
-        default=0.50,
-        help="Maximum allowed reply shingle Jaccard similarity (default: 0.50).",
+        default=DEFAULT_NEAR_DUP_THRESHOLD,
+        help=f"Maximum allowed reply shingle Jaccard similarity (default: {DEFAULT_NEAR_DUP_THRESHOLD:.2f}).",
     )
     parser.add_argument(
         "--source",

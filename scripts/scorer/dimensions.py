@@ -4,11 +4,13 @@ import re
 import unicodedata
 from collections.abc import Callable, Sequence
 
+from scripts.common.text import shingles as _shingles
+from scripts.common.text import tokenize as _tokenize
+
 from .models import DimensionResult, Sample, ScorerConfig
 
 DimensionScorer = Callable[[Sample, "CorpusIndex"], DimensionResult]
 
-_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _REPEATED_PUNCT_RE = re.compile(r"([!?])\1{2,}|\.{4,}")
 _REPEATED_CHAR_RE = re.compile(r"([^\W\d_])\1{3,}", re.IGNORECASE | re.UNICODE)
 _URL_OR_HTML_RE = re.compile(r"(https?://\S+|www\.\S+|<[a-zA-Z][^>]*>)", re.IGNORECASE)
@@ -146,25 +148,10 @@ def _clamp(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
-def _tokenize(text: str) -> list[str]:
-    return [tok.lower() for tok in _TOKEN_RE.findall(text)]
-
-
 def _strip_diacritics(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text)
     stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
     return stripped.replace("đ", "d").replace("Đ", "D")
-
-
-def _shingles(tokens: list[str], normalized_text: str) -> frozenset[str]:
-    if len(tokens) >= 2:
-        bigrams = {f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)}
-        return frozenset(set(tokens) | bigrams)
-    if len(normalized_text) >= 3:
-        return frozenset(
-            normalized_text[i : i + 3] for i in range(len(normalized_text) - 2)
-        )
-    return frozenset(tokens)
 
 
 class CorpusIndex:

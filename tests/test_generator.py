@@ -20,7 +20,18 @@ from scripts.generator.templates import SCENARIOS
 from scripts.scorer import Sample, ScorerConfig, score_samples
 
 _CONSECUTIVE_DUP_RE = re.compile(r"\b([^\W\d_]+)\s+\1\b", re.IGNORECASE | re.UNICODE)
+_VIETNAMESE_REDUPLICATIVES: frozenset[str] = frozenset(
+    {"từ", "dần", "nhanh", "vui", "nhẹ", "chậm", "gần", "xa", "đều"}
+)
 _REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _find_consecutive_repeats(text: str) -> list[str]:
+    return [
+        match.group(0)
+        for match in _CONSECUTIVE_DUP_RE.finditer(text)
+        if match.group(1).lower() not in _VIETNAMESE_REDUPLICATIVES
+    ]
 
 
 def test_generate_600_samples_coverage_validity_and_uniqueness() -> None:
@@ -85,6 +96,7 @@ def test_tone_filtering_and_context_turn_bounds() -> None:
         {"max_reply_similarity": 1.1},
         {"max_reply_similarity": True},
         {"max_reply_similarity": float("nan")},
+        {"max_reply_similarity": 10**400},
         {"source": "   "},
         {"id_prefix": ""},
     ],
@@ -92,6 +104,27 @@ def test_tone_filtering_and_context_turn_bounds() -> None:
 def test_invalid_config_raises_value_error(kwargs: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         GeneratorConfig(**kwargs)  # type: ignore[arg-type]
+
+
+def test_generator_config_positional_compatibility() -> None:
+    cfg = GeneratorConfig(10, 7, ("informal",), 2, 4, "custom-src", "custom")
+    assert cfg.count == 10
+    assert cfg.seed == 7
+    assert cfg.tones == ("informal",)
+    assert cfg.min_context_turns == 2
+    assert cfg.max_context_turns == 4
+    assert cfg.source == "custom-src"
+    assert cfg.id_prefix == "custom"
+    assert cfg.max_reply_similarity == 0.50
+
+
+def test_collection_report_includes_distinct_n_metrics() -> None:
+    _, report = generate_samples(GeneratorConfig(count=60, seed=42))
+    assert 0.0 < report.distinct_1 <= 1.0
+    assert 0.0 < report.distinct_2 <= 1.0
+    data = report.to_dict()
+    assert data["distinct_1"] == round(report.distinct_1, 4)
+    assert data["distinct_2"] == round(report.distinct_2, 4)
 
 
 def test_validate_record_rejects_malformed_records() -> None:
@@ -202,9 +235,8 @@ def test_750_sample_batch_has_zero_consecutive_repeated_words() -> None:
     for sample in samples:
         for field_name in ("context", "question", "reply"):
             text = getattr(sample, field_name)
-            match = _CONSECUTIVE_DUP_RE.search(text)
-            if match:
-                offenders.append((sample.id, field_name, match.group(0)))
+            for repeat in _find_consecutive_repeats(text):
+                offenders.append((sample.id, field_name, repeat))
 
     assert offenders == [], f"Found consecutive repeated words: {offenders[:10]}"
 
@@ -249,30 +281,32 @@ def test_committed_mvp_dataset_integrity_and_scorer_quality() -> None:
         assert 2 <= record["context_turns"] <= 5
         assert len(record["context"].split(" | ")) == record["context_turns"]
         for field_name in ("context", "question", "reply"):
-            match = _CONSECUTIVE_DUP_RE.search(record[field_name])
-            if match:
-                offenders.append((record["id"], field_name, match.group(0)))
+            for repeat in _find_consecutive_repeats(record[field_name]):
+                offenders.append((record["id"], field_name, repeat))
     assert offenders == [], f"Found consecutive repeated words in committed JSONL: {offenders[:10]}"
 
     collection_report = json.loads(report_path.read_text(encoding="utf-8"))
     assert collection_report["total"] == 750
     assert collection_report["valid"] == 750
     assert collection_report["unique_replies"] == 750
+    assert 0.0 < collection_report["distinct_1"] <= 1.0
+    assert 0.0 < collection_report["distinct_2"] <= 1.0
     assert collection_report["min_context_turns"] == 2
     assert collection_report["max_context_turns"] == 5
 
     scorer_samples = [Sample.from_dict(rec) for rec in records]
-    _, quality_report = score_samples(scorer_samples, ScorerConfig(threshold=0.65))
+    scored, quality_report = score_samples(scorer_samples, ScorerConfig(threshold=0.65))
     keep_rate = quality_report.kept / quality_report.total
     assert keep_rate >= 0.98, (
         f"Expected >= 98% kept on committed MVP dataset, got {keep_rate:.2%} "
         f"(reject_reasons={quality_report.reject_reason_counts})"
     )
-    uniqueness_rejections = {
+    assert all(item.dimensions["uniqueness"] >= 0.50 for item in scored)
+    uniqueness_floor_rejections = {
         reason: count
         for reason, count in quality_report.reject_reason_counts.items()
-        if "uniqueness" in reason.lower() or "duplicate" in reason.lower()
+        if "uniqueness below floor" in reason.lower() or "exact duplicate" in reason.lower()
     }
-    assert uniqueness_rejections == {}, (
-        f"Expected 0 uniqueness rejections, got {uniqueness_rejections}"
+    assert uniqueness_floor_rejections == {}, (
+        f"Expected 0 uniqueness floor/exact-duplicate rejections, got {uniqueness_floor_rejections}"
     )

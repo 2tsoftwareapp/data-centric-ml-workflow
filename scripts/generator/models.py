@@ -4,6 +4,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD
+
 ALLOWED_TONES: tuple[str, ...] = ("informal", "formal", "teencode")
 REQUIRED_RECORD_FIELDS: tuple[str, ...] = (
     "id",
@@ -30,9 +32,9 @@ class GeneratorConfig:
     tones: tuple[str, ...] = ALLOWED_TONES
     min_context_turns: int = 2
     max_context_turns: int = 5
-    max_reply_similarity: float = 0.50
     source: str = "synthetic-template-v1"
     id_prefix: str = "gc"
+    max_reply_similarity: float = DEFAULT_NEAR_DUP_THRESHOLD
 
     def __post_init__(self) -> None:
         if not _is_plain_int(self.count) or self.count < 1:
@@ -69,7 +71,10 @@ class GeneratorConfig:
         if (
             isinstance(self.max_reply_similarity, bool)
             or not isinstance(self.max_reply_similarity, (int, float))
-            or not math.isfinite(self.max_reply_similarity)
+            or (
+                isinstance(self.max_reply_similarity, float)
+                and not math.isfinite(self.max_reply_similarity)
+            )
             or not (0.0 < self.max_reply_similarity <= 1.0)
         ):
             raise ValueError(
@@ -143,6 +148,8 @@ class CollectionReport:
     tone_counts: dict[str, int]
     topic_counts: dict[str, int]
     context_turns_counts: dict[int, int]
+    distinct_1: float = 0.0
+    distinct_2: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -153,6 +160,8 @@ class CollectionReport:
             "min_context_turns": self.min_context_turns,
             "max_context_turns": self.max_context_turns,
             "unique_replies": self.unique_replies,
+            "distinct_1": round(self.distinct_1, 4),
+            "distinct_2": round(self.distinct_2, 4),
             "tone_counts": dict(self.tone_counts),
             "topic_counts": dict(self.topic_counts),
             "context_turns_counts": {

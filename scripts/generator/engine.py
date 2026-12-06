@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import random
-import re
 from collections import Counter
+
+from scripts.common.text import shingles, tokenize
 
 from .models import (
     CollectionReport,
@@ -13,22 +14,6 @@ from .models import (
 from .templates import SCENARIOS, SPEAKERS, ScenarioTemplate
 
 _MAX_DEDUP_ATTEMPTS = 200
-_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
-
-
-def _tokenize(text: str) -> list[str]:
-    return [tok.lower() for tok in _TOKEN_RE.findall(text)]
-
-
-def _shingles(tokens: list[str], normalized_text: str) -> frozenset[str]:
-    if len(tokens) >= 2:
-        bigrams = {f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)}
-        return frozenset(set(tokens) | bigrams)
-    if len(normalized_text) >= 3:
-        return frozenset(
-            normalized_text[i : i + 3] for i in range(len(normalized_text) - 2)
-        )
-    return frozenset(tokens)
 
 
 def _is_near_duplicate(
@@ -42,7 +27,7 @@ def _is_near_duplicate(
         if not prev:
             continue
         union_size = len(candidate | prev)
-        if union_size and (len(candidate & prev) / union_size) >= max_similarity:
+        if union_size and (len(candidate & prev) / union_size) > max_similarity:
             return True
     return False
 
@@ -96,34 +81,41 @@ def generate_samples(
 
     schedule = _build_schedule(cfg.count, cfg.tones, rng)
     seen_replies: set[str] = set()
-    seen_shingles: list[frozenset[str]] = []
+    seen_shingles_by_bucket: dict[tuple[str, str], list[frozenset[str]]] = {}
     samples: list[GeneratedSample] = []
 
     tone_counts: Counter[str] = Counter()
     topic_counts: Counter[str] = Counter()
     context_turns_counts: Counter[int] = Counter()
+    total_unigrams = 0
+    unique_unigrams: set[str] = set()
+    total_bigrams = 0
+    unique_bigrams: set[tuple[str, str]] = set()
 
     for idx, (scenario, tone) in enumerate(schedule, start=1):
         turns = rng.randint(cfg.min_context_turns, cfg.max_context_turns)
         question_pool = scenario.questions[tone]
         reply_pool = scenario.replies[tone]
+        bucket_shingles = seen_shingles_by_bucket.setdefault((scenario.topic, tone), [])
 
         chosen_slot_values: dict[str, str] = {}
         chosen_reply = ""
+        chosen_tokens: list[str] = []
         for _ in range(_MAX_DEDUP_ATTEMPTS):
             slot_values = _sample_slots(scenario, rng)
             reply = rng.choice(reply_pool).format(**slot_values).strip()
-            tokens = _tokenize(reply)
+            tokens = tokenize(reply)
             normalized = " ".join(tokens)
             if normalized in seen_replies:
                 continue
-            candidate_shingles = _shingles(tokens, normalized)
-            if _is_near_duplicate(candidate_shingles, seen_shingles, cfg.max_reply_similarity):
+            candidate_shingles = shingles(tokens, normalized)
+            if _is_near_duplicate(candidate_shingles, bucket_shingles, cfg.max_reply_similarity):
                 continue
             chosen_slot_values = slot_values
             chosen_reply = reply
+            chosen_tokens = tokens
             seen_replies.add(normalized)
-            seen_shingles.append(candidate_shingles)
+            bucket_shingles.append(candidate_shingles)
             break
         else:
             raise RuntimeError(
@@ -152,6 +144,17 @@ def generate_samples(
         tone_counts[tone] += 1
         topic_counts[scenario.topic] += 1
         context_turns_counts[turns] += 1
+        total_unigrams += len(chosen_tokens)
+        unique_unigrams.update(chosen_tokens)
+        if len(chosen_tokens) >= 2:
+            total_bigrams += len(chosen_tokens) - 1
+            unique_bigrams.update(
+                (chosen_tokens[i], chosen_tokens[i + 1])
+                for i in range(len(chosen_tokens) - 1)
+            )
+
+    distinct_1 = len(unique_unigrams) / total_unigrams if total_unigrams else 0.0
+    distinct_2 = len(unique_bigrams) / total_bigrams if total_bigrams else 0.0
 
     report = CollectionReport(
         total=len(samples),
@@ -164,5 +167,7 @@ def generate_samples(
         tone_counts=dict(sorted(tone_counts.items())),
         topic_counts=dict(sorted(topic_counts.items())),
         context_turns_counts=dict(sorted(context_turns_counts.items())),
+        distinct_1=distinct_1,
+        distinct_2=distinct_2,
     )
     return samples, report
