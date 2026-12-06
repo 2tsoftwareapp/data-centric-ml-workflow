@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts.generator import (
+    ALLOWED_TONES,
+    GeneratorConfig,
+    generate_samples,
+    validate_record,
+)
+from scripts.scorer import Sample, score_samples
+
+
+def test_generate_600_samples_coverage_validity_and_uniqueness() -> None:
+    samples, report = generate_samples(GeneratorConfig(count=600, seed=42))
+
+    assert len(samples) == 600
+    assert report.total == 600
+    assert report.valid == 600
+    assert set(report.tone_counts) == set(ALLOWED_TONES)
+    assert len(report.topic_counts) >= 8
+    assert report.unique_replies / report.total >= 0.95
+
+    for sample in samples:
+        record = sample.to_dict()
+        validate_record(record)
+        assert 2 <= sample.context_turns <= 5
+        assert len(sample.context.split(" | ")) == sample.context_turns
+
+
+def test_deterministic_reproducibility_and_seed_sensitivity() -> None:
+    samples_a, report_a = generate_samples(GeneratorConfig(count=60, seed=123))
+    samples_b, report_b = generate_samples(GeneratorConfig(count=60, seed=123))
+    samples_c, _ = generate_samples(GeneratorConfig(count=60, seed=999))
+
+    assert [s.to_dict() for s in samples_a] == [s.to_dict() for s in samples_b]
+    assert report_a.to_dict() == report_b.to_dict()
+    assert [s.reply for s in samples_a] != [s.reply for s in samples_c]
+
+
+def test_tone_filtering_and_context_turn_bounds() -> None:
+    cfg = GeneratorConfig(
+        count=45,
+        seed=7,
+        tones=("formal",),
+        min_context_turns=3,
+        max_context_turns=4,
+    )
+    samples, report = generate_samples(cfg)
+
+    assert len(samples) == 45
+    assert set(report.tone_counts) == {"formal"}
+    assert all(s.tone == "formal" for s in samples)
+    assert all(3 <= s.context_turns <= 4 for s in samples)
+    assert all(len(s.context.split(" | ")) == s.context_turns for s in samples)
+    assert set(report.context_turns_counts).issubset({3, 4})
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"count": 0},
+        {"count": -5},
+        {"tones": ()},
+        {"tones": ("sarcastic",)},
+        {"min_context_turns": 0},
+        {"max_context_turns": 11},
+        {"min_context_turns": 5, "max_context_turns": 3},
+        {"source": "   "},
+        {"id_prefix": ""},
+    ],
+)
+def test_invalid_config_raises_value_error(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        GeneratorConfig(**kwargs)  # type: ignore[arg-type]
+
+
+def test_validate_record_rejects_malformed_records() -> None:
+    valid = {
+        "id": "gc-0001",
+        "context": "Minh: Trưa nay ăn gì? | Lan: Ăn bún chả đi.",
+        "question": "Trưa nay ăn bún chả lúc 12h nhé?",
+        "reply": "Mình đồng ý ăn bún chả lúc 12h ở quán đầu ngõ nha.",
+        "tone": "informal",
+        "source": "synthetic-template-v1",
+    }
+    validate_record(valid)
+
+    with pytest.raises(ValueError, match="reply"):
+        validate_record({**valid, "reply": "ok"})
+
+    with pytest.raises(ValueError, match="tone"):
+        validate_record({**valid, "tone": "unknown"})
+
+    with pytest.raises(ValueError, match="question"):
+        validate_record({**valid, "question": "   "})
+
+
+def test_generated_samples_pass_scorer_with_high_rate() -> None:
+    generated, _ = generate_samples(GeneratorConfig(count=100, seed=42))
+    scorer_samples = [Sample.from_dict(s.to_dict()) for s in generated]
+    scored, quality_report = score_samples(scorer_samples)
+
+    assert len(scored) == 100
+    pass_rate = quality_report.kept / quality_report.total
+    assert pass_rate >= 0.80, (
+        f"Expected >= 80% kept, got {pass_rate:.2%} "
+        f"(reject_reasons={quality_report.reject_reason_counts})"
+    )
+
+
+def test_cli_end_to_end_and_error_handling(tmp_path: Path) -> None:
+    out_jsonl = tmp_path / "nested" / "raw.jsonl"
+    out_report = tmp_path / "reports" / "collection.json"
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.generator",
+            "--count",
+            "50",
+            "--output",
+            str(out_jsonl),
+            "--report",
+            str(out_report),
+            "--seed",
+            "42",
+            "--tones",
+            "informal,formal,teencode",
+            "--min-turns",
+            "2",
+            "--max-turns",
+            "4",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert out_jsonl.exists()
+    assert out_report.exists()
+
+    lines = out_jsonl.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 50
+    records = [json.loads(line) for line in lines]
+    for record in records:
+        validate_record(record)
+        assert 2 <= record["context_turns"] <= 4
+
+    report_data = json.loads(out_report.read_text(encoding="utf-8"))
+    assert report_data["total"] == 50
+    assert report_data["valid"] == 50
+    assert report_data["seed"] == 42
+    assert set(report_data["tone_counts"]) == {"informal", "formal", "teencode"}
+
+    bad_proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.generator",
+            "--count",
+            "10",
+            "--output",
+            str(tmp_path / "bad.jsonl"),
+            "--tones",
+            "invalid_tone",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad_proc.returncode != 0
+    assert "Error:" in bad_proc.stderr
