@@ -13,11 +13,11 @@ Core deployment and inference package: `scripts/deployer/` (pure Python stdlib, 
 
 ## CLI Usage
 
-1. Package a kept merged Hugging Face checkpoint (exported from `--backend unsloth`) for GGUF quantization and Ollama serving (keeps the original checkpoint untouched for future continue-training):
+1. Package a kept, merged Hugging Face checkpoint for GGUF quantization and Ollama serving (keeps the original checkpoint untouched for future continue-training). Note that `scripts/trainer --backend unsloth` saves a LoRA adapter; merge it first (`model.save_pretrained_merged("<merged_dir>", tokenizer, save_method="merged_16bit")`) before running `convert_and_quantize.sh`:
 
 ```bash
 python3 -m scripts.deployer package \
-  --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-merged-hf \
+  --checkpoint <merged_hf_checkpoint_dir> \
   --output-dir examples/vn-groupchat-mvp/deploy/v1.0.0 \
   --eval-report examples/vn-groupchat-mvp/eval/v1.0.0-eval.json \
   --model-name vn-groupchat-mvp \

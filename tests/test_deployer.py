@@ -557,6 +557,55 @@ class TestCLI:
             ]
         )
         assert rc == 1
+
+    def test_package_eval_report_gate_keep_discard_missing_and_force(
+        self, tmp_path: Path
+    ) -> None:
+        keep_eval = tmp_path / "keep.json"
+        discard_eval = tmp_path / "discard.json"
+        keep_eval.write_text(json.dumps({"promotion": {"decision": "KEEP"}}), encoding="utf-8")
+        discard_eval.write_text(json.dumps({"promotion": {"decision": "DISCARD"}}), encoding="utf-8")
+
+        with pytest.raises(FileNotFoundError, match="Evaluation report not found"):
+            package_model(
+                PackageConfig(
+                    checkpoint_dir=str(BASELINE_CHECKPOINT),
+                    output_dir=str(tmp_path / "out_missing"),
+                    eval_report_path=str(tmp_path / "nope.json"),
+                )
+            )
+
+        with pytest.raises(ValueError, match="Refusing to package checkpoint"):
+            package_model(
+                PackageConfig(
+                    checkpoint_dir=str(BASELINE_CHECKPOINT),
+                    output_dir=str(tmp_path / "out_discard"),
+                    eval_report_path=str(discard_eval),
+                )
+            )
+
+        forced_art = package_model(
+            PackageConfig(
+                checkpoint_dir=str(BASELINE_CHECKPOINT),
+                output_dir=str(tmp_path / "out_forced"),
+                eval_report_path=str(discard_eval),
+                force=True,
+            )
+        )
+        forced_manifest = json.loads(Path(forced_art.manifest_path).read_text(encoding="utf-8"))
+        assert forced_manifest["promotion_decision"] == "DISCARD"
+        assert forced_manifest["forced"] is True
+
+        keep_art = package_model(
+            PackageConfig(
+                checkpoint_dir=str(BASELINE_CHECKPOINT),
+                output_dir=str(tmp_path / "out_keep"),
+                eval_report_path=str(keep_eval),
+            )
+        )
+        keep_manifest = json.loads(Path(keep_art.manifest_path).read_text(encoding="utf-8"))
+        assert keep_manifest["promotion_decision"] == "KEEP"
+        assert keep_manifest["forced"] is False
         assert _snapshot_dir_hashes(ckpt_copy) == before_hashes
 
     def test_cli_returns_nonzero_on_error(self) -> None:
@@ -572,3 +621,52 @@ class TestCLI:
             ]
         )
         assert rc == 1
+
+    def test_package_eval_report_gate_keep_discard_missing_and_force(
+        self, tmp_path: Path
+    ) -> None:
+        keep_eval = tmp_path / "keep.json"
+        discard_eval = tmp_path / "discard.json"
+        keep_eval.write_text(json.dumps({"promotion": {"decision": "KEEP"}}), encoding="utf-8")
+        discard_eval.write_text(json.dumps({"promotion": {"decision": "DISCARD"}}), encoding="utf-8")
+
+        with pytest.raises(FileNotFoundError, match="Evaluation report not found"):
+            package_model(
+                PackageConfig(
+                    checkpoint_dir=str(BASELINE_CHECKPOINT),
+                    output_dir=str(tmp_path / "out_missing"),
+                    eval_report_path=str(tmp_path / "nope.json"),
+                )
+            )
+
+        with pytest.raises(ValueError, match="Refusing to package checkpoint"):
+            package_model(
+                PackageConfig(
+                    checkpoint_dir=str(BASELINE_CHECKPOINT),
+                    output_dir=str(tmp_path / "out_discard"),
+                    eval_report_path=str(discard_eval),
+                )
+            )
+
+        forced_art = package_model(
+            PackageConfig(
+                checkpoint_dir=str(BASELINE_CHECKPOINT),
+                output_dir=str(tmp_path / "out_forced"),
+                eval_report_path=str(discard_eval),
+                force=True,
+            )
+        )
+        forced_manifest = json.loads(Path(forced_art.manifest_path).read_text(encoding="utf-8"))
+        assert forced_manifest["promotion_decision"] == "DISCARD"
+        assert forced_manifest["forced"] is True
+
+        keep_art = package_model(
+            PackageConfig(
+                checkpoint_dir=str(BASELINE_CHECKPOINT),
+                output_dir=str(tmp_path / "out_keep"),
+                eval_report_path=str(keep_eval),
+            )
+        )
+        keep_manifest = json.loads(Path(keep_art.manifest_path).read_text(encoding="utf-8"))
+        assert keep_manifest["promotion_decision"] == "KEEP"
+        assert keep_manifest["forced"] is False

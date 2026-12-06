@@ -145,15 +145,16 @@ def package_model(config: PackageConfig) -> PackageArtifact:
             "output_dir must be distinct from and outside checkpoint_dir to preserve source checkpoint"
         )
 
-    if config.eval_report_path is not None and not config.force:
+    promotion_decision: str | None = None
+    if config.eval_report_path is not None:
         eval_path = Path(config.eval_report_path)
         if not eval_path.is_file():
             raise FileNotFoundError(f"Evaluation report not found: {eval_path}")
         eval_data = json.loads(eval_path.read_text(encoding="utf-8"))
-        decision = eval_data.get("promotion", {}).get("decision")
-        if decision != "KEEP":
+        promotion_decision = eval_data.get("promotion", {}).get("decision")
+        if promotion_decision != "KEEP" and not config.force:
             raise ValueError(
-                f"Refusing to package checkpoint with promotion decision {decision!r} "
+                f"Refusing to package checkpoint with promotion decision {promotion_decision!r} "
                 f"(from {eval_path}); pass --force to override."
             )
 
@@ -185,6 +186,9 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         "source_checkpoint": str(checkpoint_dir),
         "source_checkpoint_files": source_files,
         "source_checkpoint_meta": checkpoint_meta,
+        "eval_report_path": config.eval_report_path,
+        "promotion_decision": promotion_decision,
+        "forced": config.force,
         "generated_files": {
             "modelfile": str(modelfile_path),
             "quantize_script": str(quantize_script_path),
