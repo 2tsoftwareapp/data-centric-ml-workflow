@@ -7,3 +7,6 @@ __pycache__/
 *.pt
 *.pth
 .dvc/cache/
+.venv/
+infra/fptcloud/.env
+infra/fptcloud/out/
