@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import json
 import math
 import os
@@ -173,14 +174,43 @@ def _ollama_host() -> str:
     return host.rstrip("/")
 
 
-
 def _http_open(request: urllib.request.Request, timeout: float):
     """Open an HTTP request, bypassing HTTP(S)_PROXY for loopback Ollama hosts."""
     host = urllib.parse.urlparse(request.full_url).hostname
-    if host in {"127.0.0.1", "localhost", "::1"}:
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = host in {"localhost", "localhost."}
+    if loopback:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         return opener.open(request, timeout=timeout)
     return urllib.request.urlopen(request, timeout=timeout)
+
+
+def ollama_model_metadata(model_name: str, timeout_sec: float) -> dict[str, str]:
+    """Identify the model manifest and server used by an Ollama evaluation."""
+    host = _ollama_host()
+    metadata: dict[str, str] = {}
+    for endpoint in ("/api/version", "/api/tags"):
+        try:
+            with _http_open(urllib.request.Request(host + endpoint), timeout=timeout_sec) as response:
+                body = json.load(response)
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(f"Could not read Ollama metadata from {endpoint}: {exc}") from exc
+        if endpoint == "/api/version":
+            version = body.get("version")
+            if not isinstance(version, str) or not version:
+                raise RuntimeError("Ollama /api/version did not report a version")
+            metadata["ollama_version"] = version
+        else:
+            name = model_name if ":" in model_name.rsplit("/", 1)[-1] else f"{model_name}:latest"
+            for model in body.get("models", []):
+                if model.get("name") == name and model.get("digest"):
+                    metadata["digest"] = model["digest"]
+                    break
+            else:
+                raise RuntimeError(f"Ollama /api/tags did not report a digest for '{name}'")
+    return metadata
 
 
 def _run_ollama(

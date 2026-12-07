@@ -428,6 +428,7 @@ class TestInferenceAndBenchmark:
         )
         monkeypatch.setattr("scripts.deployer.infer.subprocess.run", _fake_run)
 
+        monkeypatch.setattr("scripts.deployer.infer.platform.platform", lambda: "test-platform")
         queries = _load_test_queries(limit=3)
         cfg = InferenceConfig(backend="llama-cli", gguf_path="/tmp/model.gguf")
         report = benchmark_latency(queries=queries, config=cfg, target_p95_ms=1500.0)
@@ -718,6 +719,25 @@ class _FakeOllamaResponse:
 
     def __exit__(self, *_exc: object) -> None:
         return None
+
+
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [("127.0.0.2", "direct"), ("[::1]", "direct"), ("localhost", "direct"),
+     ("0.0.0.0", "proxy"), ("ollama.example", "proxy")],
+)
+def test_http_open_bypasses_proxy_for_loopback(monkeypatch, host, expected):
+    import urllib.request
+
+    from scripts.deployer.infer import _http_open
+
+    def build_opener(handler):
+        assert handler.proxies == {}
+        return SimpleNamespace(open=lambda request, timeout: "direct")
+
+    monkeypatch.setattr(urllib.request, "build_opener", build_opener)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: "proxy")
+    assert _http_open(urllib.request.Request(f"http://{host}:11434"), timeout=1) == expected
 
 
 def test_ollama_backend_sends_training_system_prompt_per_tone(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1011,6 +1031,7 @@ def test_collect_hardware_info_records_nvidia_smi(monkeypatch: pytest.MonkeyPatc
         assert "nvidia-smi" in str(cmd[0])
         return SimpleNamespace(returncode=0, stdout="Tesla T4, 15360\nTesla T4, 15360\n")
 
+    monkeypatch.setattr(infer_mod.platform, "system", lambda: "Linux")
     monkeypatch.setattr(infer_mod.shutil, "which", fake_which)
     monkeypatch.setattr(infer_mod.subprocess, "run", fake_run)
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")

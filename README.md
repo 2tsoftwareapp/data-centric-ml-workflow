@@ -138,6 +138,8 @@ dvc repro         # re-run only stale stages
 dvc push          # upload new/updated artifacts, then commit dvc.lock
 ```
 
+Baseline latency can vary by a few milliseconds between `dvc repro` runs. Use `dvc status` to check stage freshness. Latency jitter alone does not warrant committing updated reports or `dvc.lock`.
+
 The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. GGUF files are git-ignored but are not yet DVC pipeline outputs (planned with the real fine-tune in #22/#24).
 
 Point the remote at shared storage instead (S3/GCS/SSH/S3-compatible) without editing the committed config:

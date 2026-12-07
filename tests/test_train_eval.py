@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -675,6 +677,17 @@ class TestCLIEndToEnd:
         assert unverified.promotion.decision == "DISCARD"
         assert any("frozen_test_verified is None" in r for r in unverified.promotion.reasons)
 
+        allowed = evaluate_checkpoint(
+            EvalConfig(
+                checkpoint_dir=str(ckpt_dir),
+                test_path=str(test_path),
+                allow_unverified_test=True,
+            )
+        )
+        assert allowed.frozen_test_verified is None
+        assert allowed.frozen_test_source is None
+        assert allowed.promotion.decision == "KEEP"
+
         # Mismatched manifest SHA-256 -> frozen_test_verified is False -> DISCARD even with allow_unverified_test=True.
         (data_dir / "manifest.json").write_text(
             json.dumps({"version": "1.0.0", "split_sha256": {"test": "0" * 64}}),
@@ -964,6 +977,13 @@ def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pyt
         reply = "Đi cơm tấm góc phố lúc 12h nhé." if "Cơm tấm" in question else "Vào phòng họp lớn tầng 2 nhé."
         return InferenceResult(reply=reply, latency_ms=10.0, backend="ollama", truncated=False)
 
+    def fake_open(request, timeout):
+        if request.full_url.endswith("/api/version"):
+            return BytesIO(b'{"version":"0.20.0"}')
+        assert request.full_url.endswith("/api/tags")
+        return BytesIO(b'{"models":[{"name":"vn-groupchat-mvp:latest","digest":"ollama-manifest"}]}')
+
+    monkeypatch.setattr("scripts.deployer.infer._http_open", fake_open)
     monkeypatch.setattr("scripts.deployer.infer.run_inference", fake_inference)
     ckpt = tmp_path / "deploy" / "model.gguf"
     ckpt.parent.mkdir()
@@ -984,7 +1004,16 @@ def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pyt
     assert report.seed == 42
     assert report.metrics.num_samples == 2
     assert report.metrics.empty_rate == 0.0
-    assert report.to_dict()["inference"] == {"backend": "ollama", "model_name": "vn-groupchat-mvp", "seed": 42}
+    assert report.to_dict()["inference"] == {
+        "backend": "ollama",
+        "model_name": "vn-groupchat-mvp",
+        "seed": 42,
+        "temperature": 0.4,
+        "num_predict": 128,
+        "ollama_version": "0.20.0",
+        "digest": "ollama-manifest",
+        "gguf_md5": hashlib.md5(b"stub", usedforsecurity=False).hexdigest(),
+    }
     assert len(captured) == 3  # 1 warm-up + 2 measured
     assert captured[0][2] == "ollama" and captured[0][3] == 42
     assert captured[1][4] == "informal"

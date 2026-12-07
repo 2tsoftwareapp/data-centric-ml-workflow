@@ -613,6 +613,21 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
     )
 
     candidate_model = load_eval_model(config)
+    ollama_metadata: dict[str, str | float | int] = {}
+    if config.infer_backend == "ollama":
+        from scripts.deployer.infer import ollama_model_metadata
+
+        assert isinstance(candidate_model, DeployerPredictor)
+        infer = candidate_model.config
+        assert infer.model_name is not None
+        ollama_metadata.update(ollama_model_metadata(infer.model_name, infer.timeout_sec))
+        ollama_metadata.update(temperature=infer.temperature, num_predict=infer.num_predict)
+        gguf = Path(config.checkpoint_dir)
+        if gguf.suffix.lower() == ".gguf" and gguf.is_file():
+            with gguf.open("rb") as stream:
+                ollama_metadata["gguf_md5"] = hashlib.file_digest(
+                    stream, lambda: hashlib.md5(usedforsecurity=False)
+                ).hexdigest()
     cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
         candidate_model,
         test_records,
@@ -673,4 +688,5 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         infer_backend=config.infer_backend,
         model_name=config.model_name,
         seed=config.seed if config.infer_backend != "checkpoint" else None,
+        ollama_metadata=ollama_metadata,
     )
