@@ -76,7 +76,8 @@ def cohens_kappa(labels_a: list[str], labels_b: list[str]) -> float | None:
     categories = set(counts_a) | set(counts_b)
     expected = sum((counts_a[c] / n) * (counts_b[c] / n) for c in categories)
     if expected >= 1.0:
-        return 1.0 if observed == 1.0 else 0.0
+        # Undefined when all ratings collapse into a single category (0/0).
+        return None
     return round((observed - expected) / (1.0 - expected), 4)
 
 

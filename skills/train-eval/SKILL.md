@@ -119,26 +119,26 @@ python3 -m scripts.evaluator \
 
 The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` (and maps `debiased_outcome` to `tie` so position-inconsistent turns are never counted as a one-sided win). Invalid verdicts (`invalid`) and transport-aborted turns (`not_judged`) are recorded in `agreement_by_heuristic` and excluded from `judged_turns`, `agreement_rate`, `debiased_agreement_rate`, `order_sensitive_rate`, and `debiased_win_rate`. A server error stops judging and records `not_judged` for the remaining turns.
 
-To re-judge committed `pairwise_details` with a stronger Ollama model (without copying frozen-test prompts/replies into the output JSON), compare two judges, or run a stratified blind human calibration (`>= 40` turns) with Cohen's κ:
+To re-judge committed `pairwise_details` with a stronger Ollama model (without copying frozen-test prompts/replies into the output JSON), compare two judges, or run a balanced round-robin blind human calibration (`>= 40` turns) with Cohen's κ (note: `*-judge*.json` is gitignored by default, so name committed verdict-only outputs `*-verdicts.json` or stage with `git add -f`; store blind human labels in a persistent local directory outside Git rather than `/tmp`; and re-run `rejudge` for legacy 7B JSONs that lacked per-turn `heuristic` fields before comparing):
 
 ```bash
 python3 -m scripts.evaluator.judge_audit rejudge \
   --input <project>/eval/<run>-pairwise.json --model qwen2.5:14b \
-  --output <project>/eval/<run>-judge-14b.json
+  --output <project>/eval/<run>-judge-14b-verdicts.json
 
 python3 -m scripts.evaluator.judge_audit compare \
-  --judge-a <project>/eval/<run>-judge-7b.json \
-  --judge-b <project>/eval/<run>-judge-14b.json
+  --judge-a <project>/eval/<run>-judge-7b-verdicts.json \
+  --judge-b <project>/eval/<run>-judge-14b-verdicts.json
 
 python3 -m scripts.evaluator.judge_audit sample-calibration \
   --input <project>/eval/<run>-pairwise.json --count 45 --seed 42 \
-  --output-blind /tmp/calibration-blind.jsonl \
+  --output-blind .local-audit/calibration-blind.jsonl \
   --output-key <project>/eval/calibration-key.json
 
 python3 -m scripts.evaluator.judge_audit calibrate \
-  --labels /tmp/calibration-blind.jsonl --key <project>/eval/calibration-key.json \
-  --judge 7b=<project>/eval/<run>-judge-7b.json \
-  --judge 14b=<project>/eval/<run>-judge-14b.json
+  --labels .local-audit/calibration-blind.jsonl --key <project>/eval/calibration-key.json \
+  --judge 7b=<project>/eval/<run>-judge-7b-verdicts.json \
+  --judge 14b=<project>/eval/<run>-judge-14b-verdicts.json
 ```
 
 The `off_topic_rate` guardrail detects low lexical overlap. It can pass a reply that repeats on-topic terms while inventing an address or claiming to have placed an order. Check those errors against the prompt with the judge and human review. Keep the lexical floor for comparison with previous reports.

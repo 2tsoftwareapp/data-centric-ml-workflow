@@ -17,6 +17,7 @@ import argparse
 import json
 import random
 import sys
+import warnings
 from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
@@ -27,12 +28,24 @@ from .judge import PairwiseTurn, cohens_kappa, debiased_verdict, judge_pairs
 _VALID_HUMAN_VERDICTS: frozenset[str] = frozenset({"candidate", "baseline", "tie"})
 
 
-def _load_pairwise_turns(path: Path) -> list[PairwiseTurn]:
+def _load_pairwise_payload(path: Path) -> tuple[list[PairwiseTurn], str | None]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     details = payload.get("pairwise_details") if isinstance(payload, dict) else payload
     if not isinstance(details, list) or not details:
         raise ValueError(f"{path}: expected non-empty 'pairwise_details' list")
-    return details  # type: ignore[return-value]
+    candidate_digest: str | None = None
+    if isinstance(payload, dict):
+        infer = payload.get("inference")
+        if isinstance(infer, dict):
+            raw_digest = infer.get("ollama_manifest_digest")
+            if isinstance(raw_digest, str) and raw_digest.strip():
+                candidate_digest = raw_digest.strip()
+    return details, candidate_digest  # type: ignore[return-value]
+
+
+def _load_pairwise_turns(path: Path) -> list[PairwiseTurn]:
+    turns, _ = _load_pairwise_payload(path)
+    return turns
 
 
 def _extract_judge_block(path: Path) -> dict[str, Any]:
@@ -108,6 +121,10 @@ def compare_judges(judge_a: dict[str, Any], judge_b: dict[str, Any]) -> dict[str
     deb_b: list[str] = []
     for idx in shared_indices:
         ta, tb = map_a[idx], map_b[idx]
+        if ta.get("id") and tb.get("id") and str(ta["id"]) != str(tb["id"]):
+            raise ValueError(
+                f"Turn ID mismatch at index {idx}: judge_a={ta['id']!r} vs judge_b={tb['id']!r}"
+            )
         if ta["outcome"] in {"invalid", "not_judged"} or tb["outcome"] in {"invalid", "not_judged"}:
             continue
         raw_a.append(ta["outcome"])
@@ -135,11 +152,23 @@ def sample_calibration_turns(
     *,
     count: int = 45,
     seed: int = 42,
+    min_recommended: int = 40,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Stratified sample across ``(tone, heuristic)`` with blind randomized A/B order."""
+    """Balanced round-robin sample across ``(tone, heuristic)`` strata with blind A/B order."""
     if count <= 0:
         raise ValueError("count must be positive")
+    if count < min_recommended:
+        warnings.warn(
+            f"Calibration sample count={count} is below recommended floor ({min_recommended}).",
+            RuntimeWarning,
+            stacklevel=2,
+        )
     if count > len(turns):
+        warnings.warn(
+            f"Requested count={count} exceeds available turns ({len(turns)}); clamping to {len(turns)}.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
         count = len(turns)
 
     rng = random.Random(seed)
@@ -153,7 +182,7 @@ def sample_calibration_turns(
 
     selected: list[PairwiseTurn] = []
     bucket_keys = sorted(buckets)
-    # Round-robin across strata so every (tone, heuristic) bucket is represented proportionally.
+    # Balanced round-robin across strata (equal representation per (tone, heuristic) bucket).
     while len(selected) < count:
         progressed = False
         for key in bucket_keys:
@@ -199,8 +228,11 @@ def _load_human_labels(
     labels_path: Path,
     *,
     key_path: Path | None = None,
-) -> tuple[dict[int, str], dict[int, str]]:
-    """Load human gold labels (candidate|baseline|tie or blind A|B|TIE with key)."""
+) -> tuple[dict[int, str], dict[int, str], dict[int, str], dict[int, str]]:
+    """Load human gold labels (candidate|baseline|tie or blind A|B|TIE with key).
+
+    Returns ``(human_labels, heuristic_labels, turn_ids, strata_by_index)``.
+    """
     key_map: dict[int, dict[str, Any]] = {}
     if key_path is not None:
         raw_key = json.loads(key_path.read_text(encoding="utf-8"))
@@ -212,8 +244,21 @@ def _load_human_labels(
 
     human: dict[int, str] = {}
     heuristic_from_key: dict[int, str] = {}
+    turn_ids: dict[int, str] = {}
+    strata: dict[int, str] = {}
     for row in rows:
         idx = int(row["index"])
+        if idx in human:
+            raise ValueError(f"Duplicate index {idx} in human labels {labels_path}")
+        row_id = str(row["id"]).strip() if row.get("id") else None
+        if idx in key_map:
+            key_id = str(key_map[idx]["id"]).strip() if key_map[idx].get("id") else None
+            if row_id and key_id and row_id != key_id:
+                raise ValueError(
+                    f"Turn ID mismatch at index {idx}: labels={row_id!r} vs key={key_id!r}"
+                )
+            if not row_id and key_id:
+                row_id = key_id
         raw_v = str(row.get("human_verdict", "")).strip()
         if not raw_v:
             continue
@@ -231,9 +276,15 @@ def _load_human_labels(
             if verdict not in _VALID_HUMAN_VERDICTS:
                 raise ValueError(f"Invalid human_verdict {raw_v!r} at index {idx}")
         human[idx] = verdict
-        if idx in key_map and key_map[idx].get("heuristic") in _VALID_HUMAN_VERDICTS:
-            heuristic_from_key[idx] = str(key_map[idx]["heuristic"])
-    return human, heuristic_from_key
+        if row_id:
+            turn_ids[idx] = row_id
+        if idx in key_map:
+            if key_map[idx].get("heuristic") in _VALID_HUMAN_VERDICTS:
+                heuristic_from_key[idx] = str(key_map[idx]["heuristic"])
+            tone = str(key_map[idx].get("tone") or "unknown")
+            heur = str(key_map[idx].get("heuristic") or "unknown")
+            strata[idx] = f"{tone}:{heur}"
+    return human, heuristic_from_key, turn_ids, strata
 
 
 def evaluate_calibration(
@@ -241,6 +292,8 @@ def evaluate_calibration(
     *,
     judges: dict[str, dict[str, Any]],
     heuristic_labels: dict[int, str] | None = None,
+    turn_ids: dict[int, str] | None = None,
+    strata_by_index: dict[int, str] | None = None,
 ) -> dict[str, Any]:
     """Compute accuracy and Cohen's kappa of heuristic and each judge against human labels."""
     results: dict[str, Any] = {"human_labeled_turns": len(human_labels), "raters": {}}
@@ -262,17 +315,39 @@ def evaluate_calibration(
             i for i in (set(human_labels) & set(jmap))
             if jmap[i]["outcome"] not in {"invalid", "not_judged"}
         )
+        if turn_ids:
+            for idx in shared:
+                jid = jmap[idx].get("id")
+                if jid and idx in turn_ids and str(jid) != turn_ids[idx]:
+                    raise ValueError(
+                        f"Turn ID mismatch at index {idx}: labels={turn_ids[idx]!r} vs judge[{name}]={jid!r}"
+                    )
         h_vals = [human_labels[i] for i in shared]
         raw_vals = [jmap[i]["outcome"] for i in shared]
         deb_vals = [jmap[i]["debiased_outcome"] for i in shared]
         n = len(shared)
-        results["raters"][name] = {
+        rater_entry: dict[str, Any] = {
             "compared_turns": n,
             "raw_accuracy": round(sum(1 for a, b in zip(h_vals, raw_vals) if a == b) / n, 4) if n else None,
             "raw_cohens_kappa": cohens_kappa(h_vals, raw_vals),
             "debiased_accuracy": round(sum(1 for a, b in zip(h_vals, deb_vals) if a == b) / n, 4) if n else None,
             "debiased_cohens_kappa": cohens_kappa(h_vals, deb_vals),
         }
+        if strata_by_index:
+            by_stratum: dict[str, dict[str, Any]] = {}
+            grouped: dict[str, list[int]] = defaultdict(list)
+            for idx in shared:
+                grouped[strata_by_index.get(idx, "unknown")].append(idx)
+            for stratum in sorted(grouped):
+                idxs = grouped[stratum]
+                sh = [human_labels[i] for i in idxs]
+                sd = [jmap[i]["debiased_outcome"] for i in idxs]
+                by_stratum[stratum] = {
+                    "count": len(idxs),
+                    "debiased_accuracy": round(sum(1 for a, b in zip(sh, sd) if a == b) / len(idxs), 4),
+                }
+            rater_entry["by_stratum"] = by_stratum
+        results["raters"][name] = rater_entry
     return results
 
 
@@ -315,12 +390,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "rejudge":
-            turns = _load_pairwise_turns(Path(args.input))
+            turns, inferred_digest = _load_pairwise_payload(Path(args.input))
+            candidate_digest = args.candidate_digest or inferred_digest
+            if candidate_digest is None:
+                print(
+                    "[judge_audit] Warning: no candidate Ollama manifest digest found in input or "
+                    "--candidate-digest; self-preference check cannot verify digest equality.",
+                    file=sys.stderr,
+                )
             result = judge_pairs(
                 turns,
                 args.model,
                 args.seed,
-                candidate_manifest_digest=args.candidate_digest,
+                candidate_manifest_digest=candidate_digest,
             )
             out_path = Path(args.output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -351,7 +433,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Wrote {len(blind_rows)} blind calibration turns to {b_path} (key: {k_path})")
             return 0
 
-        human_labels, heuristic_labels = _load_human_labels(
+        human_labels, heuristic_labels, turn_ids, strata = _load_human_labels(
             Path(args.labels),
             key_path=Path(args.key) if args.key else None,
         )
@@ -361,7 +443,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise ValueError(f"--judge must be NAME=PATH, got {spec!r}")
             name, raw_path = spec.split("=", 1)
             judges[name.strip()] = _extract_judge_block(Path(raw_path.strip()))
-        report = evaluate_calibration(human_labels, judges=judges, heuristic_labels=heuristic_labels)
+        report = evaluate_calibration(
+            human_labels,
+            judges=judges,
+            heuristic_labels=heuristic_labels,
+            turn_ids=turn_ids,
+            strata_by_index=strata,
+        )
         if args.output:
             Path(args.output).parent.mkdir(parents=True, exist_ok=True)
             Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

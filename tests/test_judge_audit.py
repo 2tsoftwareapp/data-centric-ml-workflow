@@ -41,6 +41,9 @@ def test_cohens_kappa_and_debiased_verdict() -> None:
     assert debiased_verdict("invalid") == "invalid"
 
     assert cohens_kappa([], []) is None
+    assert cohens_kappa(["tie", "tie"], ["tie", "tie"]) is None  # degenerate single-class p_e == 1
+    with pytest.raises(ValueError, match="lengths must match"):
+        cohens_kappa(["tie"], ["tie", "tie"])
     assert cohens_kappa(["candidate", "baseline", "tie"], ["candidate", "baseline", "tie"]) == 1.0
     kappa = cohens_kappa(
         ["candidate", "candidate", "baseline", "tie", "baseline", "tie"],
@@ -190,3 +193,53 @@ def test_compare_judges_and_stratified_blind_calibration_e2e(tmp_path: Path) -> 
     assert cal_data["raters"]["qwen7b"]["debiased_accuracy"] == 1.0
     assert cal_data["raters"]["qwen7b"]["debiased_cohens_kappa"] == 1.0
     assert cal_data["raters"]["qwen14b"]["raw_cohens_kappa"] == 1.0
+    assert "by_stratum" in cal_data["raters"]["qwen14b"]
+
+
+def test_rejudge_auto_blocks_self_preference_and_validation_guards(tmp_path: Path) -> None:
+    turns = _sample_turns(3)
+    eval_path = tmp_path / "eval_pairwise.json"
+    eval_path.write_text(
+        json.dumps(
+            {
+                "inference": {"ollama_manifest_digest": "sha256:same-model"},
+                "pairwise_details": turns,
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_path = tmp_path / "verdicts.json"
+    with patch(
+        "scripts.evaluator.judge.ollama_model_metadata",
+        return_value={"ollama_manifest_digest": "sha256:same-model"},
+    ):
+        rc = main(["rejudge", "--input", str(eval_path), "--model", "vn-groupchat-mvp", "--output", str(out_path)])
+    assert rc == 1
+    written = json.loads(out_path.read_text(encoding="utf-8"))
+    assert "same Ollama model manifest" in written["error"]
+
+    # Legacy judge JSON without per-turn heuristic still compares cleanly (debiased_agreement_rate=None).
+    legacy = {"model": "qwen2.5:7b", "turns": [{"index": 1, "outcome": "tie"}, {"index": 2, "outcome": "candidate"}]}
+    modern = {"model": "qwen2.5:14b", "turns": [{"index": 1, "id": "gc-0001", "outcome": "tie"}, {"index": 2, "id": "gc-0002", "outcome": "candidate"}]}
+    cmp_res = compare_judges(legacy, modern)
+    assert cmp_res["judge_a"]["debiased_agreement_rate"] is None
+    assert cmp_res["inter_judge_debiased_agreement"] == 1.0
+
+    # Turn ID mismatch raises ValueError.
+    mismatched = {"model": "qwen2.5:14b", "turns": [{"index": 1, "id": "gc-9999", "outcome": "tie"}]}
+    with pytest.raises(ValueError, match="Turn ID mismatch"):
+        compare_judges(modern, mismatched)
+
+    # Blind A/B without --key fails cleanly (exit 1).
+    blind_only = tmp_path / "blind_only.jsonl"
+    blind_only.write_text(json.dumps({"index": 1, "human_verdict": "A"}) + "\n", encoding="utf-8")
+    assert main(["calibrate", "--labels", str(blind_only)]) == 1
+
+    # Duplicate index in human labels fails cleanly (exit 1).
+    dup_labels = tmp_path / "dup.jsonl"
+    dup_labels.write_text(
+        json.dumps({"index": 1, "human_verdict": "tie"}) + "\n"
+        + json.dumps({"index": 1, "human_verdict": "candidate"}) + "\n",
+        encoding="utf-8",
+    )
+    assert main(["calibrate", "--labels", str(dup_labels)]) == 1
