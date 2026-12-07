@@ -65,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="LoRA rank for unsloth backend (default: 16).",
     )
     parser.add_argument(
+        "--lora-alpha",
+        type=int,
+        default=None,
+        help="LoRA alpha for unsloth backend (default: same as --lora-r).",
+    )
+    parser.add_argument(
         "--max-seq-length",
         type=int,
         default=512,
@@ -82,6 +88,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Optional directory to also export a merged 16-bit Hugging Face checkpoint "
             "(unsloth backend only; ready for scripts/deployer GGUF conversion)."
+        ),
+    )
+    parser.add_argument(
+        "--meta-output",
+        default=None,
+        help=(
+            "Optional path to also persist checkpoint_meta.json outside output_dir "
+            "(e.g. examples/<project>/eval/<run>-train-meta.json for DISCARD runs)."
         ),
     )
     parser.add_argument(
@@ -121,11 +135,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             epochs=args.epochs,
             learning_rate=args.learning_rate,
             lora_r=args.lora_r,
+            lora_alpha=args.lora_alpha,
             max_seq_length=args.max_seq_length,
             replay_ratio=args.replay_ratio,
             previous_checkpoint=args.previous_checkpoint,
             seed=args.seed,
             save_merged_dir=args.save_merged_dir,
+            meta_output=args.meta_output,
             val_path=args.val_path,
             min_val_samples=args.min_val_samples,
             strict_val=args.strict_val,

@@ -131,13 +131,22 @@ Before promoting a checkpoint, sort frozen rows by ID within each tone and selec
 - Manual release check (not enforced in `EvalConfig`): `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; before a production release, manually confirm the frozen test set has at least 200 turns per `examples/vn-groupchat-mvp/README.md`.
 
 ## Output
-- Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`)
+- Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`, plus optional `trainer_log.jsonl` for Unsloth runs)
 - Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `frozen_test_source`, `metrics`, optional `bridge` with `win_rate_ci95`, `quality_delta_ci95`, `token_f1_delta_ci95`, `bootstrap_resamples`, `bootstrap_seed`, and `by_tone`, plus `promotion` decision)
 
 ## Bootstrap CI & Proposed Gate Policy
 - Every bridge evaluation computes deterministic paired bootstrap 95% CIs (`1000` resamples, `seed=42` or `--seed`) for win-rate, quality delta, and token-F1 delta, plus a per-tone breakdown (`bridge.by_tone`).
 - Record `win_rate_ci95` in `CHANGELOG.md` alongside the point estimate.
 - **Proposed promotion gate** (do not silently change `params.yaml` defaults without explicit sign-off): require `candidate_win_rate >= 0.55` AND `win_rate_ci95[0] >= 0.50`, in-session latency comparison, passing guardrails, and (once debiased pairwise judge calibration against human labels reaches `κ >= 0.4`) a passing judge secondary audit.
+
+## Persisting training artifacts (KEEP and DISCARD)
+
+Every GPU (`--backend unsloth`) run must persist its training metadata (`lora_r`, `lora_alpha`, `replay_ratio`, `replay_samples`, `train_samples`, `seed`, `code_version`, `training_time_sec`, `train_loss`, `train_loss_history`, `val_loss`, `val_loss_history`, and `hardware` including `peak_vram_gb`) so runs remain comparable even when discarded:
+
+- Pass `--meta-output examples/<project>/eval/<run>-train-meta.json` to `python3 -m scripts.trainer` to write the compact metadata JSON directly into `eval/` alongside `checkpoint_meta.json`.
+- **On `KEEP`**: run `dvc add` + `dvc push` on the checkpoint (and merged checkpoint if exported), and commit both the `.dvc` pointer and `eval/<run>-train-meta.json`.
+- **On `DISCARD`**: do **not** push model weights to DVC; still commit the compact `eval/<run>-train-meta.json` and `eval/<run>-eval.json` and record the decision in `CHANGELOG.md`.
+- Raw `trainer_log.jsonl` files are gitignored by default; track them with DVC if full step-level logs are needed.
 
 ## Validation split policy (val_loss & early stopping)
 - Never run early stopping or draw overfitting conclusions on a small nominal split (such as `v1.2.0/val.jsonl` with 6 turns).
