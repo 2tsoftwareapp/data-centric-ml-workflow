@@ -203,6 +203,19 @@ def _resolve_sft_lineage(
     return resolved_base, resolved_ver
 
 
+def _import_preference_trainer(algo: str) -> tuple[Any, Any]:
+    """Import (Config, Trainer) for the selected algo, supporting trl >= 1.15 experimental.orpo."""
+    if algo == "orpo":
+        try:
+            from trl import ORPOConfig, ORPOTrainer  # type: ignore[import-not-found]
+            return ORPOConfig, ORPOTrainer
+        except ImportError:
+            from trl.experimental.orpo import ORPOConfig, ORPOTrainer  # type: ignore[import-not-found]
+            return ORPOConfig, ORPOTrainer
+    from trl import DPOConfig, DPOTrainer  # type: ignore[import-not-found]
+    return DPOConfig, DPOTrainer
+
+
 def train_preference(
     *,
     pairs_path: str,
@@ -237,7 +250,7 @@ def train_preference(
     from unsloth import FastLanguageModel, PatchDPOTrainer, is_bfloat16_supported  # type: ignore[import-not-found]
 
     PatchDPOTrainer()
-    from trl import DPOConfig, DPOTrainer, ORPOConfig, ORPOTrainer  # type: ignore[import-not-found]
+    ConfigCls, TrainerCls = _import_preference_trainer(algo)
 
     start = time.perf_counter()
     model, tokenizer = FastLanguageModel.from_pretrained(
@@ -269,17 +282,17 @@ def train_preference(
         "logging_steps": 1,
     }
     if algo == "orpo":
-        trainer = ORPOTrainer(
+        trainer = TrainerCls(
             model=model,
-            args=ORPOConfig(beta=beta, **common),
+            args=ConfigCls(beta=beta, **common),
             train_dataset=Dataset.from_list(rows),
             processing_class=tokenizer,
         )
     else:
-        trainer = DPOTrainer(
+        trainer = TrainerCls(
             model=model,
             ref_model=None,
-            args=DPOConfig(beta=beta, **common),
+            args=ConfigCls(beta=beta, **common),
             train_dataset=Dataset.from_list(rows),
             processing_class=tokenizer,
         )
