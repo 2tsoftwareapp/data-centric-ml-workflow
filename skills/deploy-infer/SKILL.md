@@ -11,6 +11,8 @@ After `skills/train-eval` returns `KEEP` for a model checkpoint and you want to 
 ## Implementation
 Core deployment and inference package: `scripts/deployer/` (pure Python stdlib, runnable as `python3 -m scripts.deployer <package|demo|benchmark>`).
 
+For the published Vietnamese MVP checkpoint, see the [v1.1.0-unsloth model card](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/MODEL_CARD.md) and the [GitHub release](https://github.com/2tsoftwareapp/data-centric-ml-workflow/releases/tag/v1.1.0-unsloth).
+
 ## CLI Usage
 
 1. Package a kept, merged Hugging Face checkpoint for GGUF quantization and Ollama serving (keeps the original checkpoint untouched for future continue-training). `--eval-report` is required and must have `promotion.decision == "KEEP"` unless `--force` is passed explicitly to inspect packaging for a `DISCARD` baseline. Note that `scripts/trainer --backend unsloth` saves a LoRA adapter; merge it first (`model.save_pretrained_merged("<merged_dir>", tokenizer, save_method="merged_16bit")`) before running `convert_and_quantize.sh`:
