@@ -435,6 +435,7 @@ def _render_kernel_entry(
     repo_url: str,
     repo_sha: str,
     kernel_slug: str,
+    export_adapter: bool = False,
 ) -> str:
     """Render a self-contained Python entry script for Kaggle T4 execution."""
     run_args = [
@@ -515,6 +516,7 @@ runtime from Kaggle UserSecrets and never stored in this script:
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -529,10 +531,13 @@ REPO_SHA = {repo_sha!r}
 WORK = Path("/kaggle/working")
 REPO = Path("/tmp/dcmw-repo")
 RUN_ARGS = {run_args!r}
+RUN_ID = {cfg.run_id!r}
+OUTPUT_REL = {cfg.output_dir!r}
 EVAL_REL = {cfg.eval_output!r}
 META_REL = {cfg.train_meta_output!r}
 EVAL_OUT_NAME = {eval_basename!r}
 META_OUT_NAME = {meta_basename!r}
+FORCE_EXPORT_ADAPTER = {bool(export_adapter)!r}
 
 
 def sh(cmd: list[str] | str, **kw) -> None:
@@ -595,6 +600,25 @@ def main() -> None:
                 dst = WORK / out_name
                 shutil.copy2(src, dst)
                 print(f"[kaggle_entry] Exported {{dst}}", flush=True)
+
+        decision = None
+        eval_src = REPO / EVAL_REL
+        if eval_src.exists():
+            try:
+                decision = (json.loads(eval_src.read_text(encoding="utf-8")).get("promotion") or {{}}).get("decision")
+            except Exception:
+                decision = None
+
+        adapter_src = REPO / OUTPUT_REL
+        if adapter_src.is_dir() and (FORCE_EXPORT_ADAPTER or decision == "KEEP"):
+            adapter_dst = WORK / RUN_ID
+            shutil.rmtree(adapter_dst, ignore_errors=True)
+            shutil.copytree(
+                adapter_src,
+                adapter_dst,
+                ignore=shutil.ignore_patterns("checkpoint-*", "optimizer.pt", "scheduler.pt", "rng_state*.pth"),
+            )
+            print(f"[kaggle_entry] Exported adapter {{adapter_dst}} (decision={{decision}})", flush=True)
     finally:
         shutil.rmtree(REPO, ignore_errors=True)
 
@@ -614,6 +638,7 @@ def package_kernel(
     repo_sha: str | None = None,
     dataset_sources: Sequence[str] = (),
     title: str | None = None,
+    export_adapter: bool = False,
 ) -> Path:
     """Create ``kernel-metadata.json`` and ``kernel_entry.py`` ready for ``kaggle kernels push``."""
     full_slug = kernel_slug if "/" in kernel_slug else f"{kaggle_username}/{kernel_slug}"
@@ -626,6 +651,7 @@ def package_kernel(
         repo_url=repo_url,
         repo_sha=sha,
         kernel_slug=full_slug,
+        export_adapter=export_adapter,
     )
     _assert_no_secrets(entry_code)
 
@@ -689,6 +715,7 @@ def push_and_collect(
     queue_timeout_sec: int = 900,
     max_wait_sec: int = 7200,
     no_wait: bool = False,
+    export_adapter: bool = False,
 ) -> dict[str, Any]:
     """Package, push kernel to Kaggle T4, poll status, and download artifacts."""
     full_slug = kernel_slug if "/" in kernel_slug else f"{kaggle_username}/{kernel_slug}"
@@ -700,6 +727,7 @@ def push_and_collect(
         repo_url=repo_url,
         repo_sha=repo_sha,
         dataset_sources=dataset_sources,
+        export_adapter=export_adapter,
     )
 
     kaggle_exe = shutil.which("kaggle")
@@ -862,6 +890,11 @@ def build_parser() -> argparse.ArgumentParser:
     pkg_p.add_argument("--repo-url", default=DEFAULT_REPO_URL, help="Git repository URL.")
     pkg_p.add_argument("--repo-sha", default=None, help="Git commit SHA to pin (default: HEAD).")
     pkg_p.add_argument("--dataset-source", action="append", default=[], help="Optional Kaggle dataset slug(s).")
+    pkg_p.add_argument(
+        "--export-adapter",
+        action="store_true",
+        help="Always export adapter directory to /kaggle/working/<run_id> (by default exported automatically on KEEP).",
+    )
 
     push_p = sub.add_parser("push", help="Package, push to Kaggle T4, poll, and download outputs.")
     _add_common_run_args(push_p)
@@ -880,6 +913,11 @@ def build_parser() -> argparse.ArgumentParser:
     push_p.add_argument("--queue-timeout-sec", type=int, default=900, help="Fallback timeout when QUEUED (seconds).")
     push_p.add_argument("--max-wait-sec", type=int, default=7200, help="Overall max wait timeout (seconds).")
     push_p.add_argument("--no-wait", action="store_true", help="Exit immediately after `kaggle kernels push`.")
+    push_p.add_argument(
+        "--export-adapter",
+        action="store_true",
+        help="Always export adapter directory to /kaggle/working/<run_id> (by default exported automatically on KEEP).",
+    )
 
     return parser
 
@@ -910,6 +948,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 repo_url=args.repo_url,
                 repo_sha=args.repo_sha,
                 dataset_sources=args.dataset_source,
+                export_adapter=args.export_adapter,
             )
             print(f"Packaged Kaggle kernel in {out}")
             return 0
@@ -928,6 +967,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             queue_timeout_sec=args.queue_timeout_sec,
             max_wait_sec=args.max_wait_sec,
             no_wait=args.no_wait,
+            export_adapter=args.export_adapter,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["status"] in {"complete", "pushed"} else 2

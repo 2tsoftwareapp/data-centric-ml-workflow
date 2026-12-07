@@ -29,7 +29,7 @@ on:
         default: ""
         type: string
       incumbent_checkpoint:
-        description: "Optional incumbent checkpoint override (default: v1.1.0-unsloth)"
+        description: "Optional incumbent checkpoint override (defaults to script/params.yaml setting)"
         required: false
         default: ""
         type: string

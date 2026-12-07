@@ -135,6 +135,9 @@ def test_package_kernel_emits_valid_metadata_and_python_without_secrets(
     assert "deadbeef1234567890" in entry_src
     assert 'Path("/tmp/dcmw-repo")' in entry_src
     assert 'WORK / "repo"' not in entry_src
+    assert "adapter_dst = WORK / RUN_ID" in entry_src
+    assert 'decision == "KEEP"' in entry_src
+    assert "checkpoint-*" in entry_src
     assert "super-secret-kaggle-token-12345" not in entry_src
     assert "super-secret-fpt-s3-key-98765" not in entry_src
 
