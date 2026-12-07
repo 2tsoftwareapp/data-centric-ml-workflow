@@ -121,33 +121,64 @@ def _sha_matches_manifest(manifest_path: Path, test_sha256: str) -> bool | None:
     return test_sha256 == expected_sha256.strip()
 
 
+def _canonical_frozen_test_source(test_sha256: str) -> str | None:
+    """Return the repo-relative manifest path if sha matches a committed frozen test split.
+
+    This is the source of truth for "is this the split the model was trained against?",
+    not a manifest copied to sit beside an arbitrary test file.
+    """
+    versions_root = Path(__file__).resolve().parents[2] / "examples/vn-groupchat-mvp/versions"
+    if not versions_root.is_dir():
+        return None
+    for manifest_path in sorted(versions_root.glob("v*/manifest.json")):
+        if _sha_matches_manifest(manifest_path, test_sha256) is True:
+            return manifest_path.relative_to(versions_root.parents[2]).as_posix()
+    return None
+
+
 def _verify_frozen_test(
     checkpoint_dir: str | Path,
     test_sha256: str,
     test_path: str | Path | None = None,
-) -> bool | None:
+    *,
+    infer_backend: str = "checkpoint",
+) -> tuple[bool | None, str | None]:
     ckpt_path = Path(checkpoint_dir)
     meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
     if meta_path is None or not meta_path.exists():
-        if test_path is not None:
-            return _sha_matches_manifest(Path(test_path).resolve().parent / "manifest.json", test_sha256)
-        return None
+        # Do not treat a manifest sitting next to the provided test path as proof.
+        # GGUF / served-model evals are checked against a committed version manifest.
+        if infer_backend in {"ollama", "llama-cli"}:
+            source = _canonical_frozen_test_source(test_sha256)
+            if source is not None:
+                return True, source
+            return False, None
+        return None, None
     try:
         with meta_path.open("r", encoding="utf-8") as handle:
             meta = json.load(handle)
     except (OSError, json.JSONDecodeError):
-        return None
+        return None, None
     if not isinstance(meta, dict):
-        return None
+        return None, None
     data_dir = meta.get("data_dir")
     if not isinstance(data_dir, str) or not data_dir.strip():
-        return None
+        return None, None
     data_path = Path(data_dir)
     if not data_path.is_absolute() and not data_path.exists():
         repo_candidate = Path(__file__).resolve().parents[2] / data_path
         if repo_candidate.exists():
             data_path = repo_candidate
-    return _sha_matches_manifest(data_path / "manifest.json", test_sha256)
+    manifest_path = data_path / "manifest.json"
+    matched = _sha_matches_manifest(manifest_path, test_sha256)
+    if matched is None:
+        return None, None
+    repo_root = Path(__file__).resolve().parents[2]
+    try:
+        source = manifest_path.resolve().relative_to(repo_root).as_posix()
+    except ValueError:
+        source = str(manifest_path)
+    return matched, source
 
 
 def _extract_tone(record: dict[str, Any]) -> str | None:
@@ -283,9 +314,19 @@ def load_eval_model(config: EvalConfig) -> Predictor:
 def _evaluate_model_on_records(
     model: Predictor,
     records: Sequence[dict[str, Any]],
+    *,
+    warmup: bool = False,
 ) -> tuple[EvalMetrics, list[float], list[float]]:
     if not records:
         raise ValueError("Test dataset must not be empty")
+
+    if warmup:
+        rec = records[0]
+        model.predict(
+            _extract_field(rec, ("context",)),
+            _extract_field(rec, ("question", "input", "prompt")),
+            tone=_extract_tone(rec),
+        )
 
     latencies_ms: list[float] = []
     pred_samples: list[Sample] = []
@@ -425,13 +466,18 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         raise ValueError(f"Test dataset is empty: {config.test_path}")
 
     test_sha256 = _sha256_file(config.test_path)
-    frozen_test_verified = _verify_frozen_test(
-        config.checkpoint_dir, test_sha256, test_path=config.test_path
+    frozen_test_verified, frozen_test_source = _verify_frozen_test(
+        config.checkpoint_dir,
+        test_sha256,
+        test_path=config.test_path,
+        infer_backend=config.infer_backend,
     )
 
     candidate_model = load_eval_model(config)
     cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
-        candidate_model, test_records
+        candidate_model,
+        test_records,
+        warmup=config.infer_backend in {"ollama", "llama-cli"},
     )
 
     bridge: BridgeComparison | None = None
@@ -484,6 +530,7 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         bridge=bridge,
         test_sha256=test_sha256,
         frozen_test_verified=frozen_test_verified,
+        frozen_test_source=frozen_test_source,
         infer_backend=config.infer_backend,
         model_name=config.model_name,
         seed=config.seed if config.infer_backend != "checkpoint" else None,

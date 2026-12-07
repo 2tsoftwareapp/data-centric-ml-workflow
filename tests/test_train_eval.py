@@ -977,12 +977,59 @@ def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pyt
             seed=42,
         )
     )
-    assert report.frozen_test_verified is True
+    # A self-consistent sibling manifest is not enough; this is not a committed split.
+    assert report.frozen_test_verified is False
+    assert report.frozen_test_source is None
     assert report.infer_backend == "ollama"
     assert report.seed == 42
     assert report.metrics.num_samples == 2
     assert report.metrics.empty_rate == 0.0
     assert report.to_dict()["inference"] == {"backend": "ollama", "model_name": "vn-groupchat-mvp", "seed": 42}
-    assert len(captured) == 2
+    assert len(captured) == 3  # 1 warm-up + 2 measured
     assert captured[0][2] == "ollama" and captured[0][3] == 42
-    assert captured[0][4] == "informal"
+    assert captured[1][4] == "informal"
+
+
+
+def test_gguf_eval_verifies_against_canonical_frozen_test_sha(tmp_path: Path) -> None:
+    """A GGUF eval is verified against a committed versions/*/manifest.json SHA, not a sibling file."""
+    import hashlib
+
+    from scripts.evaluator.engine import _canonical_frozen_test_source, _verify_frozen_test
+
+    real_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
+    real_sha = hashlib.sha256(real_test.read_bytes()).hexdigest()
+    source = _canonical_frozen_test_source(real_sha)
+    assert source == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+
+    gguf = tmp_path / "model.gguf"
+    gguf.write_text("stub", encoding="utf-8")
+    verified, reported = _verify_frozen_test(
+        gguf, real_sha, test_path=real_test, infer_backend="ollama"
+    )
+    assert verified is True
+    assert reported == source
+
+    # Copying test.jsonl + a matching local manifest elsewhere must not pass.
+    cloned = tmp_path / "copied"
+    cloned.mkdir()
+    (cloned / "test.jsonl").write_bytes(real_test.read_bytes() + b"\n")
+    (cloned / "manifest.json").write_text(
+        json.dumps({"split_sha256": {"test": hashlib.sha256((cloned / "test.jsonl").read_bytes()).hexdigest()}}),
+        encoding="utf-8",
+    )
+    copied_sha = hashlib.sha256((cloned / "test.jsonl").read_bytes()).hexdigest()
+    verified, reported = _verify_frozen_test(
+        gguf, copied_sha, test_path=cloned / "test.jsonl", infer_backend="ollama"
+    )
+    assert verified is False
+    assert reported is None
+
+    # Checkpoint backend without meta still returns None (no sibling fallback).
+    ckpt = tmp_path / "bare_ckpt"
+    ckpt.mkdir()
+    verified, reported = _verify_frozen_test(
+        ckpt, copied_sha, test_path=cloned / "test.jsonl", infer_backend="checkpoint"
+    )
+    assert verified is None
+    assert reported is None

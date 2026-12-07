@@ -10,6 +10,7 @@ import socket
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
@@ -172,6 +173,16 @@ def _ollama_host() -> str:
     return host.rstrip("/")
 
 
+
+def _http_open(request: urllib.request.Request, timeout: float):
+    """Open an HTTP request, bypassing HTTP(S)_PROXY for loopback Ollama hosts."""
+    host = urllib.parse.urlparse(request.full_url).hostname
+    if host in {"127.0.0.1", "localhost", "::1"}:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(request, timeout=timeout)
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
 def _run_ollama(
     messages: list[dict[str, str]],
     model_name: str,
@@ -194,7 +205,7 @@ def _run_ollama(
         url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout_sec) as response:
+        with _http_open(request, timeout=timeout_sec) as response:
             raw = response.read().decode("utf-8")
         try:
             body = json.loads(raw)

@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .engine import evaluate_checkpoint
+from scripts.deployer.models import DEFAULT_INFERENCE_SEED
+
 from .models import EvalConfig
 
 
@@ -98,8 +100,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--seed",
         type=int,
-        default=42,
-        help="Sampling seed for ollama and llama-cli (default: 42).",
+        default=DEFAULT_INFERENCE_SEED,
+        help=f"Sampling seed for ollama and llama-cli (default: {DEFAULT_INFERENCE_SEED}).",
     )
     parser.add_argument(
         "--no-fail-on-discard",

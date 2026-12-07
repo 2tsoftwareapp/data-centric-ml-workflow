@@ -325,7 +325,7 @@ class TestInferenceAndBenchmark:
         def _refuse(*_args: object, **_kwargs: object) -> None:
             raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
 
-        monkeypatch.setattr("scripts.deployer.infer.urllib.request.urlopen", _refuse)
+        monkeypatch.setattr("scripts.deployer.infer._http_open", _refuse)
         monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:1")
         cfg = InferenceConfig(backend="ollama", model_name="vn-groupchat-mvp")
         with pytest.raises(RuntimeError, match="ollama server not reachable at http://127.0.0.1:1/api/chat"):
@@ -401,7 +401,7 @@ class TestInferenceAndBenchmark:
         def _timeout_urlopen(*_args: object, **_kwargs: object) -> None:
             raise TimeoutError("timed out")
 
-        monkeypatch.setattr("scripts.deployer.infer.urllib.request.urlopen", _timeout_urlopen)
+        monkeypatch.setattr("scripts.deployer.infer._http_open", _timeout_urlopen)
 
         monkeypatch.setattr(
             "scripts.deployer.infer.shutil.which", lambda name: f"/usr/local/bin/{name}"
@@ -731,7 +731,7 @@ def test_ollama_backend_sends_training_system_prompt_per_tone(monkeypatch: pytes
         captured.append(json.loads(request.data.decode("utf-8")))  # type: ignore[attr-defined]
         return _FakeOllamaResponse({"message": {"role": "assistant", "content": "Ok đi quán đầu ngõ nhé."}})
 
-    monkeypatch.setattr("scripts.deployer.infer.urllib.request.urlopen", fake_urlopen)
+    monkeypatch.setattr("scripts.deployer.infer._http_open", fake_urlopen)
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
 
     cfg = InferenceConfig(backend="ollama", model_name="vn-groupchat-mvp")
@@ -928,7 +928,7 @@ def test_run_inference_ollama_non_json_body_raises_runtime_error(monkeypatch: py
             return None
 
     monkeypatch.setattr(
-        "scripts.deployer.infer.urllib.request.urlopen",
+        "scripts.deployer.infer._http_open",
         lambda *_args, **_kwargs: _PlainResponse(),
     )
     cfg = InferenceConfig(backend="ollama", model_name="vn-groupchat-mvp")

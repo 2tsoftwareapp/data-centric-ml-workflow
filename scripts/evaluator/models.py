@@ -4,6 +4,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from scripts.deployer.models import DEFAULT_INFERENCE_SEED
+
 
 def _is_valid_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
@@ -27,7 +29,7 @@ class EvalConfig:
     infer_backend: str = "checkpoint"
     model_name: str | None = None
     gguf_path: str | None = None
-    seed: int | None = 42
+    seed: int | None = DEFAULT_INFERENCE_SEED
 
     def __post_init__(self) -> None:
         if not isinstance(self.checkpoint_dir, str) or not self.checkpoint_dir.strip():
@@ -150,6 +152,7 @@ class EvalReport:
     bridge: BridgeComparison | None = None
     test_sha256: str = ""
     frozen_test_verified: bool | None = None
+    frozen_test_source: str | None = None
     infer_backend: str = "checkpoint"
     model_name: str | None = None
     seed: int | None = None
@@ -160,6 +163,7 @@ class EvalReport:
             "test_path": self.test_path,
             "test_sha256": self.test_sha256,
             "frozen_test_verified": self.frozen_test_verified,
+            "frozen_test_source": self.frozen_test_source,
             "metrics": self.metrics.to_dict(),
             "bridge": self.bridge.to_dict() if self.bridge is not None else None,
             "promotion": self.promotion.to_dict(),
