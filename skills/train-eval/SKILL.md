@@ -267,17 +267,18 @@ Run only after an SFT checkpoint has been promoted. Pairs come from **train/val 
 
 ```bash
 # 1) Build pairs: chosen = reference reply, rejected = incumbent reply on train/val turns.
-#    --exclude drops any id/(context, question) present in the frozen test; --judge drops pairs
-#    the debiased judge contradicts. Fails if fewer than --min-pairs (default 200) survive.
+#    --exclude drops any id/normalized (context, question) present in the frozen test.
+#    --judge (optional) MUST be a chosen-vs-rejected verdict JSON evaluated on those same train/val
+#    turns (with reference as baseline_reply and incumbent as candidate_reply), NOT a frozen-test
+#    audit file; zero ID overlap fails closed. Fails if fewer than --min-pairs (default 200) survive.
 python3 -m scripts.trainer.preference build \
   --replies <project>/eval/<run>-train-val-replies.jsonl \
   --exclude <project>/versions/v1.1.0/test.jsonl \
-  --judge <project>/eval/<run>-judge-14b-verdicts.json \
+  --judge <project>/eval/<run>-train-val-ref-vs-incumbent-verdicts.json \
   --output <project>/preference/<run>-pairs.jsonl --stats-output <project>/preference/<run>-pairs-stats.json
 
-# 2) Train on a CUDA host (Kaggle T4). ORPO is the default: it needs no reference model, so it
-#    is correct when refining an SFT LoRA adapter (DPO with ref_model=None would use the BASE
-#    model as reference, not the SFT adapter).
+# 2) Train on a CUDA host (Kaggle T4). ORPO is the default (lr=5e-5; sweep 2e-5..1e-4 for LoRA):
+#    it needs no reference model, so it is correct when refining an SFT LoRA adapter.
 python3 -m scripts.trainer.preference train \
   --pairs <project>/preference/<run>-pairs.jsonl \
   --previous-checkpoint <project>/models/<sft-run> --output-dir <project>/models/<run>-orpo
