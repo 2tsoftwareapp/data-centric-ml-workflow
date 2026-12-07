@@ -108,7 +108,19 @@ python3 -m scripts.evaluator \
   --no-fail-on-discard
 ```
 
-Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the same CPU host, `frozen_test_verified` against `versions/v1.1.0/manifest.json`): quality `0.9101` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3858` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1653ms` (was `1782ms` without a warm-up) vs the `1500ms` gate; quality, guardrails and win-rate all pass. The frozen-test eval has not been re-run on T4, so this report keeps its CPU latency verdict.
+Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the same CPU host, `frozen_test_verified` against `versions/v1.1.0/manifest.json`): quality `0.9101` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3858` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1653ms` (was `1782ms` without a warm-up) vs the `1500ms` gate; quality, guardrails and win-rate all pass.
+
+### Quantization trade-off on Kaggle Tesla T4 (`Q4_K_M` vs `Q5_K_M` vs `Q8_0`, Issue #63)
+
+Converted from the same merged `v1.1.0-unsloth-merged` checkpoint with `llama.cpp b5092` (`d3bd719`) and evaluated via Ollama `0.40.21` (100% GPU on Kaggle Tesla T4, 215 frozen test turns, seed 42, preload + warm-up, `truongdq/dcmw-63-quant-bench-v2`):
+
+| Quantization | Size (MB) | Quality | Token-F1 | Win-rate vs TF-IDF | p50 (ms) | p95 (ms) | Gate (`< 1500ms`) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `Q4_K_M` (control) | 940.37 | 0.9097 | 0.3933 | 69.30% (`143W / 60L / 12T`) | 314.6 | 431.2 | KEEP |
+| `Q5_K_M` | 1072.93 | **0.9172** | 0.3955 | **77.21%** (`159W / 42L / 14T`) | 353.5 | **494.8** | KEEP |
+| `Q8_0` | 1570.29 | 0.9121 | **0.4031** | **78.37%** (`161W / 39L / 15T`) | 409.3 | **570.4** | KEEP |
+
+- **Recommendation**: prefer **`Q5_K_M`** as the default GPU serving quantization (+7.91 pp win-rate and highest mean quality `0.9172` over `Q4_K_M`, for +14% size and `494.8 ms` p95 on T4); choose **`Q8_0`** when maximum token-F1/win-rate on GPU is prioritized (`570.4 ms` p95 `<< 1500 ms`). Keep `Q4_K_M` only on tight CPU/RAM hosts where p95 is already near the `1500 ms` gate.
 
 
 ## GGUF smoke check
