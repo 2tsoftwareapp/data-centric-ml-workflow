@@ -37,8 +37,16 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          DVC_REMOTE_ENDPOINT_URL: ${{ secrets.DVC_REMOTE_ENDPOINT_URL }}
+          DVC_REMOTE_REGION: ${{ secrets.DVC_REMOTE_REGION }}
         run: |
           dvc remote modify --local localstore url "$DVC_REMOTE_URL"
+          if [ -n "${DVC_REMOTE_ENDPOINT_URL:-}" ]; then
+            dvc remote modify --local localstore endpointurl "$DVC_REMOTE_ENDPOINT_URL"
+          fi
+          if [ -n "${DVC_REMOTE_REGION:-}" ]; then
+            dvc remote modify --local localstore region "$DVC_REMOTE_REGION"
+          fi
           dvc pull
       - name: Verify dvc.lock is not stale
         run: dvc status --json | python3 -m scripts.check_dvc_lock

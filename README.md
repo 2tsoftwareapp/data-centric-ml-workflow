@@ -140,11 +140,13 @@ dvc push          # upload new/updated artifacts, then commit dvc.lock
 
 The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. GGUF files are git-ignored but are not yet DVC pipeline outputs (planned with the real fine-tune in #22/#24).
 
-Point the remote at shared storage instead (S3/GCS/SSH) without editing the committed config:
+Point the remote at shared storage instead (S3/GCS/SSH/S3-compatible) without editing the committed config:
 ```bash
 dvc remote modify --local localstore url s3://your-bucket/data-centric-ml-workflow/dvc
+# For S3-compatible providers such as FPT Object Storage, also set endpointurl (or use infra/fptcloud/configure_dvc_remote.sh):
+dvc remote modify --local localstore endpointurl https://s3-han02.fptcloud.com
 ```
-CI runs `dvc status --json | python3 -m scripts.check_dvc_lock` and fails when `dvc.lock` is stale; when the `DVC_REMOTE_URL` repository secret is set it also runs `dvc pull` against that remote.
+CI runs `dvc status --json | python3 -m scripts.check_dvc_lock` and fails when `dvc.lock` is stale; when the `DVC_REMOTE_URL` repository secret is set it also runs `dvc pull` against that remote (supporting `DVC_REMOTE_ENDPOINT_URL` and `DVC_REMOTE_REGION` for S3-compatible storage). See [infra/fptcloud/README.md](infra/fptcloud/README.md) for FPT Object Storage and CPU Ollama/GGUF host setup scripts.
 
 ## MVP Milestones
 - [x] Scaffold skill folders + SKILL.md templates
