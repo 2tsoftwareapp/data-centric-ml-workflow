@@ -1,0 +1,19 @@
+{
+  "backend": "ollama",
+  "model_type": "gguf-ollama",
+  "num_queries": 215,
+  "p50_ms": 991.478,
+  "p95_ms": 1566.8256,
+  "mean_ms": 1043.9319,
+  "max_ms": 3120.776,
+  "target_p95_ms": 1500.0,
+  "passed_gate": false,
+  "platform": "Linux-6.12.113+-x86_64-with-glibc2.41",
+  "hardware": {
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "cpu_count": 8,
+    "accelerator": "cpu",
+    "ram_gb": 15.63
+  }
+}

@@ -115,6 +115,36 @@ Datasets are versioned with DVC and Git using semantic versions (`MAJOR.MINOR.PA
 | Multi-paragraph essays or formal document drafting | Out of scope for MVP | Conflicts with the short group-chat reply objective and `max_reply_chars` (`300`). |
 | Automated moderation or group-chat routing | Out of scope for MVP | Separate classification task; not part of reply generation. |
 
+## Deployment demo (`v1.1.0-unsloth`, #24)
+
+The KEEP'd Qwen2.5-1.5B QLoRA model (`eval/v1.1.0-unsloth-eval.json`) is merged to 16-bit, converted to GGUF and quantized to `Q4_K_M` (986 MB, DVC-tracked at `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc` on the FPT remote), then served with Ollama `0.40.21` or llama.cpp `b5092`. Full recipe: `skills/deploy-infer/SKILL.md`.
+
+```bash
+dvc pull examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc
+(cd examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth && ollama create vn-groupchat-mvp -f ./Modelfile)
+python3 -m scripts.deployer demo --backend ollama --model-name vn-groupchat-mvp --tone teencode \
+  --context "An: Tối nay nhóm mình ăn gì đây mọi người? | Bình: Lẩu Thái đi, lâu rồi chưa ăn." \
+  --question "Mấy giờ tập trung được?"
+# {"reply": "Mik mua thêm nước ngọt đá cho lẩu Thái nhanh hết.", "latency_ms": 604.4, "backend": "ollama", ...}
+```
+
+Measured on all 215 frozen test turns on a CPU-only host (Intel(R) Xeon(R) Processor, 8 vCPU, 15.6 GB RAM, no GPU):
+
+| Backend | p50 | p95 | Gate `< 1500ms` | Report |
+| :--- | ---: | ---: | :--- | :--- |
+| Ollama (`/api/chat`) | 991 ms | 1567 ms | fail (by 67 ms) | `deploy/v1.1.0-unsloth/latency_report_ollama.json` |
+| llama-cli (process per request) | 2101 ms | 3620 ms | fail | `deploy/v1.1.0-unsloth/latency_report_llama-cli.json` |
+
+Manual quality sample (24 turns across `formal`/`informal`/`teencode`): `deploy/v1.1.0-unsloth/quality_sample.md`. All replies are Vietnamese and tone is visible; one of 24 drifted off-topic.
+
+## Known limitations
+
+- **Latency gate not met on CPU.** On the 8-vCPU Xeon host the best path (Ollama) reaches p95 1567 ms, 67 ms over the `1500ms` gate; p50 is 991 ms. Generation length was not cut to pass the gate. Options: a host with more or faster cores, a GPU, or a smaller quantization (e.g. `Q4_0`), each to be re-measured.
+- **llama-cli is a cold-start path.** `--backend llama-cli` spawns a process and reloads the 986 MB GGUF on every request, so its p95 (3620 ms) measures load + generate; use `llama-server` or Ollama for serving.
+- **Gate evaluated on the adapter, not the GGUF.** The KEEP decision comes from the 4-bit QLoRA adapter on a T4 (`eval/v1.1.0-unsloth-eval.json`). The merged 16-bit → `Q4_K_M` export was checked only by the 24-turn manual sample, not by a frozen-test re-evaluation (the evaluator loads checkpoints through Unsloth, which needs CUDA).
+- **Hallucinated commitments.** The model sometimes states an action as already done ("lỗi đã được xử lý", "đã đặt") or invents a detail; do not let it confirm actions on a user's behalf.
+- **Teencode is light.** Teencode replies use "mik/mng/nha/r" but fewer abbreviations than the references.
+
 ## Follow-up roadmap
 
 Current MVP artifacts (`v1.0.0`) establish the end-to-end contract with a pure-stdlib TF-IDF baseline. Remaining production milestones are tracked in GitHub issues:

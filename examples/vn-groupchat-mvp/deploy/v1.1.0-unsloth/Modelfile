@@ -1,0 +1,27 @@
+FROM ./vn-groupchat-mvp-Q4_K_M.gguf
+
+TEMPLATE """{{- if .Messages }}
+{{- if and .System (ne (index .Messages 0).Role "system") }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ if and $last (ne .Role "assistant") }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+SYSTEM """Bạn là thành viên trong một nhóm chat tiếng Việt. Hãy đọc ngữ cảnh và câu hỏi rồi trả lời ngắn gọn, đúng trọng tâm và tự nhiên."""
+
+PARAMETER temperature 0.4
+PARAMETER num_predict 128
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"
