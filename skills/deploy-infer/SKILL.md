@@ -11,6 +11,8 @@ After `skills/train-eval` returns `KEEP` for a model checkpoint and you want to 
 ## Implementation
 Core deployment and inference package: `scripts/deployer/` (pure Python stdlib, runnable as `python3 -m scripts.deployer <package|demo|benchmark>`).
 
+For the published Vietnamese MVP checkpoint, see the [v1.1.0-unsloth model card](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/MODEL_CARD.md) and the [GitHub release](https://github.com/2tsoftwareapp/data-centric-ml-workflow/releases/tag/v1.1.0-unsloth).
+
 ## CLI Usage
 
 1. Package a kept, merged Hugging Face checkpoint for GGUF quantization and Ollama serving (keeps the original checkpoint untouched for future continue-training). `--eval-report` is required and must have `promotion.decision == "KEEP"` unless `--force` is passed explicitly to inspect packaging for a `DISCARD` baseline. Note that `scripts/trainer --backend unsloth` saves a LoRA adapter; merge it first (`model.save_pretrained_merged("<merged_dir>", tokenizer, save_method="merged_16bit")`) before running `convert_and_quantize.sh`:
@@ -108,6 +110,25 @@ python3 -m scripts.evaluator \
 
 Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the same CPU host, `frozen_test_verified` against `versions/v1.1.0/manifest.json`): quality `0.9101` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3858` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1653ms` (was `1782ms` without a warm-up) vs the `1500ms` gate; quality, guardrails and win-rate all pass. The frozen-test eval has not been re-run on T4, so this report keeps its CPU latency verdict.
 
+
+## GGUF smoke check
+
+CI compares the published Modelfile and build metadata against the packaging code, parameters, and KEEP report. With the `DVC_REMOTE_URL` secret configured, it also pulls the GGUF and checks its MD5. CI does not start Ollama or run the latency benchmark.
+
+On a host with DVC access and a running Ollama server, verify the file and run one turn from the repository root. Use `md5sum` on Linux or `md5 -q` on macOS.
+
+```bash
+deploy=examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth
+gguf="$deploy/vn-groupchat-mvp-Q4_K_M.gguf"
+dvc pull "$gguf.dvc" &&
+  printf '%s  %s\n' e1be072ff9b6447c39aa8e2874350e7b "$gguf" | md5sum --check &&
+  ollama create vn-groupchat-mvp-smoke -f "$deploy/Modelfile" &&
+  python3 -m scripts.deployer demo --backend ollama --model-name vn-groupchat-mvp-smoke \
+    --tone informal --context "An: Nhóm mình gặp ở cổng lúc 18h nhé." \
+    --question "Mấy giờ tập trung?"
+```
+
+Confirm that the JSON response contains a short Vietnamese reply that uses the time from the prompt. The `demo` subcommand runs one inference request.
 
 ## Backend Notes
 - `convert_and_quantize.sh` requires a **merged Hugging Face checkpoint** (exported from `--backend unsloth`, e.g. via `--save-merged-dir` or `model.save_pretrained_merged(..., save_method="merged_16bit")`). The generated script checks for incompatible TF-IDF baseline or unmerged LoRA adapter checkpoints before calling `convert_hf_to_gguf.py`.

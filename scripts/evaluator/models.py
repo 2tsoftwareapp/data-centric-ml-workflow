@@ -176,7 +176,7 @@ class EvalReport:
     infer_backend: str = "checkpoint"
     model_name: str | None = None
     seed: int | None = None
-    ollama_metadata: dict[str, str | float | int] = field(default_factory=dict)
+    ollama_metadata: dict[str, str | float | int | bool | None] = field(default_factory=dict)
     pairwise_details: list[PairwiseTurn] | None = None
     judge: dict[str, Any] | None = None
 

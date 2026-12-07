@@ -33,7 +33,7 @@ def test_pairwise_audit_uses_the_same_replies_in_both_orders(tmp_path, monkeypat
     monkeypatch.setattr("scripts.evaluator.engine.load_checkpoint_model", lambda path: Predictor(baseline))
     monkeypatch.setattr(
         "scripts.evaluator.judge.ollama_model_metadata",
-        lambda model, timeout_sec: {"digest": "judge-digest", "ollama_version": "0.40.21"},
+        lambda model, timeout_sec: {"ollama_manifest_digest": "judge-digest", "ollama_version": "0.40.21"},
     )
 
     def fake_ollama(messages, model, **options):

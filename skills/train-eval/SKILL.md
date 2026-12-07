@@ -12,7 +12,7 @@ After `skills/version-split` has created an immutable dataset version (`train.js
 - Training package: `scripts/trainer/` (`python3 -m scripts.trainer`), supporting `--backend baseline` (pure Python stdlib, runnable in CI without a GPU) and `--backend unsloth` (Unsloth QLoRA + TRL `SFTTrainer` for GPU fine-tuning).
 - Evaluation package: `scripts/evaluator/` (`python3 -m scripts.evaluator`), measuring quality score, reference token F1, real wall-clock p50/p95 latency, guardrail rates, bridge comparison, and automated `KEEP`/`DISCARD` decisions.
 
-Ollama evaluation records the model manifest digest from `/api/tags`, the server version, and the sampling settings. When the checkpoint path points to a local GGUF, it also records the file MD5 for comparison with DVC. The manifest digest and file MD5 identify different artifacts.
+Ollama evaluation records the model manifest digest from `/api/tags`, the server version, and the sampling settings. It reads the served blob SHA-256 from the `FROM` line returned by `/api/show` and compares it to the local GGUF's SHA-256. A mismatch aborts evaluation. A `null` match means the local file or blob SHA-256 was unavailable. Compare `gguf_md5` to the DVC pointer to verify the local file against the published artifact.
 
 ## CLI Usage
 
