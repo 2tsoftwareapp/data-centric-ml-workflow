@@ -136,62 +136,53 @@ def test_leaderboard_record_extracts_exact_metrics_and_is_idempotent(tmp_path: P
     assert "**KEEP**" in md
 
 
-def test_committed_leaderboard_matches_eval_reports_and_runs_jsonl() -> None:
-    runs_path = _REPO_ROOT / DEFAULT_RUNS_PATH
-    md_path = _REPO_ROOT / DEFAULT_MARKDOWN_PATH
-    runs = load_runs(runs_path)
-    by_id = {r["run_id"]: r for r in runs}
-
-    for expected_id in (
-        "v1.1.0-unsloth",
-        "v1.2.0-unsloth",
-        "v1.1.0-unsloth-gguf-q4_k_m-ollama",
-        "v1.1.0-baseline",
-        "v1.0.0-baseline",
-    ):
-        assert expected_id in by_id
-
-    for run_id, entry in by_id.items():
-        eval_json = json.loads((_REPO_ROOT / entry["eval_report"]).read_text(encoding="utf-8"))
-        assert entry["eval_metrics"]["num_samples"] == eval_json["metrics"]["num_samples"], run_id
-        assert entry["eval_metrics"]["test_sha256"] == eval_json["test_sha256"], run_id
-        assert entry["eval_metrics"]["mean_quality_score"] == eval_json["metrics"]["mean_quality_score"], run_id
-        assert entry["eval_metrics"]["mean_token_f1"] == eval_json["metrics"]["mean_token_f1"], run_id
-        assert entry["eval_metrics"]["latency_p95_ms"] == eval_json["metrics"]["latency_p95_ms"], run_id
-        assert entry["promotion"] == eval_json["promotion"]["decision"], run_id
-        if eval_json.get("bridge"):
-            assert entry["eval_metrics"]["candidate_win_rate"] == eval_json["bridge"]["candidate_win_rate"], run_id
-            assert entry["eval_metrics"]["win_rate_ci95"] is not None, run_id
-            assert entry["eval_metrics"]["win_rate_ci95_source"] in {
-                "evaluator",
-                "pairwise_details",
-                "aggregate_counts",
-            }, run_id
-        if entry["method"] in {"baseline", "quantized"}:
-            assert entry["hp"] == {}, run_id
-
-    for gpu_run_id in ("v1.1.0-unsloth", "v1.2.0-unsloth"):
-        gpu_entry = by_id[gpu_run_id]
-        assert gpu_entry["train_meta"] is not None, gpu_run_id
-        assert (_REPO_ROOT / gpu_entry["train_meta"]).is_file(), gpu_run_id
-        assert gpu_entry["train_metrics"]["train_samples"] is not None, gpu_run_id
-        assert gpu_entry["train_metrics"]["training_time_sec"] is not None, gpu_run_id
-        assert gpu_entry["train_metrics"]["peak_vram_gb"] is not None, gpu_run_id
-
-    assert by_id["v1.2.0-unsloth"]["train_metrics"]["train_loss"] == 0.6589
-    assert by_id["v1.2.0-unsloth"]["hp"]["replay_samples"] == 21
-    assert by_id["v1.2.0-unsloth"]["eval_metrics"]["win_rate_ci95_source"] == "pairwise_details"
-
-    assert md_path.read_text(encoding="utf-8") == render_markdown(runs, markdown_path=DEFAULT_MARKDOWN_PATH)
-
-
-def test_build_run_entry_resolves_relative_paths_from_subdirectory(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(_REPO_ROOT / "examples" / "vn-groupchat-mvp")
-    entry = build_run_entry(
-        run_id="v1.2.0-unsloth",
-        eval_report_path="eval/v1.2.0-unsloth-eval.json",
-        train_meta_path="eval/v1.2.0-unsloth-train-meta.json",
-        method="continue",
+def test_build_run_entry_resolves_relative_paths_from_subdirectory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "params.yaml").write_text("data:\n  seed: 42\n", encoding="utf-8")
+    eval_dir = tmp_path / "examples" / "demo" / "eval"
+    eval_dir.mkdir(parents=True)
+    eval_path = eval_dir / "v1-eval.json"
+    eval_path.write_text(
+        json.dumps(
+            {
+                "test_sha256": "abc123",
+                "frozen_test_verified": True,
+                "metrics": {
+                    "num_samples": 10,
+                    "mean_quality_score": 0.9,
+                    "mean_token_f1": 0.4,
+                    "empty_rate": 0.0,
+                    "off_topic_rate": 0.0,
+                    "dup_rate": 0.0,
+                    "latency_p95_ms": 500.0,
+                },
+                "promotion": {"decision": "KEEP", "reasons": ["passed"]},
+            }
+        ),
+        encoding="utf-8",
     )
-    assert entry["eval_report"] == "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-eval.json"
-    assert entry["train_meta"] == "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-train-meta.json"
+    meta_path = eval_dir / "v1-train-meta.json"
+    meta_path.write_text(
+        json.dumps(
+            {
+                "checkpoint_meta": {
+                    "dataset_version": "1.0.0",
+                    "code_version": "abc1234",
+                    "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+                    "seed": 42,
+                    "hardware": {"gpu_name": "Tesla T4"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path / "examples" / "demo")
+    entry = build_run_entry(
+        run_id="v1-unsloth",
+        eval_report_path="eval/v1-eval.json",
+        train_meta_path="eval/v1-train-meta.json",
+        method="scratch",
+    )
+    assert entry["eval_report"] == "examples/demo/eval/v1-eval.json"
+    assert entry["train_meta"] == "examples/demo/eval/v1-train-meta.json"

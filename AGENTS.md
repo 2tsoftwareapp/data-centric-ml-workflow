@@ -26,6 +26,6 @@ This repo uses **pstack** (`PickleBoxer/pstack`, Lauren Tan / `@poteto`) alongsi
 ## Repository Layout
 
 - `.agents/skills/` — Installed `pstack` skills (source of truth; `.claude/skills/` symlinks here)
-- `skills/` — Project-specific data-centric ML pipeline skills
-- `examples/vn-groupchat-mvp/` — First concrete MVP demo (Vietnamese group-chat text generation)
-- `scripts/` — Pipeline implementation scripts (to be scaffolded per stage)
+- `skills/` — Reusable data-centric ML pipeline skills
+- `scripts/` — Installable pipeline implementation package (`pyproject.toml`, consumed by downstream project repos such as private `2tsoftwareapp/vitext`)
+- `tests/` — Framework unit and end-to-end tests (project-specific datasets and DVC pipelines live in their own project repositories)

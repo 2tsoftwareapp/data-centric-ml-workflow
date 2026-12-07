@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.common.params import load_params
+from scripts.common.paths import find_project_root
 from scripts.evaluator.engine import bootstrap_bridge_ci
 
 DEFAULT_RUNS_PATH = Path("examples/vn-groupchat-mvp/eval/runs.jsonl")
@@ -48,7 +49,7 @@ VALID_METHODS: frozenset[str] = frozenset(
 
 
 def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[1]
+    return find_project_root(fallback=Path(__file__).resolve().parents[1])
 
 
 def _normalize_repo_path(path: str | Path, *, allow_external: bool = False) -> str:

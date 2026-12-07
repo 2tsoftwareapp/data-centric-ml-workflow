@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from scripts.common.paths import find_project_root
+
 DEFAULT_PARAMS_PATH = Path(__file__).resolve().parents[2] / "params.yaml"
 DEFAULT_INFERENCE_SEED = 42
 
@@ -101,7 +103,11 @@ def _parse_simple_yaml(text: str) -> dict[str, Any]:
 
 def load_params(path: Path | str | None = None) -> dict[str, Any]:
     """Load pipeline parameters from params.yaml."""
-    params_path = Path(path) if path is not None else DEFAULT_PARAMS_PATH
+    if path is not None:
+        params_path = Path(path)
+    else:
+        project_params = find_project_root(fallback=DEFAULT_PARAMS_PATH.parent) / "params.yaml"
+        params_path = project_params if project_params.exists() else DEFAULT_PARAMS_PATH
     text = params_path.read_text(encoding="utf-8")
     try:
         import yaml  # type: ignore[import-untyped]

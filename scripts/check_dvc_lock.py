@@ -18,8 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from scripts.common.params import load_params
+from scripts.common.paths import find_project_root
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
+_REPO_ROOT = find_project_root(fallback=Path(__file__).resolve().parents[1])
 _INTERP_RE = re.compile(r"\$\{([A-Za-z0-9_.-]+)\}")
 _ABSENT_STATES = frozenset({"deleted", "not in cache"})
 

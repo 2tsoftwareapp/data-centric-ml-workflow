@@ -1,8 +1,0 @@
-[core]
-    remote = localstore
-    autostage = false
-['remote "localstore"']
-    # Persistent local remote for single-machine development. Override per machine with:
-    #   dvc remote modify --local localstore url /path/to/storage
-    # or switch backend (S3/GCS/SSH) with `dvc remote add -d <name> <url>`; see README.
-    url = ~/dvc-storage/data-centric-ml-workflow
