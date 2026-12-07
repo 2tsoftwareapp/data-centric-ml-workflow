@@ -26,13 +26,33 @@ from scripts.kaggle_train import (
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_resolve_config_reads_params_yaml_and_applies_overrides() -> None:
+def test_resolve_config_reads_params_yaml_and_applies_overrides(tmp_path: Path) -> None:
+    params_file = tmp_path / "params.yaml"
+    params_file.write_text(
+        """
+train_gpu_v120:
+  backend: unsloth
+  base_model: Qwen/Qwen2.5-1.5B-Instruct
+  data_dir: versions/v1.2.0
+  epochs: 3
+  learning_rate: 0.0002
+  lora_r: 16
+  max_seq_length: 512
+  replay_ratio: 1.0
+  seed: 42
+  previous_checkpoint: models/v1.1.0-unsloth
+  val_path: versions/v1.1.0/val.jsonl
+""",
+        encoding="utf-8",
+    )
     parser = build_parser()
     args = parser.parse_args(
         [
             "run",
             "--run-id",
             "v1.2.0-smoke",
+            "--params-path",
+            str(params_file),
             "--params-section",
             "train_gpu_v120",
             "--epochs",
@@ -45,20 +65,20 @@ def test_resolve_config_reads_params_yaml_and_applies_overrides() -> None:
     )
     cfg = resolve_config(args)
     assert cfg.run_id == "v1.2.0-smoke"
-    assert cfg.data_dir == "examples/vn-groupchat-mvp/versions/v1.2.0"
+    assert cfg.data_dir == "versions/v1.2.0"
     assert cfg.epochs == 1
     assert cfg.learning_rate == 5e-5
     assert cfg.lora_r == 16
     assert cfg.replay_ratio == 1.0
-    assert cfg.previous_checkpoint == "examples/vn-groupchat-mvp/models/v1.1.0-unsloth"
-    assert cfg.val_path == "examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl"
+    assert cfg.previous_checkpoint == "models/v1.1.0-unsloth"
+    assert cfg.val_path == "versions/v1.1.0/val.jsonl"
     assert cfg.eval_subset == 20
-    assert cfg.dvc_targets == ["examples/vn-groupchat-mvp/models/v1.1.0-unsloth.dvc"]
+    assert cfg.dvc_targets == ["models/v1.1.0-unsloth.dvc"]
 
     trainer_cmd = build_trainer_command(cfg, python_exe="python3")
     assert "--backend" in trainer_cmd and "unsloth" in trainer_cmd
     assert "--epochs" in trainer_cmd and "1" in trainer_cmd
-    assert "--val" in trainer_cmd and "examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl" in trainer_cmd
+    assert "--val" in trainer_cmd and "versions/v1.1.0/val.jsonl" in trainer_cmd
     assert "--previous-checkpoint" in trainer_cmd
 
     eval_cmd_full = build_evaluator_command(cfg, python_exe="python3")
@@ -119,13 +139,17 @@ def test_package_kernel_emits_valid_metadata_and_python_without_secrets(
     assert "super-secret-fpt-s3-key-98765" not in entry_src
 
 
-def test_run_loop_dry_run_and_wrap_train_meta() -> None:
+def test_run_loop_dry_run_and_wrap_train_meta(tmp_path: Path) -> None:
+    test_file = tmp_path / "test.jsonl"
+    test_file.write_text('{"id":"1","context":"c","question":"q","reply":"r","tone":"formal"}\n' * 10, encoding="utf-8")
     parser = build_parser()
     args = parser.parse_args(
         [
             "run",
             "--run-id",
             "v1.1.0-dry",
+            "--test-path",
+            str(test_file),
             "--epochs",
             "1",
             "--eval-subset",
@@ -138,7 +162,7 @@ def test_run_loop_dry_run_and_wrap_train_meta() -> None:
         ]
     )
     cfg = resolve_config(args)
-    plan = run_loop(cfg, cwd=_REPO_ROOT)
+    plan = run_loop(cfg, cwd=tmp_path)
     assert plan["dry_run"] is True
     assert "--epochs" in plan["trainer_cmd"]
     assert "--allow-unverified-test" in plan["evaluator_cmd"]

@@ -34,13 +34,14 @@ from pathlib import Path
 from typing import Any
 
 from scripts.common.params import load_params
+from scripts.common.paths import find_project_root
 
 DEFAULT_REPO_URL = "https://github.com/2tsoftwareapp/data-centric-ml-workflow.git"
 DEFAULT_PARAMS_PATH = "params.yaml"
 DEFAULT_PARAMS_SECTION = "train_gpu"
-DEFAULT_TEST_PATH = "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
-DEFAULT_INCUMBENT_CHECKPOINT = "examples/vn-groupchat-mvp/models/v1.1.0-unsloth"
-DEFAULT_DATA_DIR = "examples/vn-groupchat-mvp/versions/v1.1.0"
+DEFAULT_TEST_PATH = "versions/v1.0.0/test.jsonl"
+DEFAULT_INCUMBENT_CHECKPOINT: str | None = None
+DEFAULT_DATA_DIR = "versions/v1.0.0"
 DEFAULT_BUILD_ROOT = Path(".kaggle-build")
 
 # Secret env vars that must NEVER be serialized into generated kernel files.
@@ -90,7 +91,7 @@ class KaggleTrainConfig:
 
 
 def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[1]
+    return find_project_root(fallback=Path(__file__).resolve().parents[1])
 
 
 def _git_head_sha(cwd: Path | None = None) -> str:
@@ -127,7 +128,7 @@ def resolve_config(args: argparse.Namespace) -> KaggleTrainConfig:
     val_path = args.val_path if args.val_path is not None else cfg.get("val_path")
     # Intentionally derive output_dir from run_id (ignoring params.yaml output_dir/save_merged_dir)
     # so sweep/smoke runs never overwrite a promoted incumbent checkpoint.
-    output_dir = args.output_dir or f"examples/vn-groupchat-mvp/models/{run_id}"
+    output_dir = args.output_dir or f"models/{run_id}"
     save_merged_dir = args.save_merged_dir
     previous_checkpoint = (
         args.previous_checkpoint
@@ -140,13 +141,11 @@ def resolve_config(args: argparse.Namespace) -> KaggleTrainConfig:
     incumbent = (
         None
         if getattr(args, "no_incumbent", False)
-        else (args.incumbent_checkpoint or DEFAULT_INCUMBENT_CHECKPOINT)
+        else (args.incumbent_checkpoint or previous_checkpoint or DEFAULT_INCUMBENT_CHECKPOINT)
     )
 
-    eval_output = args.eval_output or f"examples/vn-groupchat-mvp/eval/{run_id}-eval.json"
-    train_meta_output = (
-        args.train_meta_output or f"examples/vn-groupchat-mvp/eval/{run_id}-train-meta.json"
-    )
+    eval_output = args.eval_output or f"eval/{run_id}-eval.json"
+    train_meta_output = args.train_meta_output or f"eval/{run_id}-train-meta.json"
 
     lora_r = int(args.lora_r if args.lora_r is not None else cfg.get("lora_r", 16))
     lora_alpha_raw = args.lora_alpha if args.lora_alpha is not None else cfg.get("lora_alpha")

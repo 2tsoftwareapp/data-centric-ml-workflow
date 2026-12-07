@@ -1,17 +1,14 @@
-# Shared pipeline parameters for DVC (`dvc.yaml`) and `scripts/run_e2e.py`.
-# Changing any parameter only re-runs stages that declare it in `dvc.yaml`.
+# Neutral default pipeline parameters for `data-centric-ml-workflow` framework runs (`scripts.run_e2e`).
+# Downstream projects (such as private `2tsoftwareapp/vitext`) keep their own project-specific `params.yaml`.
 
 data:
-  count: 2100
+  count: 150
   seed: 42
   threshold: 0.85
-  version: "1.1.0"
-  versions_root: "examples/vn-groupchat-mvp/versions"
+  version: "1.0.0"
+  versions_root: "versions"
 
 train:
-  # DVC `train` stage backend. Stays `baseline` so `dvc repro` and CI run on CPU;
-  # the GPU (`unsloth`) run is recorded in `train_gpu` below and its checkpoints
-  # are tracked as standalone `dvc add` outputs (models/v1.1.0-unsloth*.dvc).
   backend: baseline
   base_model: Qwen/Qwen2.5-1.5B-Instruct
   epochs: 3
@@ -20,43 +17,16 @@ train:
   max_seq_length: 512
   replay_ratio: 0.10
 
-# Hyper-params of the promoted GPU run (Kaggle Tesla T4, code acad515, KEEP in
-# eval/v1.1.0-unsloth-eval.json). Not read by `dvc.yaml`; reproduce with
-# `python3 -m scripts.trainer --backend unsloth ...` (see skills/train-eval/SKILL.md).
 train_gpu:
   backend: unsloth
   base_model: Qwen/Qwen2.5-1.5B-Instruct
-  data_dir: examples/vn-groupchat-mvp/versions/v1.1.0
+  data_dir: versions/v1.0.0
   epochs: 3
   learning_rate: 0.0002
   lora_r: 16
   max_seq_length: 512
   replay_ratio: 0.10
   seed: 42
-  output_dir: examples/vn-groupchat-mvp/models/v1.1.0-unsloth
-  save_merged_dir: examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged
-  val_path: examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl
-  gpu: Tesla T4
-  code_version: acad515
-
-# Continue-training hyper-params for the targeted v1.2.0 grounding delta batch
-# (21 train turns, 6 nominal val turns). Using replay_ratio=1.0 draws round(21 * 1.0) = 21
-# replay turns from v1.1.0-unsloth/replay_buffer.jsonl (42 effective turns, 1:1 mix)
-# instead of only 2 replay turns at 0.10.
-train_gpu_v120:
-  backend: unsloth
-  base_model: Qwen/Qwen2.5-1.5B-Instruct
-  data_dir: examples/vn-groupchat-mvp/versions/v1.2.0
-  epochs: 3
-  learning_rate: 0.0002
-  lora_r: 16
-  max_seq_length: 512
-  replay_ratio: 1.0
-  seed: 42
-  previous_checkpoint: examples/vn-groupchat-mvp/models/v1.1.0-unsloth
-  val_path: examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl
-  output_dir: examples/vn-groupchat-mvp/models/v1.2.0-unsloth
-  save_merged_dir: examples/vn-groupchat-mvp/models/v1.2.0-unsloth-merged
 
 evaluate:
   max_dup_rate: 0.03
@@ -65,18 +35,13 @@ evaluate:
   min_bridge_win_rate: 0.55
 
 deploy:
-  model_name: vn-groupchat-mvp
+  model_name: dcmw-model
   quantization: Q4_K_M
   max_reply_chars: 300
-  # 'local' (baseline) or 'ollama' (uses model_name); for llama-cli invoke CLI with --gguf directly.
   benchmark_backend: local
   benchmark_limit: 50
-  # 'allow-baseline' permits benchmarking the v1.0.0 TF-IDF baseline despite DISCARD
-  # while still refusing any non-baseline (e.g. unsloth) DISCARD checkpoint.
-  # Set to 'fail' to block even baseline DISCARD checkpoints.
   on_discard: allow-baseline
 
-# Fast smoke-test defaults used by `python3 -m scripts.run_e2e`.
 smoke_test:
   count: 150
   threshold: 0.83

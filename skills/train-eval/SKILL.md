@@ -20,8 +20,8 @@ Train an initial model on `v1.0.0`:
 
 ```bash
 python3 -m scripts.trainer \
-  --data-dir examples/vn-groupchat-mvp/versions/v1.0.0 \
-  --output-dir examples/vn-groupchat-mvp/models/v1.0.0-baseline \
+  --data-dir <project>/versions/v1.0.0 \
+  --output-dir <project>/models/v1.0.0-baseline \
   --backend baseline \
   --seed 42
 ```
@@ -40,9 +40,9 @@ python3 -m pip install -r requirements-train.txt
 
 # Pin CUDA_VISIBLE_DEVICES=0 on multi-GPU hosts (e.g., Kaggle T4 x2) so Unsloth runs single-GPU.
 CUDA_VISIBLE_DEVICES=0 python3 -m scripts.trainer \
-  --data-dir examples/vn-groupchat-mvp/versions/v1.1.0 \
-  --output-dir examples/vn-groupchat-mvp/models/v1.1.0-unsloth \
-  --save-merged-dir examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged \
+  --data-dir <project>/versions/v1.1.0 \
+  --output-dir <project>/models/v1.1.0-unsloth \
+  --save-merged-dir <project>/models/v1.1.0-unsloth-merged \
   --backend unsloth \
   --base-model Qwen/Qwen2.5-1.5B-Instruct \
   --epochs 3 \
@@ -52,17 +52,17 @@ CUDA_VISIBLE_DEVICES=0 python3 -m scripts.trainer \
   --seed 42
 
 CUDA_VISIBLE_DEVICES=0 python3 -m scripts.evaluator \
-  --checkpoint examples/vn-groupchat-mvp/models/v1.1.0-unsloth \
-  --baseline-checkpoint examples/vn-groupchat-mvp/models/v1.1.0-baseline \
-  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
-  --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-eval.json \
+  --checkpoint <project>/models/v1.1.0-unsloth \
+  --baseline-checkpoint <project>/models/v1.1.0-baseline \
+  --test <project>/versions/v1.1.0/test.jsonl \
+  --output <project>/eval/v1.1.0-unsloth-eval.json \
   --max-p95-latency-ms 1500 \
   --min-win-rate 0.55
 ```
 
-`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`, and `SFTConfig` automatically selects `fp16` on Turing GPUs (Tesla T4) vs `bf16` on Ampere+ GPUs via `is_bfloat16_supported()`. Track and push GPU checkpoints via DVC (`dvc add examples/vn-groupchat-mvp/models/v1.1.0-unsloth examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
+`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`, and `SFTConfig` automatically selects `fp16` on Turing GPUs (Tesla T4) vs `bf16` on Ampere+ GPUs via `is_bfloat16_supported()`. Track and push GPU checkpoints via DVC (`dvc add <project>/models/v1.1.0-unsloth <project>/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
 
-**Verified Tesla T4 reference run (`examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-eval.json`; Kaggle batch rerun at code `acad515`, the checkpoint tracked in DVC as `models/v1.1.0-unsloth*.dvc`):**
+**Verified Tesla T4 reference run (`<project>/eval/v1.1.0-unsloth-eval.json`; Kaggle batch rerun at code `acad515`, the checkpoint tracked in DVC as `models/v1.1.0-unsloth*.dvc`):**
 - Hardware: Kaggle `Tesla T4` (`14.56 GB` VRAM, peak `5.49 GB`), training `516.4s` (3 epochs / 378 steps); the 16-bit merge and frozen-test evaluation run after training and are not included in that number.
 - Frozen `v1.1.0` test set (`215` turns, `frozen_test_verified: true`): `mean_quality_score=0.8978` (+0.0346 vs baseline `0.8632`), `mean_token_f1=0.4011` (+0.0774 vs `0.3236`), `empty_rate=0.0`, `off_topic_rate=0.0`, `dup_rate=0.0` (vs baseline `0.0372`), `latency_p50_ms=789.0`, `latency_p95_ms=981.7`, pairwise bridge win-rate `74.19%` (`152W / 48L / 15T`) → **`KEEP`**. (An earlier unsaved interactive run scored `0.8985` / `0.3961` / p95 `950.2ms` / `149W / 45L / 21T`; its weights were not kept.)
 
@@ -70,9 +70,9 @@ Continue-train on a newer data version with a replay buffer:
 
 ```bash
 python3 -m scripts.trainer \
-  --data-dir examples/vn-groupchat-mvp/versions/v1.1.0 \
-  --output-dir examples/vn-groupchat-mvp/models/v1.1.0-candidate \
-  --previous-checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline \
+  --data-dir <project>/versions/v1.1.0 \
+  --output-dir <project>/models/v1.1.0-candidate \
+  --previous-checkpoint <project>/models/v1.0.0-baseline \
   --replay-ratio 0.1 \
   --backend baseline
 ```
@@ -81,9 +81,9 @@ Evaluate on the frozen test set (with optional `--baseline-checkpoint` for a bri
 
 ```bash
 python3 -m scripts.evaluator \
-  --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline \
-  --test examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl \
-  --output examples/vn-groupchat-mvp/eval/v1.0.0-eval.json \
+  --checkpoint <project>/models/v1.0.0-baseline \
+  --test <project>/versions/v1.0.0/test.jsonl \
+  --output <project>/eval/v1.0.0-eval.json \
   --max-p95-latency-ms 1500 \
   --min-win-rate 0.55
 ```
@@ -108,7 +108,7 @@ For a full audit, use a separate instruction model installed on the Ollama serve
 For example, after restoring the benchmark artifacts and importing the GGUF into Ollama:
 
 ```bash
-mvp=examples/vn-groupchat-mvp
+mvp=<project>
 python3 -m scripts.evaluator \
   --checkpoint "$mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf" \
   --infer-backend ollama --model-name vn-groupchat-mvp --dataset-version 1.1.0 \
@@ -117,23 +117,23 @@ python3 -m scripts.evaluator \
   --judge "$JUDGE_MODEL" --output /tmp/v1.1.0-judge-audit.json
 ```
 
-The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` and counts the turn as a disagreement. Invalid verdicts (`invalid`) and transport-aborted turns (`not_judged`) are recorded in `agreement_by_heuristic` and excluded from `judged_turns` and the `agreement_rate` denominator. A server error stops judging and records `not_judged` for the remaining turns. The CLI still writes the heuristic report and exits nonzero for the incomplete audit. Read `judged_turns`, `agreement_rate`, and the outcome counts grouped by heuristic outcome. Join `judge.turns` to `pairwise_details` on `index`. Inspect the heuristic baseline wins and the IDs in the existing [24-turn quality sample](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md) separately. A rerun can change the loss cohort, so use the observed IDs and counts.
+The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` and counts the turn as a disagreement. Invalid verdicts (`invalid`) and transport-aborted turns (`not_judged`) are recorded in `agreement_by_heuristic` and excluded from `judged_turns` and the `agreement_rate` denominator. A server error stops judging and records `not_judged` for the remaining turns. The CLI still writes the heuristic report and exits nonzero for the incomplete audit. Read `judged_turns`, `agreement_rate`, and the outcome counts grouped by heuristic outcome. Join `judge.turns` to `pairwise_details` on `index`. Inspect the heuristic baseline wins and the IDs in the existing `<project>/deploy/v1.1.0-unsloth/quality_sample.md` (24-turn quality sample) separately. A rerun can change the loss cohort, so use the observed IDs and counts.
 
 The `off_topic_rate` guardrail detects low lexical overlap. It can pass a reply that repeats on-topic terms while inventing an address or claiming to have placed an order. Check those errors against the prompt with the judge and human review. Keep the lexical floor for comparison with previous reports.
 
-Before promoting a checkpoint, sort frozen rows by ID within each tone and select 8 evenly spaced rows per tone, including the first and last row. For a bucket of size `n`, use zero-based offsets `floor(i × (n - 1) / 7)` for `i = 0…7`. Take every row when a tone has fewer than 8. Hide model identities while reviewing both replies. Grade Vietnamese fluency, relevance, tone, and grounding, including unsupported claims about actions. Escalate unsupported confirmations before promotion. Save the completed [spot-check template](../../examples/vn-groupchat-mvp/eval/SPOT_CHECK_TEMPLATE.md) as `<checkpoint>-spot-check.md` alongside the evaluation report.
+Before promoting a checkpoint, sort frozen rows by ID within each tone and select 8 evenly spaced rows per tone, including the first and last row. For a bucket of size `n`, use zero-based offsets `floor(i × (n - 1) / 7)` for `i = 0…7`. Take every row when a tone has fewer than 8. Hide model identities while reviewing both replies. Grade Vietnamese fluency, relevance, tone, and grounding, including unsupported claims about actions. Escalate unsupported confirmations before promotion. Save the completed `<project>/eval/SPOT_CHECK_TEMPLATE.md` (spot-check template) as `<checkpoint>-spot-check.md` alongside the evaluation report.
 
 ## Provenance & Frozen Test Note
 - `scripts/run_e2e.py --bridge` exercises the full 2-version bridge loop end-to-end (`v(N)` → `v(N+1)` with `--frozen-test` → continue-train with `train.replay_ratio` from `params.yaml` → pairwise `--baseline-checkpoint` evaluation with `evaluate.min_bridge_win_rate >= 0.55` → Keep/Discard recorded in `CHANGELOG.md`).
 - `checkpoint_meta.json` records `code_version` (short Git SHA) alongside `dataset_version`, hyperparameters, `replay_ratio`, `replay_samples`, `previous_checkpoint`, and artifact files.
 - Evaluation reports record `test_sha256` (raw bytes SHA-256 of `--test`), `frozen_test_verified`, and `frozen_test_source` (canonical manifest path when verification used one). For `--infer-backend ollama|llama-cli`, the evaluator runs one unmeasured warm-up predict before timing the test turns.
-- **Committed MVP baseline status:** Under the strict MVP gate (`max_dup_rate=0.03`), `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates `v1.0.0-baseline` as **`DISCARD`** (`dup_rate=0.0769 > 0.03`, `mean_quality_score=0.8678`, `latency_p95_ms` is a few ms wall-clock per run), demonstrating fail-closed promotion gating until replaced by a GPU `--backend unsloth` model.
-- Manual release check (not enforced in `EvalConfig`): `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; before a production release, manually confirm the frozen test set has at least 200 turns per `examples/vn-groupchat-mvp/README.md`.
+- **Committed MVP baseline status:** Under the strict MVP gate (`max_dup_rate=0.03`), `<project>/eval/v1.0.0-eval.json` evaluates `v1.0.0-baseline` as **`DISCARD`** (`dup_rate=0.0769 > 0.03`, `mean_quality_score=0.8678`, `latency_p95_ms` is a few ms wall-clock per run), demonstrating fail-closed promotion gating until replaced by a GPU `--backend unsloth` model.
+- Manual release check (not enforced in `EvalConfig`): `<project>/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; before a production release, manually confirm the frozen test set has at least 200 turns per `<project>/README.md`.
 
 ## Output
 - Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`, plus optional `trainer_log.jsonl` for Unsloth runs)
 - Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `frozen_test_source`, `metrics`, optional `bridge` with `win_rate_ci95`, `quality_delta_ci95`, `token_f1_delta_ci95`, `bootstrap_resamples`, `bootstrap_seed`, and `by_tone`, plus `promotion` decision)
-- Run leaderboard entry in `examples/<project>/eval/runs.jsonl` and `examples/<project>/eval/LEADERBOARD.md` updated via `python3 -m scripts.leaderboard record` (mandatory for every training PR, including `DISCARD` runs; never push `DISCARD` weights to DVC)
+- Run leaderboard entry in `<project>/eval/runs.jsonl` and `<project>/eval/LEADERBOARD.md` updated via `python3 -m scripts.leaderboard record` (mandatory for every training PR, including `DISCARD` runs; never push `DISCARD` weights to DVC)
 
 ## Bootstrap CI & Proposed Gate Policy
 - Every bridge evaluation computes deterministic paired bootstrap 95% CIs (`1000` resamples, `seed=42` or `--seed`) for win-rate, quality delta, and token-F1 delta, plus a per-tone breakdown (`bridge.by_tone`).
@@ -144,19 +144,19 @@ Before promoting a checkpoint, sort frozen rows by ID within each tone and selec
 
 Every GPU (`--backend unsloth`) run must persist its training metadata (`lora_r`, `lora_alpha`, `replay_ratio`, `replay_samples`, `train_samples`, `seed`, `code_version`, `training_time_sec`, `train_loss`, `train_loss_history`, `val_loss`, `val_loss_history`, and `hardware` including `peak_vram_gb`) so runs remain comparable even when discarded:
 
-- Pass `--meta-output examples/<project>/eval/<run>-train-meta.json` to `python3 -m scripts.trainer` to write the compact metadata JSON directly into `eval/` alongside `checkpoint_meta.json`.
+- Pass `--meta-output <project>/eval/<run>-train-meta.json` to `python3 -m scripts.trainer` to write the compact metadata JSON directly into `eval/` alongside `checkpoint_meta.json`.
 - **On `KEEP`**: run `dvc add` + `dvc push` on the checkpoint (and merged checkpoint if exported), and commit both the `.dvc` pointer and `eval/<run>-train-meta.json`.
 - **On `DISCARD`**: do **not** push model weights to DVC; still commit the compact `eval/<run>-train-meta.json` and `eval/<run>-eval.json` and record the decision in `CHANGELOG.md`.
 - Raw `trainer_log.jsonl` files are gitignored by default; track them with DVC if full step-level logs are needed.
 
 ## Validation split policy (val_loss & early stopping)
 - Never run early stopping or draw overfitting conclusions on a small nominal split (such as `v1.2.0/val.jsonl` with 6 turns).
-- For every GPU (`--backend unsloth`) run, pass `--val examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl` (`216` stratified turns, or a `v1.3.0+` val split with `>= 200` turns disjoint from frozen test).
+- For every GPU (`--backend unsloth`) run, pass `--val <project>/versions/v1.1.0/val.jsonl` (`216` stratified turns, or a `v1.3.0+` val split with `>= 200` turns disjoint from frozen test).
 - `scripts/trainer` enables `eval_strategy="epoch"` when validation data is present and warns (or fails with `--strict-val`) if validation size is below `--min-val-samples` (`50`).
 
 ## Continue-training the curated v1.2.0 batch
 
-Use the [v1.2.0 snapshot](../../examples/vn-groupchat-mvp/versions/v1.2.0/manifest.json) on a CUDA host with the `train_gpu_v120` settings in `params.yaml`. Pass the published `v1.1.0-unsloth` adapter to both `--previous-checkpoint` and `--baseline-checkpoint`. Because `v1.2.0` is a 21-turn training delta batch, explicitly pass `--replay-ratio 1.0` from `train_gpu_v120.replay_ratio` (yielding `21` replay rows from `v1.1.0-unsloth/replay_buffer.jsonl` for `42` effective rows) rather than relying on the CLI default `0.10` (`2` replay rows):
+Use the `<project>/versions/v1.2.0/manifest.json` (v1.2.0 snapshot) on a CUDA host with the `train_gpu_v120` settings in `params.yaml`. Pass the published `v1.1.0-unsloth` adapter to both `--previous-checkpoint` and `--baseline-checkpoint`. Because `v1.2.0` is a 21-turn training delta batch, explicitly pass `--replay-ratio 1.0` from `train_gpu_v120.replay_ratio` (yielding `21` replay rows from `v1.1.0-unsloth/replay_buffer.jsonl` for `42` effective rows) rather than relying on the CLI default `0.10` (`2` replay rows):
 
 ```bash
 python3 - <<'PY'
@@ -166,7 +166,7 @@ subprocess.run([
     sys.executable, "-m", "scripts.trainer",
     "--backend", cfg["backend"],
     "--base-model", cfg["base_model"],
-    "--data-dir", "examples/vn-groupchat-mvp/versions/v1.2.0",
+    "--data-dir", "<project>/versions/v1.2.0",
     "--output-dir", cfg["output_dir"],
     "--previous-checkpoint", cfg["previous_checkpoint"],
     "--replay-ratio", str(cfg["replay_ratio"]),
@@ -180,14 +180,14 @@ subprocess.run([
     sys.executable, "-m", "scripts.evaluator",
     "--checkpoint", cfg["output_dir"],
     "--baseline-checkpoint", cfg["previous_checkpoint"],
-    "--test", "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl",
+    "--test", "<project>/versions/v1.1.0/test.jsonl",
     "--pairwise-details", "--no-fail-on-discard",
-    "--output", "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-eval.json",
+    "--output", "<project>/eval/v1.2.0-unsloth-eval.json",
 ], check=True)
 PY
 ```
 
-Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-only and should not be used for early stopping; evaluate both checkpoints on frozen `versions/v1.1.0/test.jsonl` and record the result (plus training metadata even on `DISCARD`) in the dataset changelog. Review the before/after examples against [ERROR_ANALYSIS.md](../../examples/vn-groupchat-mvp/scored/ERROR_ANALYSIS.md) and [v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json](../../examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json) before promoting.
+Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-only and should not be used for early stopping; evaluate both checkpoints on frozen `versions/v1.1.0/test.jsonl` and record the result (plus training metadata even on `DISCARD`) in the dataset changelog. Review the before/after examples against `<project>/scored/ERROR_ANALYSIS.md` (ERROR_ANALYSIS.md) and `<project>/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json` (v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json) before promoting.
 
 ## Automated Kaggle T4 train + eval loop (`scripts.kaggle_train`)
 
@@ -195,16 +195,16 @@ Use `python3 -m scripts.kaggle_train` to run the full Unsloth train + frozen-tes
 
 ### 1. One-command local push, poll, and artifact download
 
-Requires `~/.kaggle/kaggle.json` (`chmod 600`) locally and `kaggle` CLI installed (`pip install kaggle`). Optional FPT S3 DVC credentials (`DVC_REMOTE_URL`, `DVC_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) must be configured as **Kaggle UserSecrets** on your Kaggle account — never committed to git. Note: for kernels pushed via `kaggle kernels push`, attach those UserSecrets to the kernel once in the Kaggle UI (Add-ons → Secrets) so batch runs can access them.
+Requires `~/.kaggle/kaggle.json` (`chmod 600`) locally and `kaggle` CLI installed (`pip install kaggle`). Optional S3/FPT DVC credentials (`DVC_REMOTE_URL`, `DVC_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) must be configured as **Kaggle UserSecrets** on your Kaggle account — never committed to git. For kernels pushed via `kaggle kernels push`, attach those UserSecrets to the kernel once in the Kaggle UI (Add-ons → Secrets) so batch runs can access them.
 
-Note: `scripts.kaggle_train` intentionally derives `output_dir` from `--run-id` (and omits `save_merged_dir` unless passed explicitly) so sweep/smoke runs never overwrite a promoted incumbent checkpoint. The kernel clones into `/tmp/dcmw-repo` and exports only `<run_id>-eval.json` and `<run_id>-train-meta.json` to `/kaggle/working/` (downloaded into `kaggle-output/<run_id>` by default; copy those two JSON files into `examples/vn-groupchat-mvp/eval/` before running `scripts.leaderboard record`).
+`scripts.kaggle_train` intentionally derives `output_dir` from `--run-id` (and omits `save_merged_dir` unless passed explicitly) so sweep/smoke runs never overwrite a promoted incumbent checkpoint. The kernel clones into `/tmp/dcmw-repo` and exports only `<run_id>-eval.json` and `<run_id>-train-meta.json` to `/kaggle/working/` (downloaded into `kaggle-output/<run_id>` by default; copy those two JSON files into `<project>/eval/` before running `scripts.leaderboard record`).
 
 ```bash
 # Full run using params.yaml [train_gpu] + overrides:
 python3 -m scripts.kaggle_train push \
   --run-id v1.3.0-unsloth \
   --params-section train_gpu \
-  --data-dir examples/vn-groupchat-mvp/versions/v1.3.0 \
+  --data-dir <project>/versions/v1.3.0 \
   --kaggle-username "$KAGGLE_USERNAME" \
   --kernel-slug dcmw-train-eval
 
@@ -231,7 +231,7 @@ If `kaggle kernels status` stays `QUEUED` longer than `--queue-timeout-sec` (def
    ```
 2. Open `https://www.kaggle.com/code/<username>/<slug>`, enable **Accelerator: GPU T4 x2** and **Internet ON**, and attach your DVC UserSecrets (if pulling incumbent from S3).
 3. Run `.kaggle-build/<slug>/kernel_entry.py` in a cell and wait for `KAGGLE_TRAIN_DONE`.
-4. Download `/kaggle/working/<run_id>-eval.json` and `/kaggle/working/<run_id>-train-meta.json` into `examples/vn-groupchat-mvp/eval/`, then record the row via `python3 -m scripts.leaderboard record`.
+4. Download `/kaggle/working/<run_id>-eval.json` and `/kaggle/working/<run_id>-train-meta.json` into `<project>/eval/`, then record the row via `python3 -m scripts.leaderboard record`.
 
 ### 3. Kaggle T4 quota & limits
 - **Weekly GPU quota**: 30 hours / week across all T4 / P100 sessions (stop interactive Draft Sessions immediately after copying outputs).

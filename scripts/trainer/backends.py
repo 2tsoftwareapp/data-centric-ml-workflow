@@ -765,7 +765,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         msg = (
             f"Validation split ({val_path}) has only {len(val_records)} sample(s), "
             f"below min_val_samples={config.min_val_samples}. Pass --val pointing to a "
-            "large validation set (e.g. examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl) "
+            "large validation set (e.g. versions/v1.1.0/val.jsonl) "
             "before using validation loss or early stopping."
         )
         if config.strict_val:

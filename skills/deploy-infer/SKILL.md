@@ -11,7 +11,7 @@ After `skills/train-eval` returns `KEEP` for a model checkpoint and you want to 
 ## Implementation
 Core deployment and inference package: `scripts/deployer/` (pure Python stdlib, runnable as `python3 -m scripts.deployer <package|demo|benchmark>`).
 
-For the published Vietnamese MVP checkpoint, see the [v1.1.0-unsloth model card](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/MODEL_CARD.md) and the [GitHub release](https://github.com/2tsoftwareapp/data-centric-ml-workflow/releases/tag/v1.1.0-unsloth).
+For the published Vietnamese MVP checkpoint, see the `<project>/deploy/v1.1.0-unsloth/MODEL_CARD.md` (v1.1.0-unsloth model card) and the [GitHub release](https://github.com/2tsoftwareapp/data-centric-ml-workflow/releases/tag/v1.1.0-unsloth).
 
 ## CLI Usage
 
@@ -20,8 +20,8 @@ For the published Vietnamese MVP checkpoint, see the [v1.1.0-unsloth model card]
 ```bash
 python3 -m scripts.deployer package \
   --checkpoint <merged_hf_checkpoint_dir> \
-  --output-dir examples/vn-groupchat-mvp/deploy/v1.0.0 \
-  --eval-report examples/vn-groupchat-mvp/eval/v1.0.0-eval.json \
+  --output-dir <project>/deploy/v1.0.0 \
+  --eval-report <project>/eval/v1.0.0-eval.json \
   --model-name vn-groupchat-mvp \
   --quantization Q4_K_M
 ```
@@ -31,7 +31,7 @@ python3 -m scripts.deployer package \
 ```bash
 python3 -m scripts.deployer demo \
   --backend local \
-  --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline \
+  --checkpoint <project>/models/v1.0.0-baseline \
   --context "Nhóm đang bàn địa điểm ăn trưa gần công ty." \
   --question "Trưa nay ăn cơm tấm hay bún bò mọi người?" \
   --tone informal
@@ -42,9 +42,9 @@ python3 -m scripts.deployer demo \
 ```bash
 python3 -m scripts.deployer benchmark \
   --backend local \
-  --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline \
-  --input examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl \
-  --output examples/vn-groupchat-mvp/deploy/v1.0.0/latency_report.json \
+  --checkpoint <project>/models/v1.0.0-baseline \
+  --input <project>/versions/v1.0.0/test.jsonl \
+  --output <project>/deploy/v1.0.0/latency_report.json \
   --target-p95-ms 1500
 ```
 
@@ -54,15 +54,15 @@ End-to-end on a CPU-only host (Ubuntu, Intel(R) Xeon(R) Processor, 8 vCPU, 15.6 
 
 ```bash
 # 1. Pull the merged checkpoint + the adapter whose eval is the KEEP gate (FPT remote)
-dvc pull examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged examples/vn-groupchat-mvp/models/v1.1.0-unsloth
+dvc pull <project>/models/v1.1.0-unsloth-merged <project>/models/v1.1.0-unsloth
 # or, for the ready-made GGUF only:
-dvc pull examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc
+dvc pull <project>/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc
 
 # 2. KEEP-gated packaging + GGUF F16 -> Q4_K_M + `ollama create` (no --force needed:
 #    the adapter's checkpoint_meta.json names this merged dir)
-./infra/fptcloud/deploy_and_benchmark.sh \
-  --deploy-dir examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth \
-  --output examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/latency_report_ollama.json \
+<project>/infra/fptcloud/deploy_and_benchmark.sh \
+  --deploy-dir <project>/deploy/v1.1.0-unsloth \
+  --output <project>/deploy/v1.1.0-unsloth/latency_report_ollama.json \
   --limit 215 --skip-demo   # exits 2 at the p95 gate on this CPU host (see table below)
 
 # 3. Demo (Ollama server on OLLAMA_HOST, default 127.0.0.1:11434)
@@ -70,17 +70,17 @@ python3 -m scripts.deployer demo --backend ollama --model-name vn-groupchat-mvp 
   --context "An: Tối nay nhóm mình ăn gì đây mọi người? | Bình: Lẩu Thái đi, lâu rồi chưa ăn." \
   --question "Mấy giờ tập trung được?"
 python3 -m scripts.deployer demo --backend llama-cli \
-  --gguf examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --gguf <project>/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
   --tone formal --context "..." --question "..."
 
 # 4. Benchmark both backends on all 215 frozen test turns
 python3 -m scripts.deployer benchmark --backend ollama --model-name vn-groupchat-mvp \
-  --input examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl --limit 215 \
-  --output examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/latency_report_ollama.json --target-p95-ms 1500
+  --input <project>/versions/v1.1.0/test.jsonl --limit 215 \
+  --output <project>/deploy/v1.1.0-unsloth/latency_report_ollama.json --target-p95-ms 1500
 python3 -m scripts.deployer benchmark --backend llama-cli \
-  --gguf examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
-  --input examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl --limit 215 \
-  --output examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/latency_report_llama-cli.json --target-p95-ms 1500
+  --gguf <project>/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --input <project>/versions/v1.1.0/test.jsonl --limit 215 \
+  --output <project>/deploy/v1.1.0-unsloth/latency_report_llama-cli.json --target-p95-ms 1500
 ```
 
 Measured (215 turns, 1 warm-up excluded, `num_predict`/`-n` 128, temperature 0.4):
@@ -92,7 +92,7 @@ Measured (215 turns, 1 warm-up excluded, `num_predict`/`-n` 128, temperature 0.4
 
 Both rows above are CPU-only. On a Kaggle Tesla T4 (cloud GPU, 1 of 2 cards) Ollama reaches p50 304 ms / **p95 407 ms** / mean 308 ms / max 654 ms and passes the gate (`latency_report_ollama_t4.json`). Reproduce it by running `deploy/v1.1.0-unsloth/kaggle_t4_bench.py` as a cell in a Kaggle notebook with accelerator GPU T4, Internet on and the private dataset `truongdq/dcmw-v1-1-0-unsloth-gguf` attached (kernel `truongdq/dcmw-ollama-t4-bench`). If a "Save & Run All" run stays queued, run the cell in an interactive session; the report is then only in the cell output and `/kaggle/working`, not in a saved Kaggle version. A cold model load has taken over 80 s, longer than the benchmark's 30 s request timeout, so the script preloads the model; with the benchmark's own warm-up, two requests are unmeasured.
 
-GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`). Manual quality sample (24 turns, 3 tones): `examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md`.
+GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`). Manual quality sample (24 turns, 3 tones): `<project>/deploy/v1.1.0-unsloth/quality_sample.md`.
 
 `--backend ollama` / `--backend llama-cli` and `scripts.evaluator --infer-backend ollama` pass a fixed sampling seed (default 42), `temperature` 0.4 and `num_predict` 128. The seed is recorded in `latency_report.json`.
 
@@ -100,11 +100,11 @@ Evaluate the GGUF on the frozen test set without Unsloth/CUDA (writes a **new** 
 
 ```bash
 python3 -m scripts.evaluator \
-  --checkpoint examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --checkpoint <project>/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
   --infer-backend ollama --model-name vn-groupchat-mvp --seed 42 \
-  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
-  --baseline-checkpoint examples/vn-groupchat-mvp/models/v1.1.0-baseline \
-  --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json \
+  --test <project>/versions/v1.1.0/test.jsonl \
+  --baseline-checkpoint <project>/models/v1.1.0-baseline \
+  --output <project>/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json \
   --no-fail-on-discard
 ```
 
@@ -118,7 +118,7 @@ CI compares the published Modelfile and build metadata against the packaging cod
 On a host with DVC access and a running Ollama server, verify the file and run one turn from the repository root. Install the dev dependencies to read the DVC pointer on Linux or macOS.
 
 ```bash
-deploy=examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth
+deploy=<project>/deploy/v1.1.0-unsloth
 gguf="$deploy/vn-groupchat-mvp-Q4_K_M.gguf"
 dvc pull "$gguf.dvc" &&
   python3 -m scripts.check_gguf_checksum "$gguf.dvc" &&

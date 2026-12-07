@@ -20,9 +20,9 @@ Core cleaner package: `scripts/cleaner/` (pure Python stdlib, runnable as `pytho
 ## CLI Usage
 ```bash
 python3 -m scripts.cleaner \
-  --input examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl \
-  --output examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl \
-  --report examples/vn-groupchat-mvp/processed/processing_report.json \
+  --input <project>/raw/synthetic_vn_groupchat.jsonl \
+  --output <project>/processed/cleaned_vn_groupchat.jsonl \
+  --report <project>/processed/processing_report.json \
   --near-dedup-threshold 0.50
 ```
 

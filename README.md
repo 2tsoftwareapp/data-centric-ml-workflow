@@ -99,79 +99,53 @@ scripts/
   trainer/
   evaluator/
   deployer/
+  leaderboard.py
   run_e2e.py
-examples/
-  vn-groupchat-mvp/
+pyproject.toml
+tests/
 ```
 
-## Quickstart (End-to-End Verification)
-Run the entire pipeline from synthetic data generation through deployment benchmarking into a fresh directory (`scripts/run_e2e.py` reads smoke-test defaults from `params.yaml`; see Known limitations below for strict MVP settings):
+Concrete project datasets, DVC pipelines (`dvc.yaml` / `dvc.lock`), checkpoints, and infrastructure scripts live in downstream project repositories (e.g. private `2tsoftwareapp/vitext`) that install this repo as a package or git submodule.
+
+## Installation & Quickstart
+
+Install the framework package directly (editable or from Git):
 ```bash
-python3 -m scripts.run_e2e --work-dir /tmp/mvp-e2e-run1
+python3 -m pip install -e ".[dev]"
+# Or from a downstream project repository:
+python3 -m pip install "git+https://github.com/2tsoftwareapp/data-centric-ml-workflow.git"
 ```
 
-Or run the 2-version bridge flow (train `v(N)`, add a new scored batch as `v(N+1)` preserving the frozen test set, continue-train with replay from `params.yaml`, and evaluate pairwise win-rate `>= 55%` via `--baseline-checkpoint`):
+Run the self-contained end-to-end smoke test into a fresh temporary directory:
 ```bash
-python3 -m scripts.run_e2e --work-dir "$(mktemp -d /tmp/mvp-e2e-bridge.XXXXXX)" --bridge --count 150 --bridge-count 450
+python3 -m scripts.run_e2e --work-dir /tmp/dcmw-e2e-run1
 ```
 
-Or reproduce the full 7-stage DVC pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) from `params.yaml` and `dvc.yaml` (install DVC first if not already available):
+Or exercise the 2-version bridge flow (train `v(N)`, add a new scored batch as `v(N+1)` preserving the frozen test set, continue-train with replay, and evaluate pairwise win-rate `>= 55%` via `--baseline-checkpoint`):
 ```bash
-python3 -m pip install dvc
-dvc dag
-dvc repro
+python3 -m scripts.run_e2e --work-dir "$(mktemp -d /tmp/dcmw-e2e-bridge.XXXXXX)" --bridge --count 150 --bridge-count 450
 ```
 
-Install dev dependencies and run the full test suite:
+Run the framework test suite:
 ```bash
-python3 -m pip install -r requirements-dev.txt
 python3 -m pytest tests/ -v
 ```
 
-## Data & artifact workflow (DVC)
-Small, test-critical files (datasets, reports, deploy metadata) stay in Git. Large artifacts (model checkpoints such as `examples/vn-groupchat-mvp/models/v1.1.0-baseline`) are tracked by DVC with `cache: true` and stored in the remote configured in `.dvc/config` (default `localstore`, a persistent directory at `~/dvc-storage/data-centric-ml-workflow`, never `/tmp`).
+## Using in Downstream Projects (DVC & Project Root)
 
-```bash
-python3 -m pip install dvc
-dvc pull          # restore model checkpoints (requires a populated shared remote, see below)
-dvc repro         # re-run only stale stages
-dvc push          # upload new/updated artifacts, then commit dvc.lock
-```
+When installed in a downstream project repository (such as `2tsoftwareapp/vitext`), `scripts.common.paths.find_project_root()` resolves the active project root via `DCMW_PROJECT_ROOT` or by walking up from `cwd` for `dvc.yaml` / `params.yaml` (before `.git`). Each downstream project maintains its own `params.yaml`, `dvc.yaml`, `dvc.lock`, `.dvc/config`, and remote storage (S3 / GCS / FPT Object Storage).
 
-Baseline latency can vary by a few milliseconds between `dvc repro` runs. Use `dvc status` to check stage freshness. Latency jitter alone does not warrant committing updated reports or `dvc.lock`.
-
-The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. The published GGUF, LoRA adapter, and merged checkpoint are Git-ignored weights tracked by standalone DVC pointers. See the [v1.1.0-unsloth model card](examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/MODEL_CARD.md) for artifact paths and restore commands.
-
-Point the remote at shared storage instead (S3/GCS/SSH/S3-compatible) without editing the committed config:
-```bash
-dvc remote modify --local localstore url s3://your-bucket/data-centric-ml-workflow/dvc
-# For S3-compatible providers such as FPT Object Storage, also set endpointurl (or use infra/fptcloud/configure_dvc_remote.sh):
-dvc remote modify --local localstore endpointurl https://s3-han02.fptcloud.com
-```
-CI runs `dvc status --json | python3 -m scripts.check_dvc_lock` and fails when `dvc.lock` is stale; when the `DVC_REMOTE_URL` repository secret is set it also runs `dvc pull` against that remote (supporting `DVC_REMOTE_ENDPOINT_URL` and `DVC_REMOTE_REGION` for S3-compatible storage). See [infra/fptcloud/README.md](infra/fptcloud/README.md) for FPT Object Storage and CPU Ollama/GGUF host setup scripts.
-
-## MVP Milestones
-- [x] Scaffold skill folders + SKILL.md templates
-- [x] Implement core quality scoring framework (`scripts/scorer/`)
-- [x] Create first example (Vietnamese group-chat MVP under `examples/vn-groupchat-mvp/`)
-- [x] Set up data generator, cleaner, versioner/DVC, trainer, evaluation harness, and deployer (`scripts/`)
-- [x] End-to-end verification (`scripts/run_e2e.py`) and pytest CI (`.github/workflows/ci.yml`)
-
-### Known limitations
-
-- The TF-IDF baseline returns DISCARD on `v1.1.0` because its exact-duplicate rate is 3.72%. The Unsloth adapter passes the strict gate on T4.
-- Ollama serving p95 is 407 ms on a Kaggle T4 and 1,505 ms on the measured 8-vCPU Xeon host. The separate CPU frozen-test evaluation also exceeds the 1,500 ms gate.
-- Review generated replies for unsupported details and claims that a task has already been done. The evaluation uses synthetic prompts.
-
-### Follow-up roadmap
-
-Issues #19–#23 delivered the parameterized pipeline, dataset scale-up, shared DVC support, the first GPU fine-tune, and replay evaluation. Issue #24 closed after the T4 benchmark met the serving target. CPU-only latency remains above the target. See the [open issues](https://github.com/2tsoftwareapp/data-centric-ml-workflow/issues) for dataset, judge, and deployment checks in progress.
+## Framework Milestones
+- [x] Reusable agent skills under `skills/`
+- [x] Installable CLI pipeline stages (`generator`, `cleaner`, `scorer`, `versioner`, `trainer`, `evaluator`, `deployer`, `leaderboard`)
+- [x] End-to-end verification (`scripts/run_e2e.py`) and wheel + pytest CI (`.github/workflows/ci.yml`)
+- [x] Downstream project separation (`2tsoftwareapp/vitext` consumes this framework as a dependency/submodule)
 
 ## Tech Stack
-- Data versioning: DVC + Git
+- Data versioning: DVC + Git (configured per downstream project)
 - Training: Unsloth, TRL, PEFT
 - Inference: llama.cpp, Ollama, GGUF
 - Orchestration: Agent skills (pstack + custom skills)
 
 ---
-General-purpose data-centric ML workflow tool.
+General-purpose data-centric ML workflow framework.
