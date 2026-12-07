@@ -88,6 +88,7 @@ def test_dvc_yaml_stages_and_params_consistent_with_params_yaml() -> None:
         "train",
         "evaluate",
         "deploy",
+        "version_split_grounding_v120",
     ]
     assert list(stages.keys()) == expected_stages
 

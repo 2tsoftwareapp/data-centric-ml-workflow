@@ -200,3 +200,23 @@ stages:
     metrics:
       - examples/vn-groupchat-mvp/deploy/v${data.version}/latency_report.json:
           cache: false
+
+  version_split_grounding_v120:
+    cmd: >-
+      python3 -m scripts.versioner
+      --input examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
+      --output-dir examples/vn-groupchat-mvp/versions/v1.2.0
+      --version 1.2.0
+      --frozen-test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
+      --changelog examples/vn-groupchat-mvp/CHANGELOG.md
+      --seed 42
+      --idempotent
+      --note "Curated grounding and tone batch, score at least 0.85; prior examples supplied by replay"
+    deps:
+      - scripts/versioner
+      - examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
+      - examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
+    outs:
+      - examples/vn-groupchat-mvp/versions/v1.2.0:
+          cache: false
+          persist: true

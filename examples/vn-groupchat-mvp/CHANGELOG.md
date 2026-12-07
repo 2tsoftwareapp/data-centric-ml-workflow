@@ -37,3 +37,19 @@
 - **DVC** (FPT Object Storage remote `s3://dcmw-dvc/data-centric-ml-workflow/dvc`, `dvc push` verified, fresh-clone `dvc pull` md5s match): LoRA adapter `models/v1.1.0-unsloth` (includes `checkpoint_meta.json`; md5 `3fb27a3dc2a5c883e436bbbdce9648fb.dir`, 8 files, 86,398,338 B) and merged 16-bit checkpoint `models/v1.1.0-unsloth-merged` (md5 `c9671118c43e7f8dd61a62c8f0cc9f31.dir`, 6 files, 3,098,900,863 B).
 - **Deploy (`v1.1.0-unsloth`, #24)**: merged checkpoint → GGUF F16 → `Q4_K_M` (llama.cpp `b5092`, 986 MB, md5 `e1be072ff9b6447c39aa8e2874350e7b`, DVC `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`), Ollama `0.40.21`. CPU-only (8 vCPU Xeon, 15.6 GB RAM), 215 frozen test turns: Ollama p50 `995ms` / p95 `1505ms`, llama-cli p50 `2027ms` / p95 `3173ms`; latency gate `< 1500ms` not met on this host. Manual 24-turn quality sample in `deploy/v1.1.0-unsloth/quality_sample.md`. Frozen-test eval of the GGUF via Ollama (seed 42, one unmeasured warm-up, verified against the canonical `versions/v1.1.0/manifest.json` test SHA, `eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json`): quality `0.9101`, token-F1 `0.3858`, empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`) vs baseline; `DISCARD` only because CPU p95 `1653ms` >= `1500ms` (was `1782ms` cold). Baseline `deploy/v1.1.0` manifest `code_version` regenerated from a clean tree at `3e3b404`. A Kaggle Tesla T4 Ollama benchmark was submitted (`truongdq/dcmw-ollama-t4-latency-benchmark`) but stayed queued, so at that point only the CPU reports were recorded (superseded by the T4 latency entry below).
 - **T4 latency (`v1.1.0-unsloth`, #24/#36)**: cloud GPU, not local hardware. Kaggle Tesla T4 (1 of 2 GPUs, `ollama ps` 100% GPU), Ollama `0.40.21`, same GGUF md5, code `dcc7225`, 215 frozen test turns, seed 42, preload plus one warm-up unmeasured: p50 `304ms` / p95 `407ms`, gate `< 1500ms` **passed** (`deploy/v1.1.0-unsloth/latency_report_ollama_t4.json`). Kernel `truongdq/dcmw-ollama-t4-bench` (the slug named above was wrong); run interactively because committed versions stayed queued. The report was copied from the cell output. Decision: `KEEP` the `Q4_K_M` GGUF for GPU serving on latency; its frozen-test eval was not re-run on T4, so that report still reads `DISCARD` from CPU p95.
+
+## v1.2.0
+
+- **Note**: Curated grounding and tone batch, score at least 0.85; prior examples supplied by replay
+- **Source**: `examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl` (sha256: `212d3de28cb2a17f8015d08e6cb14d938822e4c6cb7ff2c6dc308755fe96463c`)
+- **Stratify by**: `tone` | **Seed**: `42`
+- **Frozen test preserved**: `yes`
+- **Counts**: total=242, train=21, val=6, test=215
+- **Split SHA-256**:
+  - `train.jsonl`: `52a33c719023239895daa9944211597ffea58e6c755cc0efa5a6f7ebbcfdd093`
+  - `val.jsonl`: `4053a8c1391bde301255a40956629e3e2b3073e25d0389734539fa9e720e5673`
+  - `test.jsonl`: `95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a`
+- **Tone distribution**:
+  - `train`: formal=7, informal=7, teencode=7
+  - `val`: formal=2, informal=2, teencode=2
+  - `test`: formal=69, informal=75, teencode=71

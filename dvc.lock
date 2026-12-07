@@ -289,3 +289,32 @@ stages:
       hash: md5
       md5: cb61b52e64c21da75d1a5f68e89bee82
       size: 484
+  version_split_grounding_v120:
+    cmd: >-
+      python3 -m scripts.versioner --input
+      examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
+      --output-dir examples/vn-groupchat-mvp/versions/v1.2.0 --version 1.2.0
+      --frozen-test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
+      --changelog examples/vn-groupchat-mvp/CHANGELOG.md --seed 42 --idempotent
+      --note "Curated grounding and tone batch, score at least 0.85; prior
+      examples supplied by replay"
+    deps:
+    - path: examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
+      hash: md5
+      md5: e6757d5b660033940a189a2469741d7b
+      size: 16242
+    - path: examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
+      hash: md5
+      md5: 05b2864e1650bd7ef06bbaa0e38fde03
+      size: 228605
+    - path: scripts/versioner
+      hash: md5
+      md5: 28c63e6d41cc4cbf1cba1d3c0e3b62db.dir
+      size: 23664
+      nfiles: 6
+    outs:
+    - path: examples/vn-groupchat-mvp/versions/v1.2.0
+      hash: md5
+      md5: 073dfcbe4e310c0ba99b1e00a430bc3e.dir
+      size: 245840
+      nfiles: 4

@@ -1,0 +1,37 @@
+{
+  "version": "1.2.0",
+  "source_path": "examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl",
+  "source_sha256": "212d3de28cb2a17f8015d08e6cb14d938822e4c6cb7ff2c6dc308755fe96463c",
+  "seed": 42,
+  "stratify_by": "tone",
+  "frozen_test_preserved": true,
+  "counts": {
+    "train": 21,
+    "val": 6,
+    "test": 215,
+    "total": 242
+  },
+  "split_sha256": {
+    "train": "52a33c719023239895daa9944211597ffea58e6c755cc0efa5a6f7ebbcfdd093",
+    "val": "4053a8c1391bde301255a40956629e3e2b3073e25d0389734539fa9e720e5673",
+    "test": "95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a"
+  },
+  "tone_distribution": {
+    "train": {
+      "formal": 7,
+      "informal": 7,
+      "teencode": 7
+    },
+    "val": {
+      "formal": 2,
+      "informal": 2,
+      "teencode": 2
+    },
+    "test": {
+      "formal": 69,
+      "informal": 75,
+      "teencode": 71
+    }
+  },
+  "note": "Curated grounding and tone batch, score at least 0.85; prior examples supplied by replay"
+}
