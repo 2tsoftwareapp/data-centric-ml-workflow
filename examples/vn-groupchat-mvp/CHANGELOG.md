@@ -40,7 +40,7 @@
 
 ## v1.2.0
 
-- **Note**: Curated grounding and tone batch, score at least 0.85; prior examples supplied by replay
+- **Note**: Curated 27-turn grounding/tone delta batch (threshold 0.85); continue-train with `train_gpu_v120.replay_ratio=1.0` (21 new + 21 replay = 42 effective turns). **Nominal val split:** `val.jsonl` has 6 turns (2/tone) for pipeline sanity only, not for early stopping. **Test-informed curation:** scenarios target failure modes observed on `v1.1.0/test.jsonl` (zero shared IDs/prompts, max token Jaccard similarity <= 0.14); pair frozen-test eval with an external held-out check on future iterations.
 - **Source**: `examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl` (sha256: `212d3de28cb2a17f8015d08e6cb14d938822e4c6cb7ff2c6dc308755fe96463c`)
 - **Stratify by**: `tone` | **Seed**: `42`
 - **Frozen test preserved**: `yes`

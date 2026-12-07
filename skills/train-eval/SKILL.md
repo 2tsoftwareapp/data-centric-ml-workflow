@@ -109,3 +109,7 @@ If any gate fails, the decision is `DISCARD` with concrete failure reasons, and 
 ## Output
 - Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`)
 - Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `frozen_test_source`, `metrics`, optional `bridge`, and `promotion` decision)
+
+## Continue-training the curated v1.2.0 batch
+
+Use the [v1.2.0 snapshot](../../examples/vn-groupchat-mvp/versions/v1.2.0/manifest.json) on a CUDA host with the `train_gpu_v120` settings in `params.yaml`. Pass the published `v1.1.0-unsloth` adapter to both `--previous-checkpoint` and `--baseline-checkpoint`. Because `v1.2.0` is a 21-turn training delta batch, use `train_gpu_v120.replay_ratio` (`1.0`, yielding `21` replay rows from `v1.1.0-unsloth/replay_buffer.jsonl` for `42` effective rows) rather than `0.10` (`2` replay rows). Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-only and should not be used for early stopping; evaluate both checkpoints on frozen `versions/v1.1.0/test.jsonl` and record the result in the dataset changelog. Review the before/after examples against [ERROR_ANALYSIS.md](../../examples/vn-groupchat-mvp/scored/ERROR_ANALYSIS.md) and [v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json](../../examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json) before promoting.

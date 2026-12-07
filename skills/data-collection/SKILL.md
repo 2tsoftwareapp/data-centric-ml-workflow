@@ -39,6 +39,8 @@ python3 -m scripts.generator \
 4. Confirm every record passes `validate_record` (non-empty required fields, allowed `tone`, reply length `4` to `300` chars).
 5. Save raw data under `examples/<project>/raw/` with provenance metadata and pass it to `skills/data-process`.
 
+For the MVP grounding batch, read the [error analysis](../../examples/vn-groupchat-mvp/scored/ERROR_ANALYSIS.md) before curating examples. Use the held-out cases to identify error patterns, then write new scenarios with distinct prompts and IDs. Run the cleaner and scorer before versioning, and leave the frozen test unchanged.
+
 ## Rules
 - Never include real PII without explicit anonymization.
 - Record `source` on every generated or collected batch.

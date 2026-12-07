@@ -15,7 +15,7 @@ The [seeded GGUF evaluation](../eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json
 
 ## Seeded loss and tie review
 
-Reran the published GGUF on an Apple Silicon host with Ollama 0.40.21, temperature 0.4, num_predict 128, and seed 42 against a TF-IDF baseline regenerated from v1.1.0. The GGUF MD5 matched DVC (`e1be072ff9b6447c39aa8e2874350e7b`) and the served blob SHA-256 matched the local file. The frozen test matched `95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a`. This host produced 144 wins, 52 losses and 19 ties (71.40%). The historical FPT CPU report gives 143/50/22 and does not contain turn IDs, so the labels below apply to the reproduced Mac cohort.
+Reran the published GGUF on an Apple Silicon host with Ollama 0.40.21, temperature 0.4, num_predict 128, and seed 42 against a TF-IDF baseline regenerated from v1.1.0 ([per-turn pairwise report](../eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json)). The GGUF MD5 matched DVC (`e1be072ff9b6447c39aa8e2874350e7b`) and the served blob SHA-256 matched the local file. The frozen test matched `95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a`. This host produced 144 wins, 52 losses and 19 ties (71.40%). The historical FPT CPU report gives 143/50/22 and does not contain turn IDs, so the labels below apply to the reproduced Mac cohort and can be audited turn-by-turn against the committed pairwise JSON.
 
 One primary label per heuristic loss is listed below. Word overlap can favor the baseline even when it answers a different question. For example, `gc-0179` answers the request to help with drinks and fruit, while the higher-scoring baseline offers to write a card. Keep these cases separate from grounded defects when curating data.
 
@@ -48,24 +48,19 @@ In the older 24-turn sample, `gc-0469` invents a street address. The seeded repl
 
 ## Candidate data
 
-The [curated batch](../raw/curated_grounding_v1.2.0.jsonl) contains 27 synthetic turns across three tones. The replies address the request, preserve unknown details, and tie confirmations to facts in the context. Teencode examples use common abbreviations in otherwise legible replies. The batch uses new scenarios and IDs. The frozen-set prompts and replies remain evaluation material.
+The [curated batch](../raw/curated_grounding_v1.2.0.jsonl) contains 27 synthetic turns across three tones. The replies address the request, preserve unknown details, and tie confirmations to facts in the context. Teencode examples use common abbreviations in otherwise legible replies. The batch uses new scenarios and IDs; the frozen-set prompts and replies remain evaluation material. Because this batch was curated after inspecting frozen-test failure modes (test-informed curation), scenarios were checked for novelty (zero shared IDs or questions; max token Jaccard similarity <= 0.14 vs. frozen test), and subsequent iterations should pair frozen-test eval with an external held-out check.
 
-Build the scored batch and versioned snapshot from the repository root.
+Build the scored batch and versioned snapshot from the repository root via DVC:
 
 ```bash
-mvp=examples/vn-groupchat-mvp
-work=$(mktemp -d)
-python3 -m scripts.cleaner   --input "$mvp/raw/curated_grounding_v1.2.0.jsonl"   --output "$work/cleaned.jsonl" --report "$work/processing.json"
-python3 -m scripts.scorer   --input "$work/cleaned.jsonl" --output "$work/kept.jsonl"   --report "$work/quality.json" --threshold 0.85
-cmp "$work/kept.jsonl" "$mvp/scored/curated_grounding_v1.2.0.jsonl"
-dvc repro version_split_grounding_v120
-cmp "$mvp/versions/v1.2.0/test.jsonl" "$mvp/versions/v1.1.0/test.jsonl"
+dvc repro clean_score_grounding_v120 version_split_grounding_v120
+cmp examples/vn-groupchat-mvp/versions/v1.2.0/test.jsonl examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
 ```
 
-All 27 turns passed cleaning and the 0.85 quality threshold. The snapshot has 21 new training turns, 6 validation turns and the unchanged 215-turn test set. Older training records enter through replay. The snapshot's `test.jsonl` is byte-identical to v1.1.0.
+All 27 turns passed cleaning and the `${data.threshold}` (`0.85`) quality threshold. The snapshot has 21 new training turns, 6 nominal validation turns (2 per tone — sanity-only, too small for meaningful validation loss or early stopping), and the unchanged 215-turn frozen test set (`test.jsonl` is byte-identical to v1.1.0).
 
 ## Continue-training decision
 
-On a CUDA host, pull the `v1.1.0-unsloth` adapter from DVC and use it as both the trainer's `--previous-checkpoint` and evaluator's `--baseline-checkpoint`. Read `train_gpu.replay_ratio` from `params.yaml`. Check that the previous checkpoint provides its replay buffer and the new training metadata reports a nonzero replay count.
+On a CUDA host, pull the `v1.1.0-unsloth` adapter from DVC and use it as both the trainer's `--previous-checkpoint` and evaluator's `--baseline-checkpoint`. Read the `train_gpu_v120` settings from `params.yaml`: because `v1.2.0` has 21 training turns, `train_gpu_v120.replay_ratio` is set to `1.0` (`round(21 * 1.0) = 21` replay turns drawn from `v1.1.0-unsloth/replay_buffer.jsonl`, for `42` effective turns in a 1:1 new:replay mix, rather than `0.10` which would draw only `2` replay turns). Check that the previous checkpoint provides its replay buffer and the new training metadata reports `replay_samples == 21`. Because `versions/v1.2.0/val.jsonl` is nominal (6 turns), pair with `versions/v1.1.0/val.jsonl` if tracking validation loss during training, or evaluate directly on the frozen v1.1.0 test set.
 
-Evaluate on the original v1.1.0 test file. Require a bridge win rate of at least 55%, passing evaluator guardrails, and a before/after review of false confirmations and teencode. Record the result and its evidence in the dataset changelog. Upload the adapter and merged checkpoint to the shared DVC remote only after KEEP.
+Evaluate on the original v1.1.0 test file. Require a bridge win rate of at least 55%, passing evaluator guardrails, and a before/after review of false confirmations and teencode against the committed [Mac pairwise baseline](../eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json). Record the result and its evidence in the dataset changelog. Upload the adapter and merged checkpoint to the shared DVC remote only after KEEP.

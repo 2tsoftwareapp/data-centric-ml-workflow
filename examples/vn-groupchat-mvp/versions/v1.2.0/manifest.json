@@ -33,5 +33,5 @@
       "teencode": 71
     }
   },
-  "note": "Curated grounding and tone batch, score at least 0.85; prior examples supplied by replay"
+  "note": "Curated 27-turn grounding/tone delta batch (threshold 0.85); continue-train with train_gpu_v120.replay_ratio=1.0 (21 new + 21 replay = 42 effective turns)"
 }

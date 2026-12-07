@@ -1,0 +1,2221 @@
+{
+  "checkpoint_dir": "/tmp/dcml-private/vn-groupchat-mvp-Q4_K_M.gguf",
+  "test_path": "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl",
+  "test_sha256": "95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a",
+  "frozen_test_verified": true,
+  "frozen_test_source": "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json",
+  "metrics": {
+    "num_samples": 215,
+    "mean_quality_score": 0.9116,
+    "mean_token_f1": 0.3872,
+    "dimension_means": {
+      "relevance": 0.8348,
+      "completeness": 0.9967,
+      "uniqueness": 0.8511,
+      "style": 1.0
+    },
+    "empty_rate": 0.0,
+    "off_topic_rate": 0.0,
+    "dup_rate": 0.0,
+    "latency_p50_ms": 665.9324,
+    "latency_p95_ms": 987.3629
+  },
+  "bridge": {
+    "baseline_checkpoint_dir": "/tmp/dcml-private/baseline",
+    "baseline_metrics": {
+      "num_samples": 215,
+      "mean_quality_score": 0.8632,
+      "mean_token_f1": 0.3236,
+      "dimension_means": {
+        "relevance": 0.7463,
+        "completeness": 1.0,
+        "uniqueness": 0.7597,
+        "style": 1.0
+      },
+      "empty_rate": 0.0,
+      "off_topic_rate": 0.0,
+      "dup_rate": 0.0372,
+      "latency_p50_ms": 6.9481,
+      "latency_p95_ms": 10.8354
+    },
+    "candidate_wins": 144,
+    "baseline_wins": 52,
+    "ties": 19,
+    "candidate_win_rate": 0.714,
+    "baseline_win_rate": 0.286,
+    "tie_rate": 0.0884,
+    "quality_delta": 0.0484,
+    "token_f1_delta": 0.0635
+  },
+  "promotion": {
+    "decision": "KEEP",
+    "reasons": [
+      "Passed latency (987.36ms < 1500.00ms), guardrails, quality floor (0.9116 >= 0.6500), and bridge win-rate (0.7140 >= 0.5500)"
+    ]
+  },
+  "pairwise_details": [
+    {
+      "index": 1,
+      "id": "gc-1896",
+      "context": "Quân: Cuối tuần này ghé mừng nhà phố mới ở Phú Nhuận lúc 18h00 thứ Bảy nhé mọi người. | Lan: Chủ nhà đang tính làm bò nhúng giấm cuốn bánh tráng kèm trà hoa cúc lạnh cho ấm cúng. | Phúc: Cả nhóm góp chung mua ấm đun siêu tốc tặng tân gia cho thiết thực nha. | Linh: Mình tới sớm khoảng 20 phút để phụ mang trái cây tráng miệng luôn. | Huy: Ai đi chung xe từ khu trung tâm thì nhắn trước để khỏi kẹt giờ 18h00 thứ Bảy.",
+      "question": "Ngoài bò nhúng giấm cuốn bánh tráng với trà hoa cúc lạnh thì nhóm có cần mang thêm gì tới nhà phố mới ở Phú Nhuận không?",
+      "tone": "informal",
+      "candidate_reply": "Mình góp phần bò nhúng giấm cuốn bánh tráng cùng trà hoa cúc lạnh cho cả nhà ạ.",
+      "baseline_reply": "Chốt tặng khay trà gỗ cho căn hộ bên Thảo Điền đi, món đó dùng hằng ngày rất hợp mà cả nhóm chia ra cũng nhẹ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 2,
+      "id": "gc-0438",
+      "context": "Hà: Mình vừa tổng hợp xong hóa đơn tiệc nướng cuối tuần, làm tròn cho dễ chuyển nhé cả nhà. | Mai: Tính ra mỗi người khoảng 145 nghìn, mọi người gửi bằng chuyển cùng nội dung tên món giúp mình. | Thảo: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Tú: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Linh: Mọi người cứ chuyển trước 17h hôm nay cũng được, không cần vội đâu.",
+      "question": "Ai chuyển khoản tiền tiệc nướng cuối tuần 145 nghìn xong thì nhắn nhẹ để mình đánh dấu nha?",
+      "tone": "informal",
+      "candidate_reply": "Mình vừa gửi 145 nghìn tiền tiệc nướng cuối tuần qua chuyển cùng nội dung tên món rồi nhé.",
+      "baseline_reply": "Mình vừa gửi 145 nghìn tiền tiệc nướng cuối tuần qua ví điện tử rồi nhé, bạn kiểm tra giúp mình nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 3,
+      "id": "gc-1751",
+      "context": "Minh: Mình cũng mới gặp lỗi tương tự trên mạng Wi-Fi văn phòng hôm qua luôn. | Tú: Bạn thử cách kiểm tra lại quyền truy cập tài khoản trước xem có hết trục trặc khi tải cấu hình mới không nhé. | Đức: Nếu vẫn chưa ổn thì gửi phiếu qua nhóm hạ tầng hệ thống để họ kiểm tra từ xa giúp. | Lan: Mình vừa nhắn nhóm hạ tầng hệ thống, họ báo đang kiểm tra và sẽ phản hồi vào đầu giờ chiều. | Huy: Ai xử lý xong lỗi mạng Wi-Fi văn phòng rồi thì ghi lại cách sửa cho cả nhóm đỡ mất công tìm.",
+      "question": "Mình thử kiểm tra lại quyền truy cập tài khoản rồi mà mạng Wi-Fi văn phòng vẫn trục trặc khi tải cấu hình mới, nên liên hệ nhóm hạ tầng hệ thống ngay không?",
+      "tone": "informal",
+      "candidate_reply": "Mình vừa kiểm tra lại quyền truy cập tài khoản cho mạng Wi-Fi văn phòng rồi, lỗi trục trặc khi tải cấu hình mới đã hết.",
+      "baseline_reply": "Hôm qua mình cũng bị lỗi trục trặc khi tải cấu hình mới trên cổng truy cập kho code, làm theo bước kiểm tra lại quyền truy cập tài khoản rồi khởi động lại là hết ngay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 4,
+      "id": "gc-0698",
+      "context": "Lan: Mục tiêu tháng này là giảm đau lưng do ngồi nhiều nên cố gắng đừng bỏ buổi nào nha. | Nam: Mọi người nhớ mang theo đồng hồ đo nhịp tim để tập cho thoải mái và đúng kỹ thuật. | Trang: Hôm trước tập xong mình chịu khó bắt đầu với tốc độ nhẹ nên sáng hôm sau không bị đau cơ. | Vy: Ai mới bắt đầu chạy bộ 5km thì đi chung tốc độ nhẹ với mình, không lo bị hụt hơi đâu. | Khoa: Tầm 7h00 sáng Chủ nhật tập trung ngay cổng sân vận động quận 10 rồi khởi động chung 5 phút nhé.",
+      "question": "Mình thống nhất gặp nhau lúc 7h00 sáng Chủ nhật ở sân vận động quận 10 và dành ít phút bắt đầu với tốc độ nhẹ trước khi vào bài chính nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em sẽ chuẩn bị đồng hồ đo nhịp tim và phụ trang điểm cho buổi chạy bộ 5km ạ.",
+      "baseline_reply": "Em thấy duy trì chạy bộ 5km vào khung 7h00 sáng cuối tuần rất tốt để giữ nhịp độ đều trong tháng này, em sẽ cố gắng đi đầy đủ ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 5,
+      "id": "gc-0799",
+      "context": "Hà: Mình vừa mở ứng dụng thấy suất 20h00 tối thứ Bảy ở rạp lớn đầu đường vẫn còn dãy ghế đôi phía trên. | Thảo: Xem xong phim hoạt hình gia đình cả nhóm ghé quán trà chanh ngồi nói chuyện nữa là đẹp bài luôn. | Tú: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Trang: Suất 20h00 tối thứ Bảy đi từ công ty sang rạp lớn đầu đường ăn nhẹ chút rồi vào rạp là vừa. | Mai: Mình mua luôn bắp nước combo chia nhau cho đỡ tốn.",
+      "question": "Mình chọn dãy ghế đôi phía trên cho suất phim hoạt hình gia đình lúc 20h00 tối thứ Bảy tại rạp lớn đầu đường nhé mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Phim hoạt hình gia đình ở rạp lớn đầu đường vẫn còn dãy ghế đôi phía trên, đi từ công ty sang rạp lớn đầu đường ăn nhẹ chút rồi vào rạp là vừa.",
+      "baseline_reply": "Mình chốt kèo phim hành động mới lúc 20h00 tối thứ Sáu, lát tan làm mình qua rạp lớn đầu đường sớm mua bắp nước trước.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 6,
+      "id": "gc-0755",
+      "context": "Lan: Mình định đặt cà phê hạt rang mộc bên tiệm đặc sản uy tín, đang có ưu đãi miễn phí giao hàng toàn bộ đơn nè mọi người. | Huy: Hôm trước mình mua thử ở tiệm đặc sản uy tín thấy cà phê hạt rang mộc mới và thơm lắm. | Khoa: Ai mua chung thì chốt trước 15h00 chiều nay để mình gom đủ số lượng hưởng miễn phí giao hàng toàn bộ đơn. | Yến: Mình đăng ký trước 3 hũ nhỏ, tiện thì mọi người cứ chuyển khoản sau khi nhận hàng cho dễ theo dõi.",
+      "question": "Anh chị có nhu cầu đặt chung cà phê hạt rang mộc tại tiệm đặc sản uy tín để hưởng ưu đãi miễn phí giao hàng toàn bộ đơn thì báo em trước 15h00 chiều nay nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn anh chị đã chia sẻ ưu đãi miễn phí giao hàng toàn bộ đơn của tiệm đặc sản uy tín, em sẽ cập nhật lịch hẹn 15h00 chiều nay nhé ạ.",
+      "baseline_reply": "Em đăng ký 3 hũ nhỏ bánh tráng trộn đặc sản nha anh chị, hàng từ cửa hàng hữu cơ quận 2 về tới pantry thì báo em xuống lấy ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 7,
+      "id": "gc-0064",
+      "context": "Trang: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Đức: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Vy: Mọi người cứ chuyển lúc rảnh trong ngày cũng được, không cần vội đâu. | Linh: Cảm ơn cả nhà đã nhiệt tình hưởng ứng kèo trà sữa chiều nay nhé.",
+      "question": "Em đã gửi ảnh hóa đơn trà sữa chiều nay (đã chụp hóa đơn gửi nhóm), anh chị chuyển xong báo giúp em để em ghi nhận ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận đã chuyển khoản trà sữa chiều nay (đã chụp hóa đơn gửi nhóm) ), anh chị kiểm tra giúp em vs ạ.",
+      "baseline_reply": "Dạ em xác nhận đã chuyển 180 nghìn cho thuê sân cầu lông tuần này qua gửi tiền mặt ở bàn, cảm ơn mọi người đã ứng trước ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 8,
+      "id": "gc-0643",
+      "context": "Nam: Phòng mình cần hoàn tất phần chuẩn bị tiết mục văn nghệ ngắn trước 16h00 hôm nay để gửi hành chính tổng hợp. | Quân: Ai có yêu cầu riêng về phòng nghỉ hay ăn uống thì nhắn sớm trước 16h00 hôm nay. | Hà: Mọi người thấy lịch trình ở khu sinh thái Hồ Tràm kết hợp đêm gala dinner và văn nghệ có hợp lý không? | Thảo: Cố gắng đi đầy đủ cho vui nhé, mỗi năm mới có một chuyến đi chung thế này.",
+      "question": "Lịch trình khu sinh thái Hồ Tràm đợt này có đêm gala dinner và văn nghệ, mọi người thấy cần chuẩn bị thêm gì không?",
+      "tone": "informal",
+      "candidate_reply": "Phòng mình chuẩn bị xong trước 16h00 hôm nay, mọi người cứ chuẩn bị cho buổi tối gala dinner và văn nghệ nha.",
+      "baseline_reply": "Chuyến trọn 2 ngày thứ Bảy và Chủ nhật ở bãi biển Nha Trang quá hợp lý, ai chưa điền chốt danh sách chia phòng thì tranh thủ làm trước 16h00 thứ Tư này nhé.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 9,
+      "id": "gc-0046",
+      "context": "Huy: Mình đang thèm bún chả, mà ai không hợp thì gọi thêm bánh cuốn nóng cũng tiện. | Quân: Nếu gom đơn đặt chung một lần thì báo sớm để mình chốt số lượng người.",
+      "question": "Tầm 12h20 đi khu ẩm thực tầng trệt ăn bún chả đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt bún chả nay đi, đúng 12h20 mik qua khu ẩm thực tầng trệt ăn bún chả.",
+      "baseline_reply": "Đợi mik xong việc tầm 12h20 r đi quán quen bên đường ăn cơm gà xối mỡ, nhớ gọi thêm trứng ốp la giùm mik.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 10,
+      "id": "gc-0111",
+      "context": "Ngọc: Nhắc nhẹ cả team chiều nay có họp review sprint về giao diện giỏ hàng lúc 15h00 nhé. | Minh: Mình đã đặt kênh họp trực tuyến rồi, mọi người nhớ mang theo laptop để xem ghi chú cuộc họp. | Hà: Phần giao diện giỏ hàng còn vài câu hỏi cần kiểm tra lại các điểm nghẽn trước khi chốt lịch. | Lan: Mình vừa cập nhật ghi chú cuộc họp để lúc 15h00 vào việc luôn cho gọn.",
+      "question": "Chốt lịch họp review sprint cho giao diện giỏ hàng tại kênh họp trực tuyến lúc 15h00 nhé cả nhóm?",
+      "tone": "informal",
+      "candidate_reply": "Mình vừa cập nhật ghi chú cuộc họp cho giao diện giỏ hàng rồi nhé.",
+      "baseline_reply": "Mình kịp lúc 15h00, đang hoàn thiện slide demo ngắn cho phần luồng thanh toán mới rồi mang sang kênh họp trực tuyến.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 11,
+      "id": "gc-1332",
+      "context": "Bình: Mình đang tìm mua màn hình rời 27 inch tầm 3 triệu rưỡi ở cửa hàng phụ kiện quận 1 mà phân vân mấy mẫu. | Nam: Hôm trước mình nâng cấp màn hình rời 27 inch xong thấy đỡ mỏi lưng khi ngồi lâu hẳn luôn. | Minh: Nhớ kê thêm đệm cổ tay nữa thì ngồi làm việc cả ngày mới thoải mái. | Yến: Nếu ngày mai rảnh thì mình đi chung qua cửa hàng phụ kiện quận 1 xem thử thực tế. | Vy: Ai dùng màn hình rời 27 inch rồi cho mình xin nhận xét xem tầm 3 triệu rưỡi có đáng mua không.",
+      "question": "Tầm 3 triệu rưỡi mua màn hình rời 27 inch ở cửa hàng phụ kiện quận 1 để đỡ mỏi lưng khi ngồi lâu có ổn không mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Cứ chọn màn hình rời 27 inch ở cửa hàng phụ kiện quận 1 để đỡ mỏi lưng khi ngồi lâu là vừa rồi.",
+      "baseline_reply": "Lịch thứ Hai tuần sau mình rảnh đó, đi chung qua cửa hàng công nghệ gần nhà xem màn hình rời 27 inch rồi tiện hỏi thêm phụ kiện luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 12,
+      "id": "gc-0436",
+      "context": "Trang: Ngân sách tầm 800 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Yến: Mình dự định tổ chức bất ngờ ngắn gọn ở khu pantry tầng 4 lúc 16h00 chiều nay. | Tú: Cần thêm người phụ ghé cửa hàng gói quà để mọi thứ chuẩn bị kịp trước 16h00 chiều nay. | Minh: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Khoa biết trước mất vui.",
+      "question": "Em xin phép chốt quà chậu cây để bàn làm việc cho anh Khoa và thu quỹ chia đều nhé mọi người?",
+      "tone": "formal",
+      "candidate_reply": "Anh chị chốt quà chậu cây để bàn làm việc cho anh Khoa rồi em thu quỹ chia đều nhé.",
+      "baseline_reply": "Ngân sách 800 nghìn cho bình giữ nhiệt khắc tên là vừa vặn rồi ạ, em sẽ có mặt ở góc bàn làm việc của nhóm sớm lúc 16h00 chiều thứ Sáu để phụ sắp xếp.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 13,
+      "id": "gc-1209",
+      "context": "Huy: Tối nay có kèo chạy bộ công viên ở sân cầu lông khu C lúc 18h30 tối nay, ai tham gia không? | Minh: Mình đánh nhẹ nhàng giải trí, nên mọi người đăng ký sớm để chia cặp cho đều.",
+      "question": "Kèo chạy bộ công viên ở sân cầu lông khu C lúc 18h30 tối nay có ai tham gia thêm không?",
+      "tone": "informal",
+      "candidate_reply": "Kèo chạy bộ công viên ở sân cầu lông khu C rất vui, bạn đăng ký sớm cho mình thêm chia sẻ.",
+      "baseline_reply": "Mình mới soạn sẵn đồ bơi lội rồi, tầm 18h30 tối nay gặp mọi người ở cổng sân cầu lông khu C nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 14,
+      "id": "gc-0599",
+      "context": "Hà: Lúc 15h00 chiều nay nhóm mình cần dùng máy chiếu phòng họp để làm việc với khách hàng. | Ngọc: Mình vừa xem qua thì chắc phải gửi yêu cầu trên cổng nội bộ mới kịp tiến độ. | Đức: Không biết ở kho thiết bị tầng 5 có sẵn đồ dự phòng hay phải xuống kho lấy.",
+      "question": "Vụ máy chiếu phòng họp tại kho thiết bị tầng 5 chưa có người bàn giao đã xử lý xong để kịp 15h00 chiều nay chưa mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Nghe nhóm mình cần dùng máy chiếu phòng họp để làm việc với khách hàng thì mình xin phụ gửi yêu cầu trên cổng nội bộ cho nhóm.",
+      "baseline_reply": "Không sao đâu, nhóm mình ký nhận tại quầy lễ tân tạm để kịp 15h00 chiều nay, sau đó báo sửa máy chiếu phòng họp tại kho thiết bị tầng 5.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 15,
+      "id": "gc-0050",
+      "context": "Minh: Bên quán mới mở cuối phố hôm nay đang có mã giảm giá giao hàng, gom đơn tầm 14h15 đặt luôn là vừa. | Đức: Ai uống trà sen vàng thì nhắn rõ mức đường đá như ít ngọt nhiều sữa để mình ghi chú. | Vy: Mình đứng ra gom đơn tới đúng 14h15 rồi bấm đặt một lượt nhé. | Hà: Nhận nước ở quầy lễ tân rồi mình mang lên pantry chia cho mọi người. | Mai: Uống ly nước mát buổi chiều lấy sức chạy nốt việc hôm nay.",
+      "question": "Mình chốt đơn quán mới mở cuối phố lúc 14h15 vì đang có mã giảm giá giao hàng, còn ai đặt thêm không?",
+      "tone": "informal",
+      "candidate_reply": "Mình chốt đơn quán mới mở cuối phố lúc 14h15, nước ở quầy lễ tân cho mình số lượng nhất.",
+      "baseline_reply": "Nghe quán mới mở cuối phố đang có mã giảm giá giao hàng là phải đặt ngay, phần của mình cứ trà sữa ô long nướng nguyên vị không topping là chuẩn vị.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 16,
+      "id": "gc-0514",
+      "context": "Mai: Mình cũng mới gặp lỗi tương tự trên tài khoản đăng nhập SSO hôm qua luôn. | Nam: Bạn thử cách đăng xuất và đăng nhập mới trước xem có hết trục trặc khi tải cấu hình mới không nhé. | Huy: Nếu vẫn chưa ổn thì gửi phiếu qua kênh helpdesk nội bộ để họ kiểm tra từ xa giúp. | Quân: Mình vừa nhắn kênh helpdesk nội bộ, họ báo đang kiểm tra và sẽ phản hồi trước khi bàn giao cuối ngày. | Trang: Ai xử lý xong lỗi tài khoản đăng nhập SSO rồi thì ghi lại cách sửa cho cả nhóm đỡ mất công tìm.",
+      "question": "Chỗ mng tài khoản đăng nhập SSO hết bị trục trặc khi tải cấu hình mới chưa hay vẫn đang chờ kênh helpdesk nội bộ xử lý trước khi bàn giao cuối ngày?",
+      "tone": "teencode",
+      "candidate_reply": "Nghe kênh helpdesk nội bộ đang xử lý trục trặc khi tải cấu hình mới cho tài khoản đăng nhập SSO thì mng nhớ theo dõi kênh helpdesk nội bộ để kịp bàn giao cuối ngày.",
+      "baseline_reply": "Mik vừa thử xóa bộ nhớ đệm và tải cấu hình mới xong thấy tài khoản đăng nhập SSO ổn áp hẳn, bạn áp dụng thử liền đi.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 17,
+      "id": "gc-1901",
+      "context": "Quân: Ban tổ chức đang lên lịch di chuyển bằng chuyến bay sáng sớm và có chương trình chơi teambuilding ngoài trời. | Phúc: Phòng mình cần hoàn tất phần đăng ký size áo đồng phục trước 16h00 hôm nay để gửi hành chính tổng hợp. | Linh: Ai có yêu cầu riêng về phòng nghỉ hay ăn uống thì nhắn sớm trước 16h00 hôm nay. | Đức: Mọi người thấy lịch trình ở bãi biển Nha Trang kết hợp chơi teambuilding ngoài trời có hợp lý không?",
+      "question": "Đi bãi biển Nha Trang bằng chuyến bay sáng sớm ai muốn ở chung phòng thì ghép cặp sớm nha, có ai đăng ký chơi teambuilding ngoài trời ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi bãi biển Nha Trang nha, ghép cặp chuyến bay sáng sớm cho đẹp.",
+      "baseline_reply": "Mik điền xong phần chốt danh sách chia phòng trc 16h00 thứ Tư này r nha, hóng chuyến khu nghỉ dưỡng Đà Lạt 3 ngày 2 đêm quá trời.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 18,
+      "id": "gc-1655",
+      "context": "Khoa: Năm nay công ty chốt đi du lịch thung lũng Mộc Châu kéo dài 4 ngày 3 đêm nha mọi người. | Yến: Ban tổ chức đang lên lịch di chuyển bằng tàu cao tốc và có chương trình workshop gắn kết đội ngũ.",
+      "question": "Về chương trình workshop gắn kết đội ngũ tại thung lũng Mộc Châu, phòng mình có đề xuất ý tưởng nào đóng góp thêm không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Theo báo cáo của nhóm tổ chức, chương trình workshop gắn kết đội ngũ tại thung lũng Mộc Châu sẽ tạo động lực sâu cho đội ngũ.",
+      "baseline_reply": "Dạ em xác nhận tham gia chuyến du lịch công ty trọn 2 ngày thứ Bảy và Chủ nhật, nếu cần hỗ trợ tổng hợp danh sách phòng anh chị cứ nhắn em ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 19,
+      "id": "gc-1389",
+      "context": "Khoa: Mình vừa mở ứng dụng thấy suất 19h30 tối nay ở rạp mới mở bên quận 3 vẫn còn hàng H ở chính giữa. | Nam: Xem xong phim hoạt hình gia đình cả nhóm uống nước rồi về sớm nữa là đẹp bài luôn. | Quân: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng.",
+      "question": "Xem phim hoạt hình gia đình xong ở rạp mới mở bên quận 3 mng có đi uống nước rồi về sớm luôn ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi nha, xem phim hoạt hình gia đình xong mik uống nước rồi về sớm luôn.",
+      "baseline_reply": "Mik đi nha mng, suất 19h30 tối nay ở rạp mới mở bên quận 3 tiện lắm, xem phim hài cuối tuần xong đi làm bát phở đêm luôn.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 20,
+      "id": "gc-1717",
+      "context": "Minh: Mình dự định tổ chức bất ngờ ngắn gọn ở khu sinh hoạt chung lúc 16h00 chiều nay. | Trang: Cần thêm người phụ viết thiệp chúc mừng cả nhóm để mọi thứ chuẩn bị kịp trước 16h00 chiều nay. | Đức: Nhớ giữ bí mật trong nhóm nhỏ này kẻo chị Thảo biết trước mất vui.",
+      "question": "Tổ chức sinh nhật chị Thảo ở khu sinh hoạt chung lúc 16h00 chiều nay, ai nhận phần viết thiệp chúc mừng cả nhóm giúp nhóm?",
+      "tone": "informal",
+      "candidate_reply": "Vâng, phần viết thiệp chúc mừng cả nhóm cho chị Thảo luôn nhé.",
+      "baseline_reply": "Quà túi đựng laptop da mềm tầm 1 triệu tặng chị Thảo quá hợp lý, để mình nhận phần viết thiệp chúc mừng cả nhóm trước 16h00 chiều mai nhé.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 21,
+      "id": "gc-1441",
+      "context": "Đức: Cuối tuần này ghé mừng căn hộ bên Thảo Điền lúc 11h30 trưa Chủ nhật nhé mọi người. | Huy: Chủ nhà đang tính làm bò nhúng giấm cuốn bánh tráng kèm bia thủ công nhẹ cho ấm cúng. | Minh: Cả nhóm góp chung mua khay trà gỗ tặng tân gia cho thiết thực nha.",
+      "question": "Em xin phép nhận phần ghé tiệm lấy bánh kem, còn bia thủ công nhẹ thì mình đặt giao thẳng tới căn hộ bên Thảo Điền lúc 11h30 trưa Chủ nhật nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận tham gia phần ghé tiệm lấy bánh kem và góp chung mua khay trà gỗ tặng tân gia.",
+      "baseline_reply": "Em tham gia đầy đủ buổi tân gia nhà mới của Minh lúc 11h30 trưa Chủ nhật, hẹn gặp mọi người cuối tuần này ạ.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 22,
+      "id": "gc-1423",
+      "context": "Mai: Trước khi phát hành lúc 17h00 chiều nay, cả nhóm nhớ theo dõi log lỗi 15 phút cho an toàn. | Minh: Bên QA đang kiểm tra lại luồng cổng tra cứu báo cáo trên nhánh release tuần này xem còn phát sinh gì không. | Hà: Nếu mọi thứ xanh hết thì đúng 17h00 chiều nay mình tiến hành deploy luôn. | Yến: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 17h00 chiều nay. | Ngọc: Sau khi lên bản mới mình sẽ trực theo dõi chỉ số của cổng tra cứu báo cáo.",
+      "question": "Bản vá trùng bản ghi khi bấm nhanh cho cổng tra cứu báo cáo trên nhánh release tuần này đã sẵn sàng deploy lúc 17h00 chiều nay chưa?",
+      "tone": "informal",
+      "candidate_reply": "Bản vá trùng bản ghi khi bấm nhanh cho cổng tra cứu báo cáo trên nhánh release tuần này đã xong phần chuẩn bị trước giờ phát hành rồi, mình sẽ tiến hành deploy lúc 17h00 chiều nay nhé.",
+      "baseline_reply": "Đội QA vừa xác nhận API đơn hàng chạy mượt trên nhánh release tuần này, cứ giữ lịch 17h00 chiều nay và nhớ chạy lại bộ test tự động.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 23,
+      "id": "gc-1142",
+      "context": "Ngọc: Chủ nhà đang tính làm tiệc nướng sân thượng kèm trà đào cam sả cho ấm cúng. | Quân: Cả nhóm góp chung mua khay trà gỗ tặng tân gia cho thiết thực nha. | Đức: Mình tới sớm khoảng 20 phút để phụ mang trái cây tráng miệng luôn. | Tú: Ai đi chung xe từ khu trung tâm thì nhắn trước để khỏi kẹt giờ 11h30 trưa Chủ nhật. | Phúc: Mọi người chốt số lượng để chủ nhà đi chợ chuẩn bị tiệc nướng sân thượng vừa đủ nhé.",
+      "question": "Để mik phụ mang trái cây tráng miệng nha, mng thấy mua thêm trà đào cam sả mang qua nhà phố mới ở Phú Nhuận ổn ko?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt tiệc nướng sân thượng lúc 11h30 trưa Chủ nhật nha, cả nhóm góp chung mua khay trà gỗ tặng tân gia cho thiết thực.",
+      "baseline_reply": "Kèo chung cư mới gần công viên này mik ko bỏ lỡ đâu, đúng 11h30 Chủ nhật mik có mặt phụ mua thêm đá và nước ngọt liền.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 24,
+      "id": "gc-0264",
+      "context": "Linh: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Hà: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Nam: Mọi người cứ chuyển trong tối nay cũng được, không cần vội đâu.",
+      "question": "Ai chuyển tiền liên hoan cuối tháng 120 nghìn r thì nhắn 1 câu để mik note lại nha?",
+      "tone": "teencode",
+      "candidate_reply": "Mik vừa chuyển 120 nghìn liên hoan cuối tháng, bạn nhận giúp vs.",
+      "baseline_reply": "Chuẩn số 120 nghìn cho vụ liên hoan cuối tháng r, mik mới thanh toán bằng gửi tiền mặt ở bàn xong tức thì.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 25,
+      "id": "gc-1268",
+      "context": "Quân: Mình đang tìm mua giá đỡ laptop nhôm tầm 2 triệu ở cửa hàng công nghệ gần nhà mà phân vân mấy mẫu. | Ngọc: Hôm trước mình nâng cấp giá đỡ laptop nhôm xong thấy đỡ mỏi mắt cuối buổi chiều hẳn luôn.",
+      "question": "Ai đang dùng giá đỡ laptop nhôm làm việc tại nhà cho mình hỏi có nên dùng khay đi dây dưới mặt bàn kèm theo không?",
+      "tone": "informal",
+      "candidate_reply": "Cứ dùng giá đỡ laptop nhôm ở cửa hàng công nghệ gần nhà mà đỡ mỏi mắt cuối buổi chiều nhé.",
+      "baseline_reply": "Dùng giá đỡ laptop nhôm xong bạn nhớ chỉnh màn hình ngang tầm mắt đều đặn nhé, không thì vài tháng lại bị căng cơ cổ vai như cũ đó.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 26,
+      "id": "gc-0320",
+      "context": "Minh: Nhắc nhẹ cả team chiều nay có buổi retrospective về API đồng bộ đơn hàng lúc 15h00 nhé. | Phúc: Mình đã đặt phòng họp nhỏ tầng 3 rồi, mọi người nhớ mang theo laptop để xem kế hoạch kiểm thử. | Tú: Phần API đồng bộ đơn hàng còn vài câu hỏi cần kiểm tra lại các điểm nghẽn trước khi chốt lịch. | Quân: Mình vừa cập nhật kế hoạch kiểm thử để lúc 15h00 vào việc luôn cho gọn. | Yến: Nếu ai bận lịch khác thì báo sớm để dời buổi retrospective khỏi bị trùng.",
+      "question": "Mọi người vào phòng họp nhỏ tầng 3 dự buổi retrospective về API đồng bộ đơn hàng lúc 15h00 kịp không?",
+      "tone": "informal",
+      "candidate_reply": "Chốt phòng họp nhỏ tầng 3 lúc 15h00 nhé, mình sẽ chuẩn bị kế hoạch kiểm thử đầy đủ.",
+      "baseline_reply": "Mình vừa xem qua danh sách bug ưu tiên của API đồng bộ đơn hàng, đúng 15h00 lên phòng họp nhỏ tầng 3 trao đổi luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 27,
+      "id": "gc-0522",
+      "context": "Trang: Tính ra mỗi người khoảng 110 nghìn, mọi người gửi bằng gửi tiền mặt ở bàn giúp mình. | Minh: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người.",
+      "question": "Em đã gửi ảnh hóa đơn cà phê sáng nay (đã chụp hóa đơn gửi nhóm), anh chị chuyển xong báo giúp em để em ghi nhận ạ?",
+      "tone": "formal",
+      "candidate_reply": "Anh chị cho em hỏi có gửi tiền mặt ở bàn cho em trong chiều nay không ạ?",
+      "baseline_reply": "Dạ em xác nhận số tiền 110 nghìn của cà phê sáng nay, em sẽ chuyển qua gửi tiền mặt ở bàn lúc rảnh trong ngày ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 28,
+      "id": "gc-0267",
+      "context": "Nam: Ngoài vé xe thì mình cũng đang tìm mua hộp trà sen và mứt gừng tầm 500 nghìn mang về biếu gia đình. | Tú: Ai cùng mua hộp trà sen và mứt gừng thì gom đơn chung luôn để được chiết khấu đẹp nha. | Đức: Trước khi nghỉ từ 25 tháng Chạp, team nhớ hoàn tất đầu việc và cập nhật lịch nghỉ phép nhé. | Linh: Tuần trước khi về Cần Thơ tụi mình hẹn nhau bữa cơm tất niên nhẹ nhàng luôn.",
+      "question": "Em đang tham khảo mua hộp trà sen và mứt gừng trong mức 500 nghìn để biếu gia đình ở Cần Thơ, anh chị có gợi ý chỗ nào uy tín không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Nếu anh chị đang tham khảo mua hộp trà sen và mứt gừng trong mức 500 nghìn để biếu gia đình ở Cần Thơ thì anh chị nên gom đơn chung trước khi về Cần Thơ để được chiết khấu đẹp nha.",
+      "baseline_reply": "Em sẽ gửi lại địa chỉ mua bánh kẹo truyền thống ít ngọt uy tín khoảng 500 nghìn, đóng gói gọn nhẹ dễ mang theo hành lý về Nghệ An ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 29,
+      "id": "gc-0187",
+      "context": "Khoa: Nếu xuống sảnh giữ bàn trước thì báo sớm để mình chốt số lượng người. | Linh: Mình ăn thêm trà đá nhé, trưa nay họp xong hơi trễ chút. | Nam: Tầm 12h30 xong việc rồi xuống chung luôn cho vui.",
+      "question": "Trưa nay chốt ăn hủ tiếu Nam Vang ở tiệm gần công viên lúc 12h30 hay đổi sang bánh mì chảo?",
+      "tone": "informal",
+      "candidate_reply": "Mình chốt ăn hủ tiếu Nam Vang ở tiệm gần công viên lúc 12h30.",
+      "baseline_reply": "Gọi giúp mình một phần mì Quảng tôm thịt (thêm trứng ốp la), lát 12h30 mình cùng đi bộ qua đó cho mát nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 30,
+      "id": "gc-1653",
+      "context": "Mai: Sáng nay mạng Wi-Fi văn phòng của mình tự nhiên bị trục trặc khi tải cấu hình mới làm gián đoạn cuộc họp với khách hàng. | Lan: Mình cũng mới gặp lỗi tương tự trên mạng Wi-Fi văn phòng hôm qua luôn. | Huy: Bạn thử cách chuyển sang cấu hình dự phòng trước xem có hết trục trặc khi tải cấu hình mới không nhé.",
+      "question": "Tình hình mạng Wi-Fi văn phòng trên tầng mọi người đã hết trục trặc khi tải cấu hình mới chưa hay vẫn chờ nhóm hạ tầng hệ thống xử lý sau khi khởi động lại máy?",
+      "tone": "informal",
+      "candidate_reply": "Phương án chuyển sang cấu hình dự phòng là phương án tối ưu nhất lúc 10h00 thứ Bảy.",
+      "baseline_reply": "Trong lúc chờ trang hướng dẫn nội bộ xử lý trong 15 phút nữa, bạn tạm chuyển sang mạng dự phòng để không bị trễ tiến độ kiểm thử sáng nay nha.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 31,
+      "id": "gc-1917",
+      "context": "Trang: Mình còn thiếu hai người, nên mọi người đăng ký sớm để chia cặp cho đều. | Huy: Mình mang theo khăn lạnh và nước suối rồi, ai chưa có đồ cứ nhắn trong nhóm nhé. | Nam: Hôm nay trời mát, ra câu lạc bộ thể thao tầng 2 chơi bóng rổ vận động chút cho khỏe. | Tú: Tan làm tầm 17h30 thay đồ rồi chạy thẳng qua câu lạc bộ thể thao tầng 2 là vừa kịp 6h30 sáng mai.",
+      "question": "Em chuẩn bị sẵn khăn lạnh và nước suối cho buổi bóng rổ lúc 6h30 sáng mai tại câu lạc bộ thể thao tầng 2, cả nhóm thấy đủ chưa ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em xác nhận có người phụ giữ khăn lạnh và nước suối cho buổi bóng rổ lúc 6h30 sáng mai tại câu lạc bộ thể thao tầng 2 ạ.",
+      "baseline_reply": "Dạ em đăng ký một suất bóng bàn tại câu lạc bộ thể thao tầng 2 lúc 6h30 tối nay, em sẽ mang thêm khăn lạnh và nước suối ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 32,
+      "id": "gc-1523",
+      "context": "Tú: Tuần này sinh nhật chị Thảo, nhóm mình góp quỹ mua sổ tay bìa da kèm bút ký tặng nhé. | Nam: Ngân sách tầm 500 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Vy: Mình dự định tổ chức bất ngờ ngắn gọn ở khu pantry tầng 4 lúc 15h00 chiều thứ Tư. | Quân: Cần thêm người phụ ghé cửa hàng gói quà để mọi thứ chuẩn bị kịp trước 15h00 chiều thứ Tư. | Hà: Nhớ giữ bí mật trong nhóm nhỏ này kẻo chị Thảo biết trước mất vui.",
+      "question": "Tổ chức sinh nhật chị Thảo ở khu pantry tầng 4 lúc 15h00 chiều thứ Tư, ai nhận phần ghé cửa hàng gói quà giúp nhóm?",
+      "tone": "informal",
+      "candidate_reply": "Phần ghé cửa hàng gói quà để chuẩn bị trước 15h00 chiều thứ Tư cho sinh nhật chị Thảo rất cần người phụ.",
+      "baseline_reply": "Chốt phương án tổ chức ở khu sinh hoạt chung lúc 15h00 chiều thứ Tư, khi nào chia quỹ 500 nghìn thì báo mình gửi ngay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 33,
+      "id": "gc-1241",
+      "context": "Đức: Hôm qua mình đi ngang quán nhỏ phía sau sảnh thấy đông lắm, chắc đi tầm 12h00 mới đỡ chờ. | Yến: Mình đang thèm bánh canh cua, mà ai không hợp thì gọi thêm gỏi cuốn tôm thịt cũng tiện. | Thảo: Nếu đi bộ qua đó cho mát thì báo sớm để mình chốt số lượng người. | Linh: Mình ăn thêm trứng ốp la nhé, trưa nay họp xong hơi trễ chút. | Nam: Tầm 12h00 xong việc rồi xuống chung luôn cho vui.",
+      "question": "Giờ đi bộ qua đó cho mát cho kèo bánh canh cua lúc 12h00 luôn nha mng?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt bánh canh cua nha mng, đúng 12h00 mik xuống sảnh chờ cả team.",
+      "baseline_reply": "Mik theo kèo bánh canh cua lúc 12h00, mà nếu nhà hàng đối diện tòa nhà đông quá thì đổi bánh mì chảo cx đc.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 34,
+      "id": "gc-0787",
+      "context": "Khoa: Tối nay có ai muốn đi xem phim trinh thám mới ra ở rạp trung tâm thương mại suất 18h45 tối nay không? | Hà: Mình vừa mở ứng dụng thấy suất 18h45 tối nay ở rạp trung tâm thương mại vẫn còn hàng giữa tầm nhìn đẹp. | Minh: Xem xong phim trinh thám mới ra cả nhóm ăn lẩu gần rạp nữa là đẹp bài luôn.",
+      "question": "Chọn hàng giữa tầm nhìn đẹp cho suất phim trinh thám mới ra lúc 18h45 tối nay ở rạp trung tâm thương mại đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi nha, suất 18h45 tối nay ở rạp trung tâm thương mại cx tiện cho mng.",
+      "baseline_reply": "Book giùm mik 1 vé phim hành động mới suất 18h45 tối thứ Sáu ở rạp trung tâm thương mại nha, ngồi hàng giữa tầm nhìn đẹp là đẹp r.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 35,
+      "id": "gc-0420",
+      "context": "Trang: Cuối tuần này nhóm mình đi Hồ Tràm đổi gió không mọi người? | Bình: Đi Hồ Tràm bằng xe 16 chỗ xuất phát lúc 7h00 thứ Bảy là đẹp nhất luôn. | Thảo: Mình tìm được một nhà vườn yên tĩnh giá khá ổn, tối về còn tiện săn mây buổi sáng.",
+      "question": "Cuối tuần này chốt đi Hồ Tràm bằng xe 16 chỗ lúc 7h00 thứ Bảy nhé mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Chọn nhà vườn yên tĩnh ở Hồ Tràm để tối săn mây buổi sáng là đẹp nhất.",
+      "baseline_reply": "Lịch 7h00 thứ Bảy xuất phát đi Hồ Tràm quá đẹp, mình góp tay chuẩn bị đồ cho buổi săn mây buổi sáng.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 36,
+      "id": "gc-0469",
+      "context": "Minh: Cuối tuần này ghé mừng nhà mới của Minh lúc 18h30 tối mai nhé mọi người. | Linh: Chủ nhà đang tính làm lẩu thái hải sản kèm soda chanh muối cho ấm cúng. | Thảo: Cả nhóm góp chung mua bộ ly pha lê tặng tân gia cho thiết thực nha. | Huy: Mình tới sớm khoảng 20 phút để phụ ghé tiệm lấy bánh kem luôn.",
+      "question": "Để mik phụ ghé tiệm lấy bánh kem nha, mng thấy mua thêm soda chanh muối mang qua nhà mới của Minh ổn ko?",
+      "tone": "teencode",
+      "candidate_reply": "Chỗ chủ nhà đang tính làm lẩu thái hải sản kèm soda chanh muối là ngon r.",
+      "baseline_reply": "Lịch 18h30 thứ Sáu mik rảnh nha, lát mik mua thêm soda chanh muối mang qua ăn chung vs lẩu thái hải sản.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 37,
+      "id": "gc-0536",
+      "context": "Yến: Bên QA đang kiểm tra lại luồng bộ xử lý thông báo trên nhánh release tuần này xem còn phát sinh gì không. | Thảo: Nếu mọi thứ xanh hết thì đúng 16h00 chiều nay mình tiến hành deploy luôn. | Đức: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 16h00 chiều nay.",
+      "question": "Cho em hỏi bản vá thiếu kiểm tra dữ liệu rỗng của bộ xử lý thông báo trên nhánh release tuần này đã đủ điều kiện deploy lúc 16h00 chiều nay chưa ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em xác nhận bộ xử lý thông báo trên nhánh release tuần này đã sẵn sàng deploy lúc 16h00 chiều nay ạ.",
+      "baseline_reply": "Em đồng ý chốt mốc 16h00 chiều nay cho dịch vụ đồng bộ kho, sau khi phát hành em sẽ theo dõi sát lỗi phản hồi chậm ở trang danh sách ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 38,
+      "id": "gc-0209",
+      "context": "Đức: Đi Ninh Bình bằng xe khách giường nằm xuất phát lúc 7h00 thứ Bảy là đẹp nhất luôn. | Lan: Mình tìm được một homestay gần trung tâm giá khá ổn, tối về còn tiện săn mây buổi sáng. | Tú: Nếu đi đông thì nên lên danh sách đồ dùng chung trong hôm nay kẻo cuối tuần hết chỗ. | Hà: Ai đi được thì nhắn xác nhận để mình tính chi phí xe khách giường nằm và homestay gần trung tâm.",
+      "question": "Cuối tuần này mng chốt kèo Ninh Bình đi xe khách giường nằm lúc 7h00 thứ Bảy ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik mua xe khách giường nằm về Ninh Bình mng check cho mik ạ.",
+      "baseline_reply": "Chốt kèo Ninh Bình lúc 7h00 thứ Bảy đi, chi phí xe 16 chỗ vs homestay gần trung tâm chia đều là đc.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 39,
+      "id": "gc-0430",
+      "context": "Vy: Mình vừa đẩy bản vá timeout khi tải cao cho cổng tra cứu báo cáo lên môi trường staging rồi nhé. | Lan: Trước khi phát hành lúc 17h00 chiều nay, cả nhóm nhớ chạy lại bộ test tự động cho an toàn.",
+      "question": "Trước đợt phát hành cổng tra cứu báo cáo lúc 17h00 chiều nay, anh chị có cần em hỗ trợ chạy lại bộ test tự động không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Bản vá timeout khi tải cao cho cổng tra cứu báo cáo đã được em chạy lại bộ test tự động trên môi trường staging, anh chị yên tâm sử dụng lúc 17h00 chiều nay nhé.",
+      "baseline_reply": "Dạ em đã kiểm tra lại biểu đồ độ trễ cho cổng tra cứu báo cáo trên nhánh release tuần này và thấy lỗi timeout khi tải cao đã được xử lý, mình giữ lịch 17h00 chiều nay ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 40,
+      "id": "gc-2083",
+      "context": "Lan: Tuần này nhóm thể thao mình giữ lịch chạy bộ 5km ở công viên Gia Định lúc 7h00 sáng Chủ nhật nhé. | Minh: Mục tiêu tháng này là ngủ ngon và tỉnh táo hơn nên cố gắng đừng bỏ buổi nào nha. | Khoa: Mọi người nhớ mang theo dây kháng lực để tập cho thoải mái và đúng kỹ thuật. | Tú: Hôm trước tập xong mình chịu khó khởi động kỹ khớp cổ chân nên sáng hôm sau không bị đau cơ.",
+      "question": "Đi chạy bộ 5km ở công viên Gia Định lúc 7h00 sáng Chủ nhật ngoài dây kháng lực ra mình có cần chuẩn bị thêm gì không?",
+      "tone": "informal",
+      "candidate_reply": "Mình theo lịch chạy bộ 5km ở công viên Gia Định lúc 7h00 sáng Chủ nhật, khởi động kỹ khớp cổ chân để không bị đau cơ.",
+      "baseline_reply": "Ai mới tập cứ đi chung nhịp với mình, tập xong chạy bộ 5km mình cùng ăn nhẹ chuối trước giờ tập 30 phút cho đỡ mỏi cơ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 41,
+      "id": "gc-1404",
+      "context": "Trang: Ai sắp ra đường thì né qua lối rẽ qua công viên cho đỡ mất thời gian nhé. | Ngọc: Hôm nay trời triều cường lên nhanh nên nhóm mình tính đi tàu điện trên cao về chung cho an toàn. | Nam: Tầm 18h10 chiều ai ở gần khu mình thì báo để ghép chuyến đi tàu điện trên cao luôn. | Huy: Mọi người đi chậm giữ khoảng cách nhé, đường trơn vì triều cường lên nhanh.",
+      "question": "Tầm 18h10 chiều có anh chị nào về cùng tuyến lối rẽ qua công viên để mình đi tàu điện trên cao cho an toàn không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình vừa cập nhật lịch tàu điện trên cao lúc 18h10 chiều, anh chị nhớ ghép chuyến nhé.",
+      "baseline_reply": "Dạ em vừa đi qua cầu Bình Triệu lúc 18h10 chiều, tình hình vẫn còn ngập nửa bánh xe nên anh chị nên vòng sang đường ven kênh ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 42,
+      "id": "gc-1754",
+      "context": "Ngọc: Phòng mình cần hoàn tất phần chốt danh sách chia phòng trước 16h00 hôm nay để gửi hành chính tổng hợp. | Thảo: Ai có yêu cầu riêng về phòng nghỉ hay ăn uống thì nhắn sớm trước 16h00 hôm nay. | Khoa: Mọi người thấy lịch trình ở bãi biển Nha Trang kết hợp đốt lửa trại và nướng BBQ có hợp lý không? | Hà: Cố gắng đi đầy đủ cho vui nhé, mỗi năm mới có một chuyến đi chung thế này.",
+      "question": "Chuyến đi bãi biển Nha Trang trọn 2 ngày thứ Bảy và Chủ nhật mọi người đã xong phần chốt danh sách chia phòng trước 16h00 hôm nay chưa?",
+      "tone": "informal",
+      "candidate_reply": "Chuyến đi bãi biển Nha Trang trọn 2 ngày thứ Bảy và Chủ nhật rất hợp lý, mọi người cứ chuẩn bị sẵn nhé.",
+      "baseline_reply": "Chuyến trọn 2 ngày thứ Bảy và Chủ nhật ở bãi biển Nha Trang quá hợp lý, ai chưa điền chốt danh sách chia phòng thì tranh thủ làm trước 16h00 thứ Tư này nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 43,
+      "id": "gc-0091",
+      "context": "Trang: Ban tổ chức đang lên lịch di chuyển bằng xe buýt công ty đưa đón tận sảnh và có chương trình đêm gala dinner và văn nghệ. | Minh: Phòng mình cần hoàn tất phần xác nhận thông tin căn cước để đặt vé trước 17h00 thứ Tư này để gửi hành chính tổng hợp. | Nam: Ai có yêu cầu riêng về phòng nghỉ hay ăn uống thì nhắn sớm trước 17h00 thứ Tư này. | Đức: Mọi người thấy lịch trình ở bãi biển Nha Trang kết hợp đêm gala dinner và văn nghệ có hợp lý không? | Yến: Cố gắng đi đầy đủ cho vui nhé, mỗi năm mới có một chuyến đi chung thế này.",
+      "question": "Đi bãi biển Nha Trang bằng xe buýt công ty đưa đón tận sảnh ai muốn ở chung phòng thì ghép cặp sớm nha, có ai đăng ký đêm gala dinner và văn nghệ ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi bãi biển Nha Trang nha, ngủ chung phòng cho vui.",
+      "baseline_reply": "Địa điểm bãi biển Nha Trang năm nay quá xịn, mng tranh thủ hoàn tất báo trước chế độ ăn chay hoặc dị ứng trc 17h00 thứ Năm kẻo trễ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 44,
+      "id": "gc-0491",
+      "context": "Đức: Mình định đặt hạt điều rang củi bên đại lý phân phối sỉ, đang có ưu đãi giá sỉ rẻ hơn lẻ 35 nghìn mỗi hộp nè mọi người. | Bình: Hôm trước mình mua thử ở đại lý phân phối sỉ thấy hạt điều rang củi mới và thơm lắm. | Vy: Ai mua chung thì chốt trước 17h00 hôm nay để mình gom đủ số lượng hưởng giá sỉ rẻ hơn lẻ 35 nghìn mỗi hộp. | Nam: Mình đăng ký trước 1 thùng 12 hộp, tiện thì mọi người cứ ghi rõ tên và số lượng trên bảng tính cho dễ theo dõi. | Trang: Hàng từ đại lý phân phối sỉ thường giao tới văn phòng sau 1 đến 2 ngày làm việc.",
+      "question": "Có ai thử hạt điều rang củi bên đại lý phân phối sỉ r cho mik hỏi ngon ko để đặt 1 thùng 12 hộp nè?",
+      "tone": "teencode",
+      "candidate_reply": "Đa số bạn trong nhóm đều thích hạt điều rang củi vì vừa thơm vừa mát, ghi tên và số lượng trên bảng tính là bạn nhớ đc.",
+      "baseline_reply": "Cho mik ké 1 thùng 12 hộp bánh tráng trộn đặc sản nha, trc ăn thử bên đại lý phân phối sỉ ngon xỉu luôn á.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 45,
+      "id": "gc-0547",
+      "context": "Tú: Chiều nay buồn ngủ quá, có ai đặt trà vải hoa hồng ở cửa hàng trà sữa đối diện chung không? | Hà: Bên cửa hàng trà sữa đối diện hôm nay đặt chung một đơn cho rẻ, gom đơn tầm 15h15 đặt luôn là vừa. | Bình: Ai uống trà vải hoa hồng thì nhắn rõ mức đường đá như 30 phần trăm đường ít đá để mình ghi chú. | Khoa: Mình đứng ra gom đơn tới đúng 15h15 rồi bấm đặt một lượt nhé.",
+      "question": "Mình chốt đơn cửa hàng trà sữa đối diện lúc 15h15 vì đặt chung một đơn cho rẻ, còn ai đặt thêm không?",
+      "tone": "informal",
+      "candidate_reply": "Chọn trà vải hoa hồng (30 phần trăm đường ít đá) ) cho mình với mức đường đá 30 phần trăm ít đá.",
+      "baseline_reply": "Mình lấy một cà phê sữa đá không đường thêm trân châu trắng nha, cửa hàng trà sữa đối diện giao nhanh trong 20 phút nên đặt chung quá hời.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 46,
+      "id": "gc-0470",
+      "context": "Thảo: Hôm trước tập xong mình chịu khó khởi động kỹ khớp cổ chân nên sáng hôm sau không bị đau cơ. | Phúc: Ai mới bắt đầu yoga giãn cơ thì đi chung tốc độ nhẹ với mình, không lo bị hụt hơi đâu.",
+      "question": "Kèo yoga giãn cơ ở phòng gym gần công ty lúc 18h30 tối thứ Năm ai đi đc điểm danh để cùng giữ nhịp độ đều trong tháng này nè?",
+      "tone": "teencode",
+      "candidate_reply": "Mik có kèo ở phòng gym gần công ty lúc 18h30 tối thứ Năm, cả nhóm cố gắng giữ đều nhịp độ nhé.",
+      "baseline_reply": "Ok đúng 18h30 tối thứ Năm mik ra sân vận động quận 10, tập xong bơi lội cuối ngày nhớ giãn cơ kỹ kẻo mai ê ẩm.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 47,
+      "id": "gc-2071",
+      "context": "Quân: Tuần này sinh nhật chị Thảo, nhóm mình góp quỹ mua bàn phím cơ gọn nhẹ tặng nhé. | Yến: Ngân sách tầm 600 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Huy: Mình dự định tổ chức bất ngờ ngắn gọn ở phòng họp nhỏ tầng 3 lúc 15h30 chiều mai.",
+      "question": "Chốt quà bàn phím cơ gọn nhẹ ngân sách 600 nghìn cho chị Thảo luôn nha mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đặt bàn phím cơ gọn nhẹ về phòng họp nhỏ tầng 3 lúc 15h30 chiều mai nha mng.",
+      "baseline_reply": "Món túi đựng laptop da mềm đúng gu chị Thảo luôn á, để mik nhận trang trí nhẹ ở bàn r mang qua khu sinh hoạt chung lúc 15h30 chiều mai.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 48,
+      "id": "gc-1120",
+      "context": "Hà: Ai mua chung thì chốt trước 15h00 chiều nay để mình gom đủ số lượng hưởng miễn phí giao hàng toàn bộ đơn. | Quân: Mình đăng ký trước 4 túi zip, tiện thì mọi người cứ ghi rõ tên và số lượng trên bảng tính cho dễ theo dõi. | Ngọc: Hàng từ tiệm đặc sản uy tín thường giao tới văn phòng sau 1 đến 2 ngày làm việc. | Phúc: Đủ 10 phần là mình gửi đơn ngay lúc 15h00 chiều nay nhé cả nhà.",
+      "question": "Em xin phép chốt danh sách mua trái cây sấy giòn vào lúc 15h00 chiều nay, mình áp dụng cách ghi rõ tên và số lượng trên bảng tính cho gọn nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Vâng, em sẽ ghi rõ tên và số lượng trái cây sấy giòn trên bảng tính rồi báo nhóm ạ.",
+      "baseline_reply": "Dạ cho em đăng ký 1 thùng 12 hộp trà ô long túi lọc nhé ạ, cảm ơn anh chị đã gom đơn bên đại lý phân phối sỉ để mọi người được miễn phí giao hàng toàn bộ đơn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 49,
+      "id": "gc-0450",
+      "context": "Yến: Mình vừa mở ứng dụng thấy suất 19h15 tối thứ Sáu ở rạp lớn đầu đường vẫn còn hàng giữa tầm nhìn đẹp. | Đức: Xem xong phim hoạt hình gia đình cả nhóm ghé tiệm kem tráng miệng nữa là đẹp bài luôn. | Lan: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng.",
+      "question": "Mình chọn hàng giữa tầm nhìn đẹp cho suất phim hoạt hình gia đình lúc 19h15 tối thứ Sáu tại rạp lớn đầu đường nhé mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn đã đặt vé cho suất phim hoạt hình gia đình lúc 19h15 tối thứ Sáu tại rạp lớn đầu đường.",
+      "baseline_reply": "Mình đi nhé, suất 19h15 tối nay ở rạp trung tâm thương mại quá tiện, xem xong phim hoạt hình gia đình đi làm bát phở đêm luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 50,
+      "id": "gc-0172",
+      "context": "Linh: Sáng nay môi trường staging nội bộ của mình tự nhiên bị báo quá thời gian chờ làm trễ tiến độ kiểm thử sáng nay. | Thảo: Mình cũng mới gặp lỗi tương tự trên môi trường staging nội bộ hôm qua luôn. | Nam: Bạn thử cách kiểm tra lại quyền truy cập tài khoản trước xem có hết báo quá thời gian chờ không nhé. | Minh: Nếu vẫn chưa ổn thì gửi phiếu qua nhóm hạ tầng hệ thống để họ kiểm tra từ xa giúp. | Lan: Mình vừa nhắn nhóm hạ tầng hệ thống, họ báo đang kiểm tra và sẽ phản hồi trước giờ họp 10h00.",
+      "question": "Tình hình môi trường staging nội bộ trên tầng mọi người đã hết báo quá thời gian chờ chưa hay vẫn chờ nhóm hạ tầng hệ thống xử lý trước giờ họp 10h00?",
+      "tone": "informal",
+      "candidate_reply": "Bên nhóm hạ tầng hệ thống vừa nhắn bạn môi trường staging nội bộ đã hết báo quá thời gian chờ rồi.",
+      "baseline_reply": "Nếu vẫn kẹt trước giờ họp thì nhắn mình, mình qua xem giúp môi trường staging nội bộ rồi gọi nhóm hạ tầng hệ thống hỗ trợ cùng.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 51,
+      "id": "gc-0863",
+      "context": "Linh: Tối nay có kèo pickleball ở sân cỏ nhân tạo quận 7 lúc 6h30 sáng mai, ai tham gia không? | Tú: Mình còn thiếu hai người, nên mọi người đăng ký sớm để chia cặp cho đều. | Khoa: Mình mang theo vợt dự phòng rồi, ai chưa có đồ cứ nhắn trong nhóm nhé.",
+      "question": "Mọi người qua sân cỏ nhân tạo quận 7 chơi pickleball lúc 6h30 sáng mai kịp không, nhớ mang đồ nhé?",
+      "tone": "informal",
+      "candidate_reply": "Mình đã đặt sẵn hai người ở sân cỏ nhân tạo quận 7, mọi người nhớ mang vợt dự phòng nhé.",
+      "baseline_reply": "Mình mới soạn sẵn đồ chạy bộ công viên rồi, tầm 6h30 chiều nay gặp mọi người ở cổng sân cỏ nhân tạo quận 7 nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 52,
+      "id": "gc-0377",
+      "context": "Linh: Tuần này nhóm thể thao mình giữ lịch HIIT cardio ở sân vận động quận 10 lúc 6h00 sáng nhé. | Vy: Mục tiêu tháng này là giữ nhịp độ đều trong tháng này nên cố gắng đừng bỏ buổi nào nha. | Khoa: Mọi người nhớ mang theo đồng hồ đo nhịp tim để tập cho thoải mái và đúng kỹ thuật.",
+      "question": "Mình thống nhất gặp nhau lúc 6h00 sáng ở sân vận động quận 10 và dành ít phút khởi động kỹ khớp cổ chân trước khi vào bài chính nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn bạn đã chia sẻ lịch tập HIIT cardio tại sân vận động quận 10 với nhóm thể thao, mọi người yên tâm giữ nhịp độ đều nhé.",
+      "baseline_reply": "Lịch 6h00 sáng Chủ nhật ở phòng gym gần công ty rất hợp lý ạ, em sẽ tới đúng giờ để cùng mọi người ăn nhẹ chuối trước giờ tập 30 phút trước khi tập.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 53,
+      "id": "gc-0427",
+      "context": "Huy: Nếu ngày mai rảnh thì mình đi chung qua gian hàng chính hãng trên sàn xem thử thực tế. | Tú: Ai dùng bàn nâng hạ rồi cho mình xin nhận xét xem tầm 1 triệu rưỡi có đáng mua không.",
+      "question": "Dự kiến ngày mai em ghé gian hàng chính hãng trên sàn xem bàn nâng hạ, anh chị có gợi ý mẫu nào phù hợp không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình đánh giá bàn nâng hạ theo tiêu chí dễ sử dụng và dễ bảo trì, mức 1 triệu rưỡi phù hợp với chi phí bên gian hàng chính hãng trên sàn.",
+      "baseline_reply": "Em thấy các mẫu bàn nâng hạ tầm 1 triệu rưỡi tại cửa hàng phụ kiện quận 1 đánh giá rất ổn, anh chị cứ yên tâm tham khảo ạ.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 54,
+      "id": "gc-1532",
+      "context": "Mai: Mình đang bị hụt phần chuyên đề lý thuyết nền tảng, làm đề thử hay bị quá giờ. | Lan: Mình mới tổng hợp xong sổ tay từ vựng theo chủ đề, lát gửi lên nhóm chat trao đổi bài tập cho cả nhóm dùng chung.",
+      "question": "Mng thấy ôn chuyên đề lý thuyết nền tảng theo sổ tay từ vựng theo chủ đề có sát đề chứng chỉ Kubernetes CKA ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik theo sổ tay từ vựng theo chủ đề r, lát gửi lên nhóm chat trao đổi bài tập cho cả nhóm dùng chung.",
+      "baseline_reply": "Tài liệu sổ tay từ vựng theo chủ đề sát đề lắm đó, mik luyện phần kỹ năng đọc hiểu đề dài theo đó thấy lên tay nhanh hẳn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 55,
+      "id": "gc-0060",
+      "context": "Nam: Mình định đặt mật ong hoa cà phê bên gian hàng chính hãng, đang có ưu đãi giảm thêm 15% cho đơn nhóm nè mọi người. | Thảo: Hôm trước mình mua thử ở gian hàng chính hãng thấy mật ong hoa cà phê mới và thơm lắm. | Phúc: Ai mua chung thì chốt trước 17h00 hôm nay để mình gom đủ số lượng hưởng giảm thêm 15% cho đơn nhóm. | Huy: Mình đăng ký trước 2 hộp lớn, tiện thì mọi người cứ gom tiền trước để chốt đơn cho dễ theo dõi.",
+      "question": "Anh chị nào muốn đăng ký 2 hộp lớn thì nhắn giúp em để đủ số lượng nhận giảm thêm 15% cho đơn nhóm ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn anh chị đã chốt đơn 2 hộp lớn cho em nha.",
+      "baseline_reply": "Dạ cho em đăng ký 1 combo dùng thử mật ong hoa cà phê nhé ạ, cảm ơn anh chị đã gom đơn bên gian hàng chính hãng để mọi người được miễn phí giao hàng toàn bộ đơn.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 56,
+      "id": "gc-0927",
+      "context": "Bình: Sắp tới kỳ nghỉ lễ rồi, mọi người đã đặt vé tàu sớm buổi sáng về Nghệ An ngày mùng 3 chưa? | Linh: Giá vé tàu sớm buổi sáng sát ngày tăng nhanh lắm nên mình phải chốt lịch trực hỗ trợ khẩn cấp. | Yến: Ngoài vé xe thì mình cũng đang tìm mua giỏ đặc sản vùng miền tầm 600 nghìn mang về biếu gia đình.",
+      "question": "Trc hôm mùng 3 team mình tranh thủ chốt lịch trực hỗ trợ khẩn cấp r làm bữa tất niên nhẹ nhàng nha?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt vé tàu sớm buổi sáng về Nghệ An hôm mùng 3 đi, còn giỏ đặc sản vùng miền thì săc mua về biếu gia đình luôn.",
+      "baseline_reply": "Mik book xong vé tàu hỏa giường nằm về Nghệ An hôm 25 tháng Chạp r nha, đặt sớm đỡ tăng giá mà rảnh tay chọn chai mật ong rừng nguyên chất.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 57,
+      "id": "gc-0915",
+      "context": "Ngọc: Nhớ bật đèn nền ấm khi làm tối nữa thì ngồi làm việc cả ngày mới thoải mái. | Tú: Nếu thứ Năm tuần này rảnh thì mình đi chung qua showroom gần cầu Sài Gòn xem thử thực tế. | Minh: Ai dùng ghế công thái học rồi cho mình xin nhận xét xem tầm 1 triệu rưỡi có đáng mua không.",
+      "question": "Dự kiến thứ Năm tuần này em ghé showroom gần cầu Sài Gòn xem ghế công thái học, anh chị có gợi ý mẫu nào phù hợp không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Vào thứ Năm tuần này em ghé showroom gần cầu Sài Gòn xem ghế công thái học, anh chị có thể cho em xem thử thực tế trước khi xuống tiền ạ.",
+      "baseline_reply": "Dạ em đang dùng bàn nâng hạ mua tại showroom gần cầu Sài Gòn trong tầm 1 triệu, thấy cải thiện tình trạng đau nhức do ngồi sai tư thế rất rõ rệt ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 58,
+      "id": "gc-0573",
+      "context": "Đức: Giá vé xe khách chất lượng cao sát ngày tăng nhanh lắm nên mình phải kiểm tra hành lý ký gửi trước khi ra sân bay. | Lan: Ngoài vé xe thì mình cũng đang tìm mua chai mật ong rừng nguyên chất tầm 1 triệu 2 mang về biếu gia đình. | Nam: Ai cùng mua chai mật ong rừng nguyên chất thì gom đơn chung luôn để được chiết khấu đẹp nha. | Mai: Trước khi nghỉ từ mùng 5 Tết, team nhớ hoàn tất đầu việc và cập nhật lịch nghỉ phép nhé.",
+      "question": "Mọi người đã chốt vé xe khách chất lượng cao về Nha Trang ngày mùng 5 Tết chưa, có ai gom mua chai mật ong rừng nguyên chất chung không?",
+      "tone": "informal",
+      "candidate_reply": "Cứ giữ vé xe khách chất lượng cao cho mình nhé, và mình cũng sẽ chốt mua chai mật ong rừng nguyên chất chung.",
+      "baseline_reply": "Mình đang canh vé tàu sớm buổi sáng về Huế ngày mùng 5 Tết, chốt xong mình nhắn lịch nghỉ phép và phần đặt vé sớm kẻo hết chỗ đẹp lên nhóm liền.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 59,
+      "id": "gc-1023",
+      "context": "Thảo: Hôm trước mình mua thử ở gian hàng chính hãng thấy trà ô long túi lọc mới và thơm lắm. | Ngọc: Ai mua chung thì chốt trước 14h00 chiều mai để mình gom đủ số lượng hưởng giá sỉ rẻ hơn lẻ 35 nghìn mỗi hộp.",
+      "question": "Có ai thử trà ô long túi lọc bên gian hàng chính hãng r cho mik hỏi ngon ko để đặt 2 hộp lớn nè?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đang xài trà ô long túi lọc bên gian hàng chính hãng mua nay tặng bạn mới nha.",
+      "baseline_reply": "Hàng gian hàng chính hãng giao nhanh lắm, đặt trc 14h00 hôm nay là mai mốt có trà ô long túi lọc ăn vặt ở cty r.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 60,
+      "id": "gc-1514",
+      "context": "Ngọc: Cuối tuần này mình cần đưa bé mèo mướp ở nhà đi mua cát vệ sinh ít bụi mà đang tìm chỗ uy tín. | Nam: Trước mình hay đưa bé nhà mình qua phòng khám thú y và spa thú cưng gần công viên, bác sĩ nhẹ nhàng và tư vấn rất kỹ. | Huy: Chi phí bên phòng khám thú y và spa thú cưng gần công viên thường rơi vào khoảng 700 nghìn, có báo giá trước khi làm. | Linh: Nếu đi vào cuối tuần tới thì bạn nhớ cho bé ăn nhẹ trước 2 tiếng nhé.",
+      "question": "Mọi người có biết chỗ nào tốt để đưa bé mèo mướp ở nhà đi mua cát vệ sinh ít bụi tầm 700 nghìn vào cuối tuần tới không?",
+      "tone": "informal",
+      "candidate_reply": "Cứ đưa bé nhà mình qua phòng khám thú y và spa thú cưng gần công viên vào cuối tuần tới đi nhé.",
+      "baseline_reply": "Nếu bạn bận thì bên bệnh viện thú y có dịch vụ lưu trú có nhận đưa đón tận nhà, nhưng tự đưa hai bé mèo con đi tối thứ Sáu sau giờ làm vẫn yên tâm hơn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 61,
+      "id": "gc-0606",
+      "context": "Quân: Đợt này làm việc tại nhà nhiều nên mình bị đau nhức do ngồi sai tư thế quá mọi người ơi. | Huy: Mình đang tìm mua đèn kẹp màn hình tầm 1 triệu rưỡi ở showroom gần cầu Sài Gòn mà phân vân mấy mẫu. | Ngọc: Hôm trước mình nâng cấp đèn kẹp màn hình xong thấy đỡ đau nhức do ngồi sai tư thế hẳn luôn. | Linh: Nhớ test kỹ chính sách bảo hành 24 tháng nữa thì ngồi làm việc cả ngày mới thoải mái. | Đức: Nếu thứ Bảy này rảnh thì mình đi chung qua showroom gần cầu Sài Gòn xem thử thực tế.",
+      "question": "Tầm 1 triệu rưỡi mua đèn kẹp màn hình ở showroom gần cầu Sài Gòn để đỡ đau nhức do ngồi sai tư thế có ổn không mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Cứ thử đèn kẹp màn hình ở showroom gần cầu Sài Gòn mà nhớ test kỹ chính sách bảo hành 24 tháng luôn.",
+      "baseline_reply": "Mình dùng đèn kẹp màn hình mua ở showroom gần cầu Sài Gòn gần năm nay rồi, tầm 1 triệu rất đáng tiền và đỡ nhanh mệt khi làm cả ngày rõ luôn.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 62,
+      "id": "gc-0021",
+      "context": "Mai: Hôm qua mình đi ngang nhà hàng đối diện tòa nhà thấy đông lắm, chắc đi tầm 12h15 mới đỡ chờ. | Tú: Mình đang thèm bún bò Huế, mà ai không hợp thì gọi thêm miến lươn trộn cũng tiện. | Đức: Nếu xuống sảnh giữ bàn trước thì báo sớm để mình chốt số lượng người.",
+      "question": "Anh chị cho em xác nhận suất bún bò Huế ở nhà hàng đối diện tòa nhà lúc 12h15 để em đặt trước nhé?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận số lượng người (tầm 12h15) và đặt bún bò Huế ngay.",
+      "baseline_reply": "Cảm ơn mọi người, em chốt bún bò Huế phần nhiều rau sống và sẽ có mặt ở nhà hàng đối diện tòa nhà đúng 12h15 ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 63,
+      "id": "gc-1337",
+      "context": "Đức: Trước khi phát hành lúc 17h00 chiều nay, cả nhóm nhớ chạy lại bộ test tự động cho an toàn. | Linh: Bên QA đang kiểm tra lại luồng cổng tra cứu báo cáo trên nhánh release tuần này xem còn phát sinh gì không. | Minh: Nếu mọi thứ xanh hết thì đúng 17h00 chiều nay mình tiến hành deploy luôn. | Trang: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 17h00 chiều nay.",
+      "question": "Bản vá trùng bản ghi khi bấm nhanh cho cổng tra cứu báo cáo trên nhánh release tuần này đã sẵn sàng deploy lúc 17h00 chiều nay chưa?",
+      "tone": "informal",
+      "candidate_reply": "Bản vá trùng bản ghi khi bấm nhanh cho cổng tra cứu báo cáo trên nhánh release tuần này đã xử lý xong và sẵn sàng deploy lúc 17h00 chiều nay.",
+      "baseline_reply": "Mình vừa kiểm tra lại biểu đồ độ trễ cho bộ xử lý thông báo trên nhánh release tuần này, lỗi thiếu kiểm tra dữ liệu rỗng đã hết, đúng 17h00 chiều nay deploy được nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 64,
+      "id": "gc-0770",
+      "context": "Trang: Nếu đi vào chiều thứ Tư thì bạn nhớ đặt lịch hẹn trước để khỏi chờ lâu nhé. | Huy: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng. | Minh: Ai có kinh nghiệm gửi khách sạn thú cưng 3 ngày cho bé mèo Anh lông ngắn chia sẻ thêm giúp mình với nha.",
+      "question": "Em dự định đưa bé mèo Anh lông ngắn tới trung tâm thú y mở cửa cuối tuần vào chiều thứ Tư, anh chị có lưu ý gì ngoài việc đặt lịch hẹn trước để khỏi chờ lâu không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn bạn đã chia sẻ địa chỉ trung tâm thú y mở cửa cuối tuần, em sẽ lưu lại cho tiện theo dõi.",
+      "baseline_reply": "Anh chị nên nhắn tin đặt lịch trước với bệnh viện thú y có dịch vụ lưu trú từ hôm nay để giữ khung sáng thứ Bảy lúc 9h30 thuận tiện nhất cho bé mèo Anh lông ngắn ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 65,
+      "id": "gc-2013",
+      "context": "Linh: Mình vừa đẩy bản vá trùng bản ghi khi bấm nhanh cho API đơn hàng lên môi trường UAT rồi nhé. | Thảo: Trước khi phát hành lúc 16h00 chiều nay, cả nhóm nhớ xác nhận với đội QA cho an toàn. | Bình: Bên QA đang kiểm tra lại luồng API đơn hàng trên môi trường UAT xem còn phát sinh gì không.",
+      "question": "Em xin phép xác nhận lịch triển khai API đơn hàng lên môi trường UAT vào 16h00 chiều nay nhé mọi người?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em xác nhận với đội QA đã hoàn tất bước xác nhận với đội QA cho API đơn hàng trước 16h00 chiều nay.",
+      "baseline_reply": "Vâng, bản vá bộ nhớ đệm chưa làm mới của module đăng nhập đã qua kiểm thử trên môi trường UAT, em sẽ trực hỗ trợ lúc 16h00 chiều nay ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 66,
+      "id": "gc-1032",
+      "context": "Vy: Bên tiệm pha máy bên hông tòa nhà hôm nay mua năm ly được miễn phí ship, gom đơn tầm 14h30 đặt luôn là vừa. | Ngọc: Ai uống trà sen vàng thì nhắn rõ mức đường đá như không đường thêm trân châu trắng để mình ghi chú. | Huy: Mình đứng ra gom đơn tới đúng 14h30 rồi bấm đặt một lượt nhé. | Mai: Nhận nước ở quầy lễ tân rồi mình mang lên pantry chia cho mọi người.",
+      "question": "Ai đặt trà sen vàng ở tiệm pha máy bên hông tòa nhà trước 14h30 thì nhắn ghi chú đường đá nhé?",
+      "tone": "informal",
+      "candidate_reply": "Nước ở tiệm pha máy bên hông tòa nhà thường có trà sen vàng, bạn ghi nhận đường đá và nhắn lịch 14h30 nhé.",
+      "baseline_reply": "Chiều nay cần ly cà phê sữa đá 30 phần trăm đường ít đá để nạp năng lượng, chốt đơn tiệm pha máy bên hông tòa nhà trước 14h30 giúp mình nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 67,
+      "id": "gc-0106",
+      "context": "Đức: Tối nay có kèo chạy bộ công viên ở sân cầu lông khu C lúc 17h30 thứ Năm, ai tham gia không? | Minh: Mình khởi động kỹ kẻo căng cơ, nên mọi người đăng ký sớm để chia cặp cho đều. | Bình: Mình mang theo áo bib chia đội rồi, ai chưa có đồ cứ nhắn trong nhóm nhé.",
+      "question": "Tầm 17h30 thứ Năm mng ra sân cầu lông khu C chơi chạy bộ công viên kịp ko, khởi động kỹ kẻo căng cơ nha?",
+      "tone": "teencode",
+      "candidate_reply": "Chơi chạy bộ công viên ở sân cầu lông khu C lúc 17h30 thứ Năm ko có lo lắng đâu.",
+      "baseline_reply": "Mik kịp lúc 17h30 thứ Năm nha mng, ra sân cầu lông khu C khởi động chút r chơi pickleball luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 68,
+      "id": "gc-2055",
+      "context": "Đức: Mình dự định tổ chức bất ngờ ngắn gọn ở góc bàn làm việc của nhóm lúc 15h00 chiều thứ Tư. | Lan: Cần thêm người phụ viết thiệp chúc mừng cả nhóm để mọi thứ chuẩn bị kịp trước 15h00 chiều thứ Tư. | Huy: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Khoa biết trước mất vui. | Minh: Quà túi đựng laptop da mềm đúng gu anh Khoa hay dùng ở văn phòng luôn.",
+      "question": "Mng thấy mua túi đựng laptop da mềm tầm 900 nghìn tặng sinh nhật anh Khoa lúc 15h00 chiều thứ Tư đc ko?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt túi đựng laptop da mềm nha, trc sinh nhật anh Khoa nhớ tặng.",
+      "baseline_reply": "Chốt túi đựng laptop da mềm vs lịch 15h00 chiều mai ở quán bánh gần công ty đc r mng, nhớ giữ bí mật vs anh Khoa nha.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 69,
+      "id": "gc-0876",
+      "context": "Khoa: Chi phí bên phòng khám và chăm sóc thú cưng đường Lê Văn Sỹ thường rơi vào khoảng 250 nghìn, có báo giá trước khi làm. | Nam: Nếu đi vào sáng mai lúc 8h30 thì bạn nhớ đặt lịch hẹn trước để khỏi chờ lâu nhé. | Lan: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng. | Linh: Ai có kinh nghiệm gửi khách sạn thú cưng 3 ngày cho bé cún Golden chia sẻ thêm giúp mình với nha.",
+      "question": "Tầm sáng mai lúc 8h30 bên phòng khám và chăm sóc thú cưng đường Lê Văn Sỹ có đông lắm ko, có cần đặt lịch trc ko nhỉ?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt phòng khám thú y bên phòng khám và chăm sóc thú cưng đường Lê Văn Sỹ lúc 8h30 nhé.",
+      "baseline_reply": "Chốt phòng khám và chăm sóc thú cưng đường Lê Văn Sỹ vào tối thứ Sáu sau giờ làm đi bạn, nhớ cho bé ăn nhẹ trước 2 tiếng đầy đủ là yên tâm nha.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 70,
+      "id": "gc-0400",
+      "context": "Hà: Nhận nước ở quầy lễ tân rồi mình mang lên pantry chia cho mọi người. | Mai: Uống ly nước mát buổi chiều lấy sức chạy nốt việc hôm nay.",
+      "question": "Ai đặt nước ép cam tươi ở tiệm pha máy bên hông tòa nhà trước 14h30 thì nhắn đường đá cho mik nha?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đặt nước ép cam tươi ngay bên tiệm pha máy bên hông tòa nhà, sau khi nhận nước mình sẽ nhắn đường đá cho bạn nha.",
+      "baseline_reply": "Thêm giùm mik phần nước ép cam tươi (nguyên vị không topping) vào đơn tiệm pha máy bên hông tòa nhà lúc 14h30 nha, lát nhận nước mik bank ngay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 71,
+      "id": "gc-0160",
+      "context": "Linh: Tối nay có ai muốn đi xem phim trinh thám mới ra ở rạp tầng 5 khu đô thị suất 19h30 tối nay không? | Lan: Mình vừa mở ứng dụng thấy suất 19h30 tối nay ở rạp tầng 5 khu đô thị vẫn còn hàng G ngồi cho thoáng. | Hà: Xem xong phim trinh thám mới ra cả nhóm ghé quán trà chanh ngồi nói chuyện nữa là đẹp bài luôn. | Quân: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Minh: Suất 19h30 tối nay đi từ công ty sang rạp tầng 5 khu đô thị ăn nhẹ chút rồi vào rạp là vừa.",
+      "question": "Sau buổi xem phim trinh thám mới ra tại rạp tầng 5 khu đô thị, mọi người có muốn cùng ghé quán trà chanh ngồi nói chuyện không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình vừa mở ứng dụng thấy suất 19h30 tối nay ở rạp tầng 5 khu đô thị vẫn còn hàng G ngồi cho thoáng, mọi người chọn đi nhé.",
+      "baseline_reply": "Dạ em ủng hộ đi ghé quán trà chanh ngồi nói chuyện sau khi xem xong phim hài cuối tuần tại rạp tầng 5 khu đô thị, anh chị cứ đặt vé giúp em nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 72,
+      "id": "gc-1138",
+      "context": "Mai: Tối nay có kèo bóng đá mini ở sân ngoài trời khu đô thị lúc 6h30 sáng mai, ai tham gia không? | Hà: Mình chia tiền sân tại chỗ, nên mọi người đăng ký sớm để chia cặp cho đều. | Minh: Mình mang theo ống cầu mới rồi, ai chưa có đồ cứ nhắn trong nhóm nhé. | Linh: Hôm nay trời mát, ra sân ngoài trời khu đô thị chơi bóng đá mini vận động chút cho khỏe. | Ngọc: Tan làm tầm 17h30 thay đồ rồi chạy thẳng qua sân ngoài trời khu đô thị là vừa kịp 6h30 sáng mai.",
+      "question": "Kèo bóng đá mini ở sân ngoài trời khu đô thị lúc 6h30 sáng mai ai đi đc nữa ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Kèo ở sân ngoài trời khu đô thị lúc 6h30 sáng mai mng thấy hợp lý ko, cùng chia tiền sân tại chỗ luôn.",
+      "baseline_reply": "Kèo bóng đá mini ở sân ngoài trời khu đô thị vui nhìu, đúng 6h30 chiều nay mik tới mang theo ống cầu mới luôn.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 73,
+      "id": "gc-0052",
+      "context": "Lan: Trưa nay ăn bún bò Huế ở quán góc phố không cả nhà? | Trang: Hôm qua mình đi ngang quán góc phố thấy đông lắm, chắc đi tầm 11h45 mới đỡ chờ. | Phúc: Mình đang thèm bún bò Huế, mà ai không hợp thì gọi thêm bánh cuốn nóng cũng tiện. | Linh: Nếu gom đơn đặt chung một lần thì báo sớm để mình chốt số lượng người. | Đức: Mình ăn thêm trà đá nhé, trưa nay họp xong hơi trễ chút.",
+      "question": "Tầm 11h45 đi quán góc phố ăn bún bò Huế đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt quán góc phố lúc 11h45, trc mng nhớ trao đổi lịch họp xong với quán góc phố.",
+      "baseline_reply": "Đợi mik xong việc tầm 11h45 r đi nhà hàng đối diện tòa nhà ăn bún đậu mắm tôm, nhớ gọi nước dùng nóng riêng giùm mik.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 74,
+      "id": "gc-0101",
+      "context": "Hà: Mình đang thèm cơm gà xối mỡ, mà ai không hợp thì gọi thêm bánh cuốn nóng cũng tiện. | Vy: Nếu chia hai bàn ngồi cho rộng thì báo sớm để mình chốt số lượng người.",
+      "question": "Trưa nay mọi người có muốn dùng cơm gà xối mỡ tại quán nhỏ phía sau sảnh lúc 12h00 không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình thấy phương án chia hai bàn ngồi cho rộng rất hợp lý ạ.",
+      "baseline_reply": "Phương án đi bộ qua đó cho mát cho bữa cơm gà xối mỡ khá tiện, nếu quán nhỏ phía sau sảnh đông em dùng bánh mì chảo cũng được ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 75,
+      "id": "gc-0121",
+      "context": "Khoa: Cuối tuần này ghé mừng nhà mới của Minh lúc 17h30 Chủ nhật nhé mọi người. | Thảo: Chủ nhà đang tính làm lẩu gà lá é kèm soda chanh muối cho ấm cúng. | Yến: Cả nhóm góp chung mua khay trà gỗ tặng tân gia cho thiết thực nha. | Nam: Mình tới sớm khoảng 20 phút để phụ chuẩn bị loa Bluetooth luôn.",
+      "question": "Ai đi mừng nhà mới của Minh lúc 17h30 Chủ nhật đc thì điểm danh để chủ nhà nấu lẩu gà lá é nè.",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi mừng nhà mới của Minh lúc 17h30 Chủ nhật nha, góp phần nấu lẩu gà lá é.",
+      "baseline_reply": "Mik vote khay trà gỗ nha, nhìn sang mà hợp nhà mới của Khoa, còn ăn lẩu gà lá é thì quá đỉnh r.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 76,
+      "id": "gc-0713",
+      "context": "Yến: Lúc 15h00 chiều nay nhóm mình cần dùng điều hòa khu làm việc để làm việc với khách hàng. | Bình: Mình vừa xem qua thì chắc phải kiểm tra lại dây kết nối mới kịp tiến độ. | Huy: Không biết ở quầy lễ tân tầng trệt có sẵn đồ dự phòng hay phải xuống kho lấy. | Mai: Ai tiện đường ghé qua kiểm tra điều hòa khu làm việc giúp nhóm trước 15h00 chiều nay với. | Ngọc: Xong việc nhớ ghi lại tình trạng để hành chính tiện theo dõi.",
+      "question": "Anh chị nào tiện hỗ trợ kiểm tra lại dây kết nối cho điều hòa khu làm việc tại quầy lễ tân tầng trệt trước 15h00 chiều nay giúp em được không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận với anh chị ở quầy lễ tân tầng trệt trước 15h00 chiều nay ạ.",
+      "baseline_reply": "Anh chị yên tâm, em đang tiến hành kiểm tra lại dây kết nối cho điều hòa khu làm việc và sẽ cập nhật trạng thái sớm nhất ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 77,
+      "id": "gc-0505",
+      "context": "Thảo: Hôm qua mình đi ngang quán góc phố thấy đông lắm, chắc đi tầm 12h20 mới đỡ chờ. | Yến: Mình đang thèm phở bò tái nạm, mà ai không hợp thì gọi thêm cơm văn phòng cũng tiện. | Đức: Nếu đặt giao về văn phòng thì báo sớm để mình chốt số lượng người. | Quân: Mình ăn thêm trứng ốp la nhé, trưa nay họp xong hơi trễ chút. | Bình: Tầm 12h20 xong việc rồi xuống chung luôn cho vui.",
+      "question": "Tầm 12h20 đi quán góc phố ăn phở bò tái nạm đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik có mua phở bò tái nạm ở quán góc phố về ăn trưa nay nướng.",
+      "baseline_reply": "Gọi giùm mik 1 suất phở bò tái nạm (thêm trứng ốp la) nha, lát 12h20 mik chạy ra quán nhỏ phía sau sảnh vs mng.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 78,
+      "id": "gc-1701",
+      "context": "Tú: Cuối tuần này mình cần đưa bé cún Golden đi kiểm tra tiêu hóa và tẩy giun mà đang tìm chỗ uy tín. | Đức: Trước mình hay đưa bé nhà mình qua bệnh viện thú y tổng hợp quận 3, bác sĩ nhẹ nhàng và tư vấn rất kỹ.",
+      "question": "Tầm chiều Chủ nhật lúc 15h00 bên bệnh viện thú y tổng hợp quận 3 có đông lắm ko, có cần đặt lịch trc ko nhỉ?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt bệnh viện thú y tổng hợp quận 3 lúc 15h00 để đỡ chờ lâu cho bé cún Golden.",
+      "baseline_reply": "Chốt trung tâm thú y mở cửa cuối tuần vào chiều Chủ nhật lúc 15h00 đi bạn, nhớ cho bé ăn nhẹ trước 2 tiếng đầy đủ là yên tâm nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 79,
+      "id": "gc-0570",
+      "context": "Khoa: Mình tìm được một khách sạn sát biển giá khá ổn, tối về còn tiện chụp ảnh hoàng hôn. | Bình: Nếu đi đông thì nên chia nhóm mua đồ ăn vặt trong hôm nay kẻo cuối tuần hết chỗ. | Quân: Ai đi được thì nhắn xác nhận để mình tính chi phí ô tô tự lái và khách sạn sát biển.",
+      "question": "Cuối tuần này mng chốt kèo Vũng Tàu đi ô tô tự lái lúc 20h00 tối thứ Sáu ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik chốt Vũng Tàu đi ô tô tự lái lúc 20h00 tối thứ Sáu r nha.",
+      "baseline_reply": "Chốt khu cắm trại ngoài trời ở Vũng Tàu đc đó mng, để mik phụ đặt cọc phòng tối nay luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 80,
+      "id": "gc-0591",
+      "context": "Mai: Nhớ bật đèn nền ấm khi làm tối nữa thì ngồi làm việc cả ngày mới thoải mái. | Khoa: Nếu ngày mai rảnh thì mình đi chung qua shop đồ văn phòng uy tín xem thử thực tế. | Nam: Ai dùng bàn phím cơ low-profile rồi cho mình xin nhận xét xem tầm 5 triệu có đáng mua không.",
+      "question": "Dự kiến ngày mai em ghé shop đồ văn phòng uy tín xem bàn phím cơ low-profile, anh chị có gợi ý mẫu nào phù hợp không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Vào ngày mai em ghé shop đồ văn phòng uy tín xem bàn phím cơ low-profile, anh chị có thể chốt đơn và hẹn giao hàng tận nhà sau khi hết sáng hôm trước ạ.",
+      "baseline_reply": "Dạ em đang dùng bàn phím cơ low-profile mua tại đại lý phân phối chính thức trong tầm 5 triệu rưỡi, thấy cải thiện tình trạng căng cơ cổ vai rất rõ rệt ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 81,
+      "id": "gc-0135",
+      "context": "Phúc: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Quân: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Đức: Mọi người cứ chuyển trong tối nay cũng được, không cần vội đâu. | Minh: Cảm ơn cả nhà đã nhiệt tình hưởng ứng kèo trà sữa chiều nay nhé.",
+      "question": "Ai chuyển tiền trà sữa chiều nay 180 nghìn r thì nhắn 1 câu để mik note lại nha?",
+      "tone": "teencode",
+      "candidate_reply": "Mik vừa chuyển 180 nghìn tiền trà sữa chiều nay qua chuyển khoản nội bộ r nha.",
+      "baseline_reply": "Hóa đơn trà sữa chiều nay khớp r, lát lúc rảnh trong ngày mik gửi 180 nghìn qua gửi tiền mặt ở bàn liền.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 82,
+      "id": "gc-0303",
+      "context": "Khoa: Mình đứng ra gom đơn tới đúng 15h15 rồi bấm đặt một lượt nhé. | Mai: Nhận nước ở quầy lễ tân rồi mình mang lên pantry chia cho mọi người. | Phúc: Uống ly nước mát buổi chiều lấy sức chạy nốt việc hôm nay.",
+      "question": "Chiều nay anh chị nào đặt matcha latte đá tại tiệm cà phê dưới sảnh trước 15h15 vui lòng nhắn giúp em nhé?",
+      "tone": "formal",
+      "candidate_reply": "Vâng, em sẽ mang nước matcha latte đá tới tiệm cà phê dưới sảnh để mọi người dùng chung nhé.",
+      "baseline_reply": "Em gửi đơn một ly matcha latte đá 30 phần trăm đường ít đá kịp trước 15h15 nhé, cảm ơn bạn nhiều ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 83,
+      "id": "gc-1296",
+      "context": "Nam: Hôm qua mình đi ngang quán đầu ngõ thấy đông lắm, chắc đi tầm 12h20 mới đỡ chờ. | Yến: Mình đang thèm hủ tiếu Nam Vang, mà ai không hợp thì gọi thêm gỏi cuốn tôm thịt cũng tiện. | Tú: Nếu ghé sớm kẻo hết suất ngon thì báo sớm để mình chốt số lượng người. | Linh: Mình ăn thêm trứng ốp la nhé, trưa nay họp xong hơi trễ chút.",
+      "question": "Anh chị cho em xác nhận suất hủ tiếu Nam Vang ở quán đầu ngõ lúc 12h20 để em đặt trước nhé?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận số lượng người 12h20, anh chị xuống sớm chuẩn 12h20.",
+      "baseline_reply": "Phương án chia hai bàn ngồi cho rộng cho bữa hủ tiếu Nam Vang khá tiện, nếu quán quen bên đường đông em dùng bánh mì chảo cũng được ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 84,
+      "id": "gc-1494",
+      "context": "Linh: Năm nay công ty chốt đi du lịch khu sinh thái Hồ Tràm kéo dài 3 ngày 2 đêm cuối tuần nha mọi người. | Tú: Ban tổ chức đang lên lịch di chuyển bằng tàu cao tốc và có chương trình workshop gắn kết đội ngũ. | Yến: Phòng mình cần hoàn tất phần xác nhận thông tin căn cước để đặt vé trước sáng thứ Hai tuần sau để gửi hành chính tổng hợp. | Trang: Ai có yêu cầu riêng về phòng nghỉ hay ăn uống thì nhắn sớm trước sáng thứ Hai tuần sau.",
+      "question": "Đi khu sinh thái Hồ Tràm bằng tàu cao tốc ai muốn ở chung phòng thì ghép cặp sớm nha, có ai đăng ký workshop gắn kết đội ngũ ko?",
+      "tone": "teencode",
+      "candidate_reply": "Chọn tàu cao tốc đi khu sinh thái Hồ Tràm cuối tuần là đẹp nha, nhớ ghép cặp sớm cho đỡ mệt cuối tuần.",
+      "baseline_reply": "Mik xung phong phụ chuẩn bị cho phần workshop gắn kết đội ngũ, tuần sau mng bàn nhanh chút là đẹp.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 85,
+      "id": "gc-1263",
+      "context": "Linh: Mình vừa đẩy bản vá sai định dạng ngày giờ cho cổng tra cứu báo cáo lên nhánh release tuần này rồi nhé. | Mai: Trước khi phát hành lúc 9h00 sáng mai, cả nhóm nhớ kiểm tra lại biểu đồ độ trễ cho an toàn.",
+      "question": "Trước khi lên cổng tra cứu báo cáo lúc 9h00 sáng mai có cần kiểm tra lại biểu đồ độ trễ kỹ lại ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik vừa kiểm tra lại biểu đồ độ trễ cho cổng tra cứu báo cáo, chắc chắn lúc 9h00 sáng mai cx ổn.",
+      "baseline_reply": "Okela chốt nhánh release tuần này lúc 9h00 chiều nay nha team, mik đã theo dõi log lỗi 15 phút xong xuôi cho cổng tra cứu báo cáo r.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 86,
+      "id": "gc-1499",
+      "context": "Vy: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Ngọc: Suất 19h30 tối nay đi từ công ty sang rạp lớn đầu đường ăn nhẹ chút rồi vào rạp là vừa.",
+      "question": "Em đặt dãy F sát lối đi cho suất phim khoa học viễn tưởng lúc 19h30 tối nay ở rạp lớn đầu đường, anh chị thấy ổn không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận hai người cùng tham gia buổi chiếu phim khoa học viễn tưởng lúc 19h30 tối nay ở rạp lớn đầu đường, anh chị thấy ổn không ạ?",
+      "baseline_reply": "Lịch xem phim khoa học viễn tưởng lúc 19h30 tối nay khá phù hợp với em, em xin góp phần bắp nước cùng nhóm ở rạp gần công ty ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 87,
+      "id": "gc-1707",
+      "context": "Ngọc: Tuần này sinh nhật anh Khoa, nhóm mình góp quỹ mua sổ tay bìa da kèm bút ký tặng nhé. | Linh: Ngân sách tầm 900 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Quân: Mình dự định tổ chức bất ngờ ngắn gọn ở quán bánh gần công ty lúc 16h30 chiều thứ Sáu. | Minh: Cần thêm người phụ ghé cửa hàng gói quà để mọi thứ chuẩn bị kịp trước 16h30 chiều thứ Sáu. | Nam: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Khoa biết trước mất vui.",
+      "question": "Mọi người thấy phương án chọn sổ tay bìa da kèm bút ký trong ngân sách 900 nghìn tặng sinh nhật anh Khoa có hợp lý không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn bạn đã chia sẻ lịch sinh nhật anh Khoa, nhóm mình sẽ chuẩn bị sổ tay bìa da kèm bút ký cho anh Khoa.",
+      "baseline_reply": "Em đồng ý kế hoạch tổ chức cho anh Khoa tại khu sinh hoạt chung lúc 16h30 trưa thứ Năm, chia quỹ xong anh chị báo em nhé ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 88,
+      "id": "gc-0480",
+      "context": "Tú: Mình đang bị hụt phần bài tập tổng hợp bấm giờ, làm đề thử hay bị quá giờ. | Nam: Mình mới tổng hợp xong ngân hàng câu hỏi trắc nghiệm, lát gửi lên quán cà phê yên tĩnh quận 3 cho cả nhóm dùng chung. | Vy: Hay tụi mình lập lịch học chung vào tối thứ Ba và thứ Năm lúc 20h00 để có động lực giữ tiến độ. | Thảo: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần bài tập tổng hợp bấm giờ là nhớ lâu nhất. | Minh: Ai tham gia nhóm ôn chứng chỉ AWS Solutions Architect thì nhắn xác nhận để mình tạo lịch trên quán cà phê yên tĩnh quận 3.",
+      "question": "Team ôn chứng chỉ AWS Solutions Architect chốt lịch tối thứ Ba và thứ Năm lúc 20h00 trên quán cà phê yên tĩnh quận 3 để kịp giữ nhịp học đều không bỏ buổi nha mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik chốt lịch tối thứ Ba và thứ Năm lúc 20h00 trên quán cà phê yên tĩnh quận 3 r n tám phần bài tập tổng hợp bấm giờ là nhớ lâu nhất n.",
+      "baseline_reply": "Lịch tối thứ Ba và thứ Năm lúc 20h00 quá đẹp vs mik luôn, giữ đều nhịp này là chắc kèo đạt mục tiêu chứng chỉ AWS Solutions Architect.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 89,
+      "id": "gc-0767",
+      "context": "Phúc: Mình đang bị hụt phần dạng câu hỏi bẫy hay sai, làm đề thử hay bị quá giờ. | Vy: Mình mới tổng hợp xong khóa học video thực hành, lát gửi lên kênh thoại trên Discord cho cả nhóm dùng chung.",
+      "question": "Buổi mỗi tối 45 phút từ 21h00 này mng muốn giải đề bấm giờ hay ôn kỹ phần dạng câu hỏi bẫy hay sai trc?",
+      "tone": "teencode",
+      "candidate_reply": "Nghe bạn tổng hợp xong khóa học video thực hành r, ra phòng học trc của nhóm nhớ rảnh phần dạng câu hỏi bẫy hay sai trc.",
+      "baseline_reply": "Cho mik join team ôn kỳ thi IELTS 7.0 lịch mỗi tối 45 phút từ 21h00 trên thư viện trung tâm vs nha, học chung cho có động lực.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 90,
+      "id": "gc-0891",
+      "context": "Ngọc: Ngân sách tầm 800 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Phúc: Mình dự định tổ chức bất ngờ ngắn gọn ở góc bàn làm việc của nhóm lúc 16h00 chiều nay. | Thảo: Cần thêm người phụ mua thêm trái cây và nước uống để mọi thứ chuẩn bị kịp trước 16h00 chiều nay. | Đức: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Đức biết trước mất vui. | Quân: Quà sổ tay bìa da kèm bút ký đúng gu anh Đức hay dùng ở văn phòng luôn.",
+      "question": "Tổ chức cho anh Đức ở góc bàn làm việc của nhóm lúc 16h00 chiều nay, ai phụ phần mua thêm trái cây và nước uống giúp nhóm vs?",
+      "tone": "teencode",
+      "candidate_reply": "Chọn góc bàn làm việc của nhóm lúc 16h00 chiều nay cho anh Đức là đẹp nha, nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Đức biết trước mất vui.",
+      "baseline_reply": "Món sổ tay bìa da kèm bút ký đúng gu anh Đức luôn á, để mik nhận đặt bánh kem và nến r mang qua khu sinh hoạt chung lúc 16h00 chiều thứ Tư.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 91,
+      "id": "gc-1298",
+      "context": "Quân: Mình đang tìm mua bàn phím cơ low-profile tầm 1 triệu rưỡi ở gian hàng chính hãng trên sàn mà phân vân mấy mẫu. | Tú: Hôm trước mình nâng cấp bàn phím cơ low-profile xong thấy đỡ mỏi lưng khi ngồi lâu hẳn luôn. | Thảo: Nhớ chỉnh màn hình ngang tầm mắt nữa thì ngồi làm việc cả ngày mới thoải mái. | Yến: Nếu ngày mai rảnh thì mình đi chung qua gian hàng chính hãng trên sàn xem thử thực tế.",
+      "question": "Anh chị có kinh nghiệm chọn bàn phím cơ low-profile trong tầm 1 triệu rưỡi tại gian hàng chính hãng trên sàn để khắc phục mỏi lưng khi ngồi lâu không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Nếu anh chị đang gặp mỏi lưng khi ngồi lâu thì anh chị nên thử bàn phím cơ low-profile trong tầm 1 triệu rưỡi tại gian hàng chính hãng trên sàn xem có cải thiện không ạ.",
+      "baseline_reply": "Với ngân sách 1 triệu rưỡi thì chọn ghế công thái học ở gian hàng chính hãng trên sàn là khá hợp lý rồi ạ, bên đó hỗ trợ bảo hành cũng nhanh.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 92,
+      "id": "gc-0287",
+      "context": "Bình: Tính ra mỗi người khoảng 95 nghìn, mọi người gửi bằng gửi tiền mặt ở bàn giúp mình. | Huy: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Vy: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Nam: Mọi người cứ chuyển trong tối nay cũng được, không cần vội đâu. | Thảo: Cảm ơn cả nhà đã nhiệt tình hưởng ứng kèo tiệc nướng cuối tuần nhé.",
+      "question": "Tiền tiệc nướng cuối tuần mình chia 95 nghìn mỗi người, cả nhà gửi qua gửi tiền mặt ở bàn trong tối nay nhé?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn đã chia tiền tiệc nướng cuối tuần, mình sẽ gửi qua gửi tiền mặt ở bàn trong tối nay nhé.",
+      "baseline_reply": "Mình vừa gửi 95 nghìn tiền ăn trưa văn phòng qua chuyển cùng nội dung tên món rồi nhé, bạn kiểm tra giúp mình nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 93,
+      "id": "gc-0998",
+      "context": "Đức: Mình vừa đẩy bản vá phản hồi chậm ở trang danh sách cho module đăng nhập lên nhánh release tuần này rồi nhé. | Mai: Trước khi phát hành lúc 9h00 sáng mai, cả nhóm nhớ xác nhận với đội QA cho an toàn. | Tú: Bên QA đang kiểm tra lại luồng module đăng nhập trên nhánh release tuần này xem còn phát sinh gì không. | Hà: Nếu mọi thứ xanh hết thì đúng 9h00 sáng mai mình tiến hành deploy luôn. | Quân: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 9h00 sáng mai.",
+      "question": "Bản vá phản hồi chậm ở trang danh sách cho module đăng nhập trên nhánh release tuần này đã sẵn sàng deploy lúc 9h00 sáng mai chưa?",
+      "tone": "informal",
+      "candidate_reply": "Bản vá phản hồi chậm ở trang danh sách cho module đăng nhập trên nhánh release tuần này đã xong, mình sẽ xác nhận với đội QA và tiến hành deploy lúc 9h00 sáng mai.",
+      "baseline_reply": "Mình đã kiểm tra lại bản vá phản hồi chậm ở trang danh sách, không ảnh hưởng luồng khác của hệ thống tìm kiếm, chốt 9h00 sáng mai nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 94,
+      "id": "gc-0202",
+      "context": "Nam: Sáng nay kết nối VPN nội bộ của mình tự nhiên bị báo quá thời gian chờ làm khó trao đổi với nhóm từ xa. | Ngọc: Mình cũng mới gặp lỗi tương tự trên kết nối VPN nội bộ hôm qua luôn. | Lan: Bạn thử cách cập nhật phiên bản mới nhất trước xem có hết báo quá thời gian chờ không nhé. | Đức: Nếu vẫn chưa ổn thì gửi phiếu qua trang hướng dẫn nội bộ để họ kiểm tra từ xa giúp. | Tú: Mình vừa nhắn trang hướng dẫn nội bộ, họ báo đang kiểm tra và sẽ phản hồi trước giờ họp 10h00.",
+      "question": "Anh chị cho em hỏi có cách khắc phục nhanh lỗi kết nối VPN nội bộ bị báo quá thời gian chờ không ạ, hiện em đang khó trao đổi với nhóm từ xa?",
+      "tone": "formal",
+      "candidate_reply": "Lỗi kết nối VPN nội bộ thường xuất hiện do kết nối mạng đang gặp trục trặc. Để khắc phục nhanh lỗi kết nối VPN nội bộ anh chị nên cập nhật phiên bản mới nhất của hệ thống kết nối VPN nội bộ.",
+      "baseline_reply": "Nếu anh chị đã thử cập nhật phiên bản mới nhất mà vẫn gián đoạn mở tài liệu nội bộ, anh chị nên gửi phiếu kèm ảnh lỗi tới nhóm hạ tầng hệ thống để được hỗ trợ từ xa trong sáng nay ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 95,
+      "id": "gc-0924",
+      "context": "Ngọc: Chi phí bên trung tâm thú y mở cửa cuối tuần thường rơi vào khoảng 250 nghìn, có báo giá trước khi làm. | Tú: Nếu đi vào tối thứ Sáu sau giờ làm thì bạn nhớ đặt lịch hẹn trước để khỏi chờ lâu nhé. | Phúc: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng. | Nam: Ai có kinh nghiệm tiêm mũi nhắc lại định kỳ cho hai bé mèo con chia sẻ thêm giúp mình với nha.",
+      "question": "Mng biết chỗ nào uy tín để cho hai bé mèo con đi tiêm mũi nhắc lại định kỳ tầm 250 nghìn vào tối thứ Sáu sau giờ làm ko?",
+      "tone": "teencode",
+      "candidate_reply": "Đi tiêm mũi nhắc lại định kỳ ở trung tâm thú y mở cửa cuối tuần là ổn áp nha, bác sĩ tư vấn rất kỹ.",
+      "baseline_reply": "Chốt bệnh viện thú y có dịch vụ lưu trú vào chiều Chủ nhật lúc 15h00 đi bạn, nhớ mang thêm đồ chơi quen mùi của bé đầy đủ là yên tâm nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 96,
+      "id": "gc-1378",
+      "context": "Vy: Sắp tới kỳ nghỉ lễ rồi, mọi người đã đặt vé máy bay khứ hồi về Đà Nẵng ngày mùng 3 chưa? | Lan: Giá vé máy bay khứ hồi sát ngày tăng nhanh lắm nên mình phải chốt lịch trực hỗ trợ khẩn cấp. | Hà: Ngoài vé xe thì mình cũng đang tìm mua hộp cà phê phin biếu gia đình tầm 600 nghìn mang về biếu gia đình. | Khoa: Ai cùng mua hộp cà phê phin biếu gia đình thì gom đơn chung luôn để được chiết khấu đẹp nha.",
+      "question": "Anh chị đã đặt xong vé máy bay khứ hồi cho lịch nghỉ từ mùng 3 chưa ạ, có cần cập nhật lịch bàn giao trước không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ anh chị vừa đặt xong vé máy bay khứ hồi cho lịch nghỉ từ mùng 3 rồi ạ.",
+      "baseline_reply": "Dạ em đã đặt xong vé máy bay khứ hồi về Quy Nhơn vào mùng 3 rồi ạ, em sẽ hoàn tất phần kiểm tra hành lý ký gửi trước khi ra sân bay trước ngày nghỉ.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 97,
+      "id": "gc-0981",
+      "context": "Linh: Không biết ở phòng họp lớn tầng 3 có sẵn đồ dự phòng hay phải xuống kho lấy. | Nam: Ai tiện đường ghé qua kiểm tra thẻ ra vào thang máy giúp nhóm trước 15h00 chiều nay với. | Mai: Xong việc nhớ ghi lại tình trạng để hành chính tiện theo dõi.",
+      "question": "Có ai hỗ trợ báo bộ phận hành chính cho thẻ ra vào thang máy ở phòng họp lớn tầng 3 trước 15h00 chiều nay được không?",
+      "tone": "informal",
+      "candidate_reply": "Cứ báo bộ phận hành chính trực tiếp đi, mình sẽ hỗ trợ báo bộ phận hành chính cho thẻ ra vào thang máy kịp trước 15h00 chiều nay.",
+      "baseline_reply": "Không sao đâu, nhóm mình kiểm tra lại dây kết nối tạm để kịp 15h00 sáng nay, sau đó báo sửa thẻ ra vào thang máy tại tầng 4 khu A.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 98,
+      "id": "gc-1790",
+      "context": "Thảo: Nhắc nhẹ cả team chiều nay có họp review sprint về trang báo cáo tuần lúc 14h00 nhé. | Ngọc: Mình đã đặt phòng họp lớn khu A rồi, mọi người nhớ mang theo laptop để xem kế hoạch kiểm thử. | Khoa: Phần trang báo cáo tuần còn vài câu hỏi cần chia rõ đầu việc từng người trước khi chốt lịch. | Lan: Mình vừa cập nhật kế hoạch kiểm thử để lúc 14h00 vào việc luôn cho gọn.",
+      "question": "Mng vào phòng họp lớn khu A dự họp review sprint về trang báo cáo tuần lúc 14h00 kịp ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik vào lúc 14h00 nha, kịp chia rõ đầu việc từng người cho trang báo cáo tuần.",
+      "baseline_reply": "Nhận lịch 14h00 tại phòng họp lớn khu A r nha, để mik tranh thủ chia rõ đầu việc từng người trên tài liệu thiết kế liền.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 99,
+      "id": "gc-2069",
+      "context": "Bình: Tối nay có ai muốn đi xem phim trinh thám mới ra ở rạp lớn đầu đường suất 19h00 tối Chủ nhật không? | Khoa: Mình vừa mở ứng dụng thấy suất 19h00 tối Chủ nhật ở rạp lớn đầu đường vẫn còn hàng G ngồi cho thoáng. | Lan: Xem xong phim trinh thám mới ra cả nhóm ghé quán trà chanh ngồi nói chuyện nữa là đẹp bài luôn. | Mai: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Phúc: Suất 19h00 tối Chủ nhật đi từ công ty sang rạp lớn đầu đường ăn nhẹ chút rồi vào rạp là vừa.",
+      "question": "Ai đi xem phim trinh thám mới ra suất 19h00 tối Chủ nhật ở rạp lớn đầu đường ko để mik book vé luôn?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi nha, suất 19h00 tối Chủ nhật ở rạp lớn đầu đường hợp lý lắm.",
+      "baseline_reply": "Ngóng phim trinh thám mới ra cả tuần nay r, giữ cho mik 1 ghế ở hàng G ngồi cho thoáng tại rạp khu quận 1 lúc 19h00 tối Chủ nhật nha.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 100,
+      "id": "gc-0405",
+      "context": "Linh: Mới 7h15 sáng mà hướng ngã tư Hàng Xanh đã di chuyển khá chậm do mưa lớn bất chợt rồi mọi người ơi. | Yến: Mình vừa đi ngang ngã tư Hàng Xanh thấy mất gần 25 phút mới thoát qua được. | Nam: Ai sắp ra đường thì né qua đường tránh ngoài vành đai cho đỡ mất thời gian nhé. | Huy: Hôm nay trời mưa lớn bất chợt nên nhóm mình tính chạy xe máy vòng qua đường nhỏ về chung cho an toàn. | Quân: Tầm 7h15 sáng ai ở gần khu mình thì báo để ghép chuyến chạy xe máy vòng qua đường nhỏ luôn.",
+      "question": "Trời mưa lớn bất chợt quá, lát 7h15 sáng có ai chạy xe máy vòng qua đường nhỏ về chung vs mik ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đang chạy xe máy vòng qua đường nhỏ về chung, anh chị nhớ chạy chậm và không chạy quá tốc độ báo đỏ nha.",
+      "baseline_reply": "Mik vừa qua đường song hành xa lộ mất có chục phút thui, né đc hẳn chỗ xe nhích từng mét luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 101,
+      "id": "gc-1721",
+      "context": "Vy: Sáng nay cổng truy cập kho code của mình tự nhiên bị treo ở bước đồng bộ làm khó trao đổi với nhóm từ xa. | Ngọc: Mình cũng mới gặp lỗi tương tự trên cổng truy cập kho code hôm qua luôn. | Huy: Bạn thử cách kiểm tra lại quyền truy cập tài khoản trước xem có hết treo ở bước đồng bộ không nhé. | Lan: Nếu vẫn chưa ổn thì gửi phiếu qua bạn kỹ thuật tầng 3 để họ kiểm tra từ xa giúp. | Phúc: Mình vừa nhắn bạn kỹ thuật tầng 3, họ báo đang kiểm tra và sẽ phản hồi trước khi bàn giao cuối ngày.",
+      "question": "Mik thử kiểm tra lại quyền truy cập tài khoản r mà cổng truy cập kho code vẫn treo ở bước đồng bộ, nhắn bạn kỹ thuật tầng 3 check liền đc ko?",
+      "tone": "teencode",
+      "candidate_reply": "Bạn cứ chuyển tạm sang chế độ dự phòng cho lúc sáng mai ổn định lại, ko bị treo ở bước đồng bộ nữa.",
+      "baseline_reply": "Lỗi báo quá thời gian chờ này do bản update mới đó, mik làm theo hướng dẫn kiểm tra lại quyền truy cập tài khoản mất 5p là xong.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 102,
+      "id": "gc-0216",
+      "context": "Vy: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Quân: Mọi người cứ chuyển trước 17h hôm nay cũng được, không cần vội đâu.",
+      "question": "Anh chị kiểm tra giúp em hóa đơn thuê sân cầu lông tuần này mỗi người 145 nghìn đã chính xác chưa ạ?",
+      "tone": "formal",
+      "candidate_reply": "Anh chị vui nhé, em đã ghi nhận lỗi báo sai khi chuyển khoản và cập nhật hóa đơn thuê sân cầu lông tuần này mỗi người 145 nghìn ạ.",
+      "baseline_reply": "Dạ em xác nhận đã chuyển 145 nghìn cho thuê sân cầu lông tuần này qua gửi tiền mặt ở bàn, cảm ơn mọi người đã ứng trước ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 103,
+      "id": "gc-0179",
+      "context": "Đức: Mình dự định tổ chức bất ngờ ngắn gọn ở khu sinh hoạt chung lúc 16h30 chiều thứ Sáu. | Phúc: Cần thêm người phụ mua thêm trái cây và nước uống để mọi thứ chuẩn bị kịp trước 16h30 chiều thứ Sáu. | Linh: Nhớ giữ bí mật trong nhóm nhỏ này kẻo chị Thảo biết trước mất vui.",
+      "question": "Buổi chúc mừng chị Thảo dự kiến diễn ra tại khu sinh hoạt chung lúc 16h30 chiều thứ Sáu, anh chị nào hỗ trợ phần mua thêm trái cây và nước uống được không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Anh chị muốn chuẩn bị thêm trái cây và nước uống để chị Thảo cảm thấy thoải mái hơn, em xin phụ thêm phần đó ạ.",
+      "baseline_reply": "Vâng, quà sổ tay bìa da kèm bút ký rất phù hợp với chị Thảo, em sẽ chuẩn bị phần viết thiệp chúc mừng cả nhóm kịp trước 16h30 chiều thứ Tư ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 104,
+      "id": "gc-1424",
+      "context": "Vy: Nhóm mình có ai đang ôn chứng chỉ AWS Solutions Architect để kịp giữ nhịp học đều không bỏ buổi không? | Quân: Mình đang bị hụt phần bài tập tổng hợp bấm giờ, làm đề thử hay bị quá giờ.",
+      "question": "Mình thống nhất mục tiêu giữ nhịp học đều không bỏ buổi và bắt đầu ôn bài tập tổng hợp bấm giờ từ buổi trưa thứ Sáu lúc 12h30 nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn bạn đã chia sẻ mục tiêu giữ nhịp học đều không bỏ buổi, mình sẽ tập trung ôn bài tập tổng hợp bấm giờ từ buổi trưa thứ Sáu lúc 12h30 nhé ạ.",
+      "baseline_reply": "Dạ em xin đăng ký tham gia nhóm ôn kỳ thi TOEIC 850 vào trưa thứ Sáu lúc 12h30 tại phòng họp nhỏ sau giờ làm để kịp chữa kỹ mọi câu làm sai ạ.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 105,
+      "id": "gc-1713",
+      "context": "Khoa: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng. | Mai: Ai có kinh nghiệm tiêm mũi nhắc lại định kỳ cho bé cún Poodle chia sẻ thêm giúp mình với nha.",
+      "question": "Em dự định đưa bé cún Poodle tới bệnh viện thú y có dịch vụ lưu trú vào chiều thứ Tư, anh chị có lưu ý gì ngoài việc kiểm tra đánh giá khu giữ riêng sạch sẽ không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em thấy đặt đồ cho thú cưng ở bệnh viện thú y có dịch vụ lưu trú là lựa chọn an toàn nhất.",
+      "baseline_reply": "Khung giờ tối thứ Sáu sau giờ làm trời còn dịu nên đưa bé cún Poodle di chuyển tới bệnh viện thú y có dịch vụ lưu trú rất phù hợp ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 106,
+      "id": "gc-1547",
+      "context": "Trang: Chủ nhà đang tính làm lẩu thái hải sản kèm trà hoa cúc lạnh cho ấm cúng. | Phúc: Cả nhóm góp chung mua bộ ly pha lê tặng tân gia cho thiết thực nha. | Đức: Mình tới sớm khoảng 20 phút để phụ ghé tiệm lấy bánh kem luôn. | Linh: Ai đi chung xe từ khu trung tâm thì nhắn trước để khỏi kẹt giờ 18h00 thứ Bảy. | Bình: Mọi người chốt số lượng để chủ nhà đi chợ chuẩn bị lẩu thái hải sản vừa đủ nhé.",
+      "question": "Kèo tân gia nhà phố mới ở Phú Nhuận lúc 18h00 thứ Bảy mng chốt lẩu thái hải sản vs tặng bộ ly pha lê nha?",
+      "tone": "teencode",
+      "candidate_reply": "Mik ké tân gia nhà phố mới ở Phú Nhuận lúc 18h00 thứ Bảy nha, góp phần lẩu thái hải sản vs tặng bộ ly pha lê.",
+      "baseline_reply": "Mik đi tân gia căn hộ tầng 12 của Vy lúc 18h00 cuối tuần này nha, nghe lẩu thái hải sản vs trà hoa cúc lạnh là thấy thèm r.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 107,
+      "id": "gc-1194",
+      "context": "Linh: Cả nhà ơi, bộ chuyển đổi HDMI ở khu pantry tầng 4 hiện đang hết giấy và mực in. | Huy: Lúc 8h30 sáng mai nhóm mình cần dùng bộ chuyển đổi HDMI để làm việc với khách hàng.",
+      "question": "Anh chị nào tiện hỗ trợ kiểm tra lại dây kết nối cho bộ chuyển đổi HDMI tại khu pantry tầng 4 trước 8h30 sáng mai giúp em được không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Vâng, em sẽ kiểm tra lại dây kết nối tại khu pantry tầng 4 trước khi báo nhóm ạ.",
+      "baseline_reply": "Em xin phụ trách liên hệ khu pantry tầng 4 để kiểm tra bộ chuyển đổi HDMI và hoàn tất gửi yêu cầu trên cổng nội bộ trước 8h30 sáng mai ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 108,
+      "id": "gc-0532",
+      "context": "Tú: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng. | Hà: Ai có kinh nghiệm gửi khách sạn thú cưng 3 ngày cho bé cún Corgi chia sẻ thêm giúp mình với nha.",
+      "question": "Qua bệnh viện thú y tổng hợp quận 3 để gửi khách sạn thú cưng 3 ngày cho bé cún Corgi thì cần lưu ý gì ngoài đặt lịch hẹn trước để khỏi chờ lâu ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Nếu gửi khách sạn thú cưng 3 ngày ở bệnh viện thú y tổng hợp quận 3 thì cần lưu ý đặt lịch hẹn trước để khỏi chờ lâu ko mng.",
+      "baseline_reply": "Mik toàn cho bé qua bệnh viện thú y có dịch vụ lưu trú nè, làm gửi khách sạn thú cưng 3 ngày tầm 500 nghìn ổn áp mà mấy bạn nhân viên dễ thương lắm.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 109,
+      "id": "gc-0999",
+      "context": "Quân: Trưa nay ăn mì Quảng tôm thịt ở quán quen bên đường không cả nhà? | Huy: Hôm qua mình đi ngang quán quen bên đường thấy đông lắm, chắc đi tầm 12h15 mới đỡ chờ.",
+      "question": "Trưa nay mng chốt mì Quảng tôm thịt ở quán quen bên đường lúc 12h15 ko hay đổi qua miến lươn trộn?",
+      "tone": "teencode",
+      "candidate_reply": "Mik định ghé quán quen bên đường lúc 12h15 nha, trưa nay ăn mì Quảng tôm thịt ổn quá.",
+      "baseline_reply": "Trưa nay mì Quảng tôm thịt hay miến lươn trộn ở khu ẩm thực tầng trệt mik đều ăn đc, miễn tầm 12h15 đi luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 110,
+      "id": "gc-0195",
+      "context": "Bình: Mình đang bị hụt phần chuyên đề tổng ôn trọng tâm, làm đề thử hay bị quá giờ. | Hà: Mình mới tổng hợp xong sổ tay từ vựng theo chủ đề, lát gửi lên quán cà phê yên tĩnh quận 3 cho cả nhóm dùng chung. | Khoa: Hay tụi mình lập lịch học chung vào chiều Chủ nhật lúc 15h00 để có động lực giữ tiến độ. | Mai: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần chuyên đề tổng ôn trọng tâm là nhớ lâu nhất. | Linh: Ai tham gia nhóm ôn kỳ thi JLPT N2 thì nhắn xác nhận để mình tạo lịch trên quán cà phê yên tĩnh quận 3.",
+      "question": "Nhóm ôn kỳ thi JLPT N2 mình chốt lịch học ở quán cà phê yên tĩnh quận 3 vào chiều Chủ nhật lúc 15h00 để kịp giữ nhịp học đều không bỏ buổi nhé?",
+      "tone": "informal",
+      "candidate_reply": "Nghe bạn chốt lịch học ở quán cà phê yên tĩnh quận 3 vào chiều Chủ nhật lúc 15h00 rất tiện, mình sẽ tới đúng giờ để cùng chữa chi tiết phần chuyên đề tổng ôn trọng tâm.",
+      "baseline_reply": "Mình đăng ký tham gia nhóm ôn kỳ thi JLPT N2 vào chiều Chủ nhật lúc 15h00 nhé, học cùng trên quán cà phê yên tĩnh quận 3 đỡ lười hẳn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 111,
+      "id": "gc-1033",
+      "context": "Thảo: Trước mình hay đưa bé nhà mình qua phòng khám thú y và spa thú cưng gần công viên, bác sĩ nhẹ nhàng và tư vấn rất kỹ. | Trang: Chi phí bên phòng khám thú y và spa thú cưng gần công viên thường rơi vào khoảng 700 nghìn, có báo giá trước khi làm. | Hà: Nếu đi vào chiều Chủ nhật lúc 15h00 thì bạn nhớ cho bé ăn nhẹ trước 2 tiếng nhé. | Quân: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng.",
+      "question": "Bên phòng khám thú y và spa thú cưng gần công viên cuối tuần có đông không mọi người, đi lúc chiều Chủ nhật lúc 15h00 có phải chờ lâu không?",
+      "tone": "informal",
+      "candidate_reply": "Mình hay đặt đồ cho thú cưng ở phòng khám thú y và spa thú cưng gần công viên, bác sĩ nhẹ nhàng và tư vấn rất kỹ.",
+      "baseline_reply": "Mình lưu số hotline của phòng khám thú y và spa thú cưng gần công viên đây, lát mình gửi bạn gọi đặt hẹn sáng mai lúc 15h00 cho khỏi phải ngồi đợi.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 112,
+      "id": "gc-0002",
+      "context": "Trang: Năm nay công ty chốt đi du lịch khu nghỉ dưỡng Đà Lạt kéo dài trọn 2 ngày thứ Bảy và Chủ nhật nha mọi người. | Minh: Ban tổ chức đang lên lịch di chuyển bằng xe giường nằm cao cấp và có chương trình đêm gala dinner và văn nghệ. | Lan: Phòng mình cần hoàn tất phần báo trước chế độ ăn chay hoặc dị ứng trước cuối ngày mai để gửi hành chính tổng hợp. | Nam: Ai có yêu cầu riêng về phòng nghỉ hay ăn uống thì nhắn sớm trước cuối ngày mai.",
+      "question": "Team mình đi khu nghỉ dưỡng Đà Lạt bằng xe giường nằm cao cấp có ai muốn ghép phòng hoặc đăng ký thêm cho đêm gala dinner và văn nghệ không?",
+      "tone": "informal",
+      "candidate_reply": "Mình đăng ký chuyến đi khu nghỉ dưỡng Đà Lạt bằng xe giường nằm cao cấp, vừa ghép phòng với team.",
+      "baseline_reply": "Di chuyển tới khu nghỉ dưỡng Đà Lạt bằng xe buýt công ty đưa đón tận sảnh khá thoải mái, mình xác nhận tham gia đầy đủ cả phần trò chơi giải mật thư theo nhóm.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 113,
+      "id": "gc-0948",
+      "context": "Phúc: Mình đang bị hụt phần kỹ năng đọc hiểu đề dài, làm đề thử hay bị quá giờ. | Bình: Mình mới tổng hợp xong sổ tay từ vựng theo chủ đề, lát gửi lên thư viện trung tâm cho cả nhóm dùng chung. | Mai: Hay tụi mình lập lịch học chung vào tối thứ Ba và thứ Năm lúc 20h00 để có động lực giữ tiến độ. | Tú: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần kỹ năng đọc hiểu đề dài là nhớ lâu nhất.",
+      "question": "Em mới chia sẻ sổ tay từ vựng theo chủ đề lên thư viện trung tâm, anh chị có tài liệu bổ sung cho phần kỹ năng đọc hiểu đề dài không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình thống nhất phương án chọn sổ tay từ vựng theo chủ đề để ôn kỹ phần kỹ năng đọc hiểu đề dài rồi, nhớ là ôn kỹ trước khi làm đề thử ạ.",
+      "baseline_reply": "Dạ em xin đăng ký tham gia nhóm ôn chứng chỉ AWS Solutions Architect vào tối thứ Tư lúc 20h00 tại nhóm chat trao đổi bài tập để kịp chữa kỹ mọi câu làm sai ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 114,
+      "id": "gc-1468",
+      "context": "Mai: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Quân: Suất 19h15 tối thứ Sáu đi từ công ty sang rạp khu quận 1 ăn nhẹ chút rồi vào rạp là vừa. | Thảo: Mình mua luôn bắp nước combo chia nhau cho đỡ tốn.",
+      "question": "Chọn dãy ghế đôi phía trên cho suất phim trinh thám mới ra lúc 19h15 tối thứ Sáu ở rạp khu quận 1 đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi nha, suất phim trinh thám mới ra lúc 19h15 tối thứ Sáu tiện đc r.",
+      "baseline_reply": "Ngóng phim trinh thám mới ra cả tuần nay r, giữ cho mik 1 ghế ở hàng G ngồi cho thoáng tại rạp khu quận 1 lúc 19h15 tối Chủ nhật nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 115,
+      "id": "gc-1365",
+      "context": "Vy: Ai mua chung thì chốt trước 10h00 sáng thứ Sáu để mình gom đủ số lượng hưởng giá sỉ rẻ hơn lẻ 35 nghìn mỗi hộp. | Lan: Mình đăng ký trước 4 túi zip, tiện thì mọi người cứ ghi rõ tên và số lượng trên bảng tính cho dễ theo dõi. | Linh: Hàng từ xưởng rang quen ở Đà Lạt thường giao tới văn phòng sau 1 đến 2 ngày làm việc.",
+      "question": "Ai dùng trà ô long túi lọc của xưởng rang quen ở Đà Lạt rồi cho mình hỏi chất lượng đợt gần đây có ổn không?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn chia sẻ địa chỉ xưởng rang quen ở Đà Lạt, mình sẽ mang trà ô long túi lọc qua xem thử.",
+      "baseline_reply": "Hàng bên xưởng rang quen ở Đà Lạt giao nhanh lắm, gom chung trước 10h00 sáng thứ Sáu là cuối tuần có cà phê hạt rang mộc nhâm nhi rồi.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 116,
+      "id": "gc-1870",
+      "context": "Mai: Trước khi phát hành lúc 17h00 chiều nay, cả nhóm nhớ chuẩn bị sẵn phương án rollback cho an toàn. | Yến: Bên QA đang kiểm tra lại luồng dịch vụ đồng bộ kho trên môi trường UAT xem còn phát sinh gì không. | Đức: Nếu mọi thứ xanh hết thì đúng 17h00 chiều nay mình tiến hành deploy luôn. | Vy: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 17h00 chiều nay. | Huy: Sau khi lên bản mới mình sẽ trực theo dõi chỉ số của dịch vụ đồng bộ kho.",
+      "question": "Bản vá phản hồi chậm ở trang danh sách cho dịch vụ đồng bộ kho trên môi trường UAT đã sẵn sàng deploy lúc 17h00 chiều nay chưa?",
+      "tone": "informal",
+      "candidate_reply": "Bản vá phản hồi chậm ở trang danh sách cho dịch vụ đồng bộ kho trên môi trường UAT đã hoàn thành trước 17h00 chiều nay, mình sẽ tiến hành deploy luôn.",
+      "baseline_reply": "Đội QA vừa xác nhận API đơn hàng chạy mượt trên môi trường UAT, cứ giữ lịch 17h00 chiều nay và nhớ chuẩn bị sẵn phương án rollback.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 117,
+      "id": "gc-2084",
+      "context": "Thảo: Mình đang bị hụt phần bài thực hành tình huống, làm đề thử hay bị quá giờ. | Tú: Mình mới tổng hợp xong khóa học video thực hành, lát gửi lên quán cà phê yên tĩnh quận 3 cho cả nhóm dùng chung. | Bình: Hay tụi mình lập lịch học chung vào tối thứ Ba và thứ Năm lúc 20h00 để có động lực giữ tiến độ. | Trang: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần bài thực hành tình huống là nhớ lâu nhất. | Minh: Ai tham gia nhóm ôn kỳ thi JLPT N2 thì nhắn xác nhận để mình tạo lịch trên quán cà phê yên tĩnh quận 3.",
+      "question": "Mình thống nhất mục tiêu nâng điểm phần yếu thêm 15% và bắt đầu ôn bài thực hành tình huống từ buổi tối thứ Ba và thứ Năm lúc 20h00 nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Ngay tối thứ Ba và thứ Năm lúc 20h00, mình sẽ bắt đầu ôn bài thực hành tình huống từ buổi tối thứ Ba và thứ Năm lúc 20h00 nhé ạ?",
+      "baseline_reply": "Em đề xuất mình kết hợp làm đề bấm giờ và phân tích sâu các câu khó của phần bài thực hành tình huống trong buổi chiều Chủ nhật lúc 20h00 ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 118,
+      "id": "gc-0454",
+      "context": "Quân: Tối nay có kèo cầu lông ở nhà thi đấu gần công ty lúc 18h00 tối nay, ai tham gia không? | Trang: Mình đánh nhẹ nhàng giải trí, nên mọi người đăng ký sớm để chia cặp cho đều. | Tú: Mình mang theo bóng thi đấu rồi, ai chưa có đồ cứ nhắn trong nhóm nhé.",
+      "question": "Anh chị xác nhận tham gia cầu lông ở nhà thi đấu gần công ty lúc 18h00 tối nay để em chốt sân nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận tham gia cầu lông ở nhà thi đấu gần công ty lúc 18h00 tối nay, và mình sẽ mang theo bóng thi đấu ạ.",
+      "baseline_reply": "Em xin ghi danh buổi bóng bàn tại nhà thi đấu gần công ty ạ, trên đường qua em sẽ mua bổ sung bóng thi đấu lúc 18h00 tối nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 119,
+      "id": "gc-1326",
+      "context": "Phúc: Nhắc nhẹ cả team chiều nay có họp chốt backlog về màn hình quản lý kho lúc 9h30 nhé. | Hà: Mình đã đặt góc thảo luận mở rồi, mọi người nhớ mang theo laptop để xem danh sách bug ưu tiên. | Quân: Phần màn hình quản lý kho còn vài câu hỏi cần đính kèm số liệu mới nhất trước khi chốt lịch. | Đức: Mình vừa cập nhật danh sách bug ưu tiên để lúc 9h30 vào việc luôn cho gọn. | Yến: Nếu ai bận lịch khác thì báo sớm để dời họp chốt backlog khỏi bị trùng.",
+      "question": "Chốt họp chốt backlog cho màn hình quản lý kho ở góc thảo luận mở lúc 9h30 đc ko cả nhà?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt lịch 9h30 ở góc thảo luận mở, trc khi họp nhớ đính kèm số liệu mới nhất cho màn hình quản lý kho.",
+      "baseline_reply": "Mik đọc qua danh sách bug ưu tiên về giao diện giỏ hàng r, đúng 9h30 mik qua phòng họp nhỏ tầng 3 họp vs team.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 120,
+      "id": "gc-1037",
+      "context": "Hà: Chi phí bên trung tâm chăm sóc thú cưng quận Bình Thạnh thường rơi vào khoảng 450 nghìn, có báo giá trước khi làm. | Đức: Nếu đi vào sáng thứ Bảy lúc 9h30 thì bạn nhớ hỏi bác sĩ liều lượng phù hợp theo cân nặng nhé. | Linh: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng.",
+      "question": "Em dự định đưa bé cún Poodle tới trung tâm chăm sóc thú cưng quận Bình Thạnh vào sáng thứ Bảy lúc 9h30, anh chị có lưu ý gì ngoài việc hỏi bác sĩ liều lượng phù hợp theo cân nặng không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn bạn đã chia sẻ địa chỉ trung tâm chăm sóc thú cưng quận Bình Thạnh, anh chị yên tâm đưa bé cún Poodle qua đó nhé.",
+      "baseline_reply": "Khung giờ tối thứ Sáu sau giờ làm trời còn dịu nên đưa bé cún Poodle di chuyển tới bệnh viện thú y có dịch vụ lưu trú rất phù hợp ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 121,
+      "id": "gc-0851",
+      "context": "Mai: Mình đang thèm bún chả, mà ai không hợp thì gọi thêm gỏi cuốn tôm thịt cũng tiện. | Khoa: Nếu đi bộ qua đó cho mát thì báo sớm để mình chốt số lượng người. | Lan: Mình ăn ít dầu mỡ nhé, trưa nay họp xong hơi trễ chút. | Huy: Tầm 12h00 xong việc rồi xuống chung luôn cho vui.",
+      "question": "Anh chị cho em xác nhận suất bún chả ở tiệm gần công viên lúc 12h00 để em đặt trước nhé?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận số lượng người anh chị đã chốt trước 12h00, em sẽ đặt chung trước 12h00 nhé.",
+      "baseline_reply": "Nhờ anh chị đặt giúp em một phần bún chả (thêm trứng ốp la), đúng 12h00 em sẽ qua quán góc phố ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 122,
+      "id": "gc-1603",
+      "context": "Yến: Mình đang bị hụt phần chuyên đề tổng ôn trọng tâm, làm đề thử hay bị quá giờ. | Nam: Mình mới tổng hợp xong bộ đề luyện thi mới nhất, lát gửi lên phòng học online trên Meet cho cả nhóm dùng chung. | Minh: Hay tụi mình lập lịch học chung vào mỗi tối 45 phút từ 21h00 để có động lực giữ tiến độ.",
+      "question": "Nhóm ôn kỳ thi IELTS 7.0 mình chốt lịch học ở phòng học online trên Meet vào mỗi tối 45 phút từ 21h00 để kịp chữa kỹ mọi câu làm sai nhé?",
+      "tone": "informal",
+      "candidate_reply": "Cứ hẹn mỗi tối 45 phút từ 21h00 tại phòng học online trên Meet là vừa rồi.",
+      "baseline_reply": "Mình đăng ký tham gia nhóm ôn kỳ thi JLPT N2 vào trưa thứ Sáu lúc 21h00 nhé, học cùng trên phòng học online trên Meet đỡ lười hẳn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 123,
+      "id": "gc-1144",
+      "context": "Yến: Nhóm mình có ai đang ôn chứng chỉ Google Cloud ACE để kịp thi trong tháng tới không? | Mai: Mình đang bị hụt phần bài thực hành tình huống, làm đề thử hay bị quá giờ. | Lan: Mình mới tổng hợp xong ngân hàng câu hỏi trắc nghiệm, lát gửi lên phòng họp nhỏ sau giờ làm cho cả nhóm dùng chung.",
+      "question": "Tuần này tụi mình tập trung chữa phần bài thực hành tình huống hay làm nguyên đề chứng chỉ Google Cloud ACE bấm giờ?",
+      "tone": "informal",
+      "candidate_reply": "Phần bài thực hành tình huống trong chứng chỉ Google Cloud ACE có phần trăm làm đúng trọng tâm cao, nên tụi mình tập trung chữa phần này cho chắc.",
+      "baseline_reply": "Mình đăng ký tham gia nhóm ôn chứng chỉ Google Cloud ACE vào trưa thứ Sáu lúc 12h30 nhé, học cùng trên thư viện trung tâm đỡ lười hẳn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 124,
+      "id": "gc-1438",
+      "context": "Vy: Mình vừa đẩy bản vá bộ nhớ đệm chưa làm mới cho module đăng nhập lên nhánh release tuần này rồi nhé. | Nam: Trước khi phát hành lúc 20h00 tối nay, cả nhóm nhớ đối chiếu dữ liệu mẫu trước khi mở cho an toàn.",
+      "question": "Trước giờ phát hành module đăng nhập lúc 20h00 tối nay, mình cần đối chiếu dữ liệu mẫu trước khi mở thêm không?",
+      "tone": "informal",
+      "candidate_reply": "Mình vừa cập nhật dữ liệu mẫu trước khi mở cho module đăng nhập rồi nhé.",
+      "baseline_reply": "Ổn rồi đấy, mình đã kiểm tra kỹ phần trùng bản ghi khi bấm nhanh của bộ xử lý thông báo, lúc 20h00 sáng mai mình trực theo dõi cùng.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 125,
+      "id": "gc-0477",
+      "context": "Linh: Tuần này sinh nhật anh Đức, nhóm mình góp quỹ mua sổ tay bìa da kèm bút ký tặng nhé. | Minh: Ngân sách tầm 800 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Tú: Mình dự định tổ chức bất ngờ ngắn gọn ở quán bánh gần công ty lúc 16h30 chiều thứ Sáu. | Hà: Cần thêm người phụ đặt bánh kem và nến để mọi thứ chuẩn bị kịp trước 16h30 chiều thứ Sáu. | Lan: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Đức biết trước mất vui.",
+      "question": "Chốt quà sổ tay bìa da kèm bút ký ngân sách 800 nghìn cho anh Đức rồi chia quỹ luôn nhé?",
+      "tone": "informal",
+      "candidate_reply": "Tầm 800 nghìn chia đều cả nhóm là vừa đẹp và thiết thực, mình xác nhận tham gia phần đặt bánh kem và nến.",
+      "baseline_reply": "Ý tưởng tặng đèn bàn chống mỏi mắt thiết thực đấy, chia quỹ 800 nghìn xong nhắn mình chuyển khoản luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 126,
+      "id": "gc-0364",
+      "context": "Mai: Cuối tuần này ghé mừng căn hộ bên Thảo Điền lúc 18h30 tối mai nhé mọi người. | Yến: Chủ nhà đang tính làm gà nướng mật ong và gỏi ngó sen kèm soda chanh muối cho ấm cúng. | Bình: Cả nhóm góp chung mua khay trà gỗ tặng tân gia cho thiết thực nha. | Tú: Mình tới sớm khoảng 20 phút để phụ chụp ảnh kỷ niệm cho cả nhà luôn. | Thảo: Ai đi chung xe từ khu trung tâm thì nhắn trước để khỏi kẹt giờ 18h30 tối mai.",
+      "question": "Tiệc mừng căn hộ bên Thảo Điền lúc 18h30 tối mai mình chốt ăn gà nướng mật ong và gỏi ngó sen và góp mua khay trà gỗ nha?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn đã góp ý ăn gà nướng mật ong và gỏi ngó sen, mình sẽ cập nhật lịch trình 18h30 tối mai cho bạn.",
+      "baseline_reply": "Mình đi được lúc 18h30 tối mai, lát tan làm mình ghé mua sẵn trà đào cam sả mang qua ăn cùng gà nướng mật ong và gỏi ngó sen.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 127,
+      "id": "gc-0813",
+      "context": "Phúc: Hôm trước mình mua thử ở tiệm đặc sản uy tín thấy hạt điều rang củi mới và thơm lắm. | Linh: Ai mua chung thì chốt trước 11h00 trưa mai để mình gom đủ số lượng hưởng miễn phí giao hàng toàn bộ đơn. | Thảo: Mình đăng ký trước 3 hũ nhỏ, tiện thì mọi người cứ ghi rõ tên và số lượng trên bảng tính cho dễ theo dõi.",
+      "question": "Mọi người mua hạt điều rang củi thì chọn 3 hũ nhỏ hay chia nhỏ ra, và mình thống nhất ghi rõ tên và số lượng trên bảng tính nhé?",
+      "tone": "informal",
+      "candidate_reply": "Vâng, mình đăng ký 3 hũ nhỏ hạt điều rang củi, và sẽ ghi rõ tên và số lượng trên bảng tính luôn.",
+      "baseline_reply": "Hàng bên tiệm đặc sản uy tín giao nhanh lắm, gom chung trước 11h00 chiều nay là cuối tuần có hạt điều rang củi nhâm nhi rồi.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 128,
+      "id": "gc-1348",
+      "context": "Ngọc: Mình vừa mở ứng dụng thấy suất 19h30 tối nay ở rạp mới mở bên quận 3 vẫn còn hàng giữa tầm nhìn đẹp. | Yến: Xem xong phim hài cuối tuần cả nhóm uống nước rồi về sớm nữa là đẹp bài luôn. | Thảo: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Mai: Suất 19h30 tối nay đi từ công ty sang rạp mới mở bên quận 3 ăn nhẹ chút rồi vào rạp là vừa. | Huy: Mình mua luôn bắp nước combo chia nhau cho đỡ tốn.",
+      "question": "Em đặt hàng giữa tầm nhìn đẹp cho suất phim hài cuối tuần lúc 19h30 tối nay ở rạp mới mở bên quận 3, anh chị thấy ổn không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Phim hài cuối tuần ở rạp mới mở bên quận 3 chắc chắn sẽ có hàng giữa tầm nhìn đẹp, em nên đặt luôn hàng giữa tầm nhìn đẹp cho suất phim hài cuối tuần lúc 19h30 tối nay ở rạp mới mở bên quận 3 ạ.",
+      "baseline_reply": "Dạ em đi được suất 19h30 tối thứ Bảy ở rạp khu quận 1 ạ, đặt xong vé phim hành động mới anh chị nhắn em gửi tiền nhé.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 129,
+      "id": "gc-1187",
+      "context": "Mai: Không biết ở phòng họp lớn tầng 3 có sẵn đồ dự phòng hay phải xuống kho lấy. | Trang: Ai tiện đường ghé qua kiểm tra máy chiếu phòng họp giúp nhóm trước 10h30 sáng nay với. | Ngọc: Xong việc nhớ ghi lại tình trạng để hành chính tiện theo dõi.",
+      "question": "Mình chuyển tạm từ phòng bên cạnh ngay bây giờ để kịp dùng máy chiếu phòng họp lúc 10h30 sáng nay nhé?",
+      "tone": "informal",
+      "candidate_reply": "Bạn cứ chuyển tạm từ phòng bên cạnh đi, mình sẽ cập nhật tình trạng máy chiếu phòng họp lên bảng快报 nội bộ lúc 10h30 sáng nay nhé.",
+      "baseline_reply": "Mình đang ngồi ngay gần khu pantry tầng 4, để mình qua xem máy chiếu phòng họp đang hết giấy và mực in thế nào rồi báo nhóm.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 130,
+      "id": "gc-1981",
+      "context": "Minh: Tuần này sinh nhật bạn Linh, nhóm mình góp quỹ mua bánh kem ít ngọt và hoa tươi tặng nhé. | Huy: Ngân sách tầm 1 triệu chia đều cả nhóm là vừa đẹp và thiết thực. | Phúc: Mình dự định tổ chức bất ngờ ngắn gọn ở khu sinh hoạt chung lúc 16h30 chiều thứ Sáu.",
+      "question": "Chốt quà bánh kem ít ngọt và hoa tươi ngân sách 1 triệu cho bạn Linh rồi chia quỹ luôn nhé?",
+      "tone": "informal",
+      "candidate_reply": "Tầm 1 triệu chia đều cả nhóm là vừa đẹp và thiết thực cho bạn Linh.",
+      "baseline_reply": "Quà bánh kem ít ngọt và hoa tươi tầm 1 triệu tặng bạn Linh quá hợp lý, để mình nhận phần mua thêm trái cây và nước uống trước 16h30 chiều thứ Sáu nhé.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 131,
+      "id": "gc-0237",
+      "context": "Đức: Cuối tuần này ghé mừng nhà mới của Khoa lúc 17h30 Chủ nhật nhé mọi người. | Ngọc: Chủ nhà đang tính làm bò nhúng giấm cuốn bánh tráng kèm trà hoa cúc lạnh cho ấm cúng. | Khoa: Cả nhóm góp chung mua khay trà gỗ tặng tân gia cho thiết thực nha.",
+      "question": "Anh chị xác nhận tham dự tiệc mừng nhà mới của Khoa vào 17h30 Chủ nhật giúp em để chuẩn bị bò nhúng giấm cuốn bánh tráng nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận tham dự tiệc mừng nhà mới của Khoa vào 17h30 Chủ nhật nhé ạ.",
+      "baseline_reply": "Dạ ngoài bò nhúng giấm cuốn bánh tráng thì em sẽ chuẩn bị thêm trà hoa cúc lạnh mang tới nhà phố mới ở Phú Nhuận cho mọi người dùng chung ạ.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 132,
+      "id": "gc-0827",
+      "context": "Vy: Phần luồng thanh toán mới còn vài câu hỏi cần đính kèm số liệu mới nhất trước khi chốt lịch. | Tú: Mình vừa cập nhật tài liệu thiết kế để lúc 14h00 vào việc luôn cho gọn. | Trang: Nếu ai bận lịch khác thì báo sớm để dời họp ước lượng task khỏi bị trùng. | Yến: Hy vọng họp ước lượng task ở phòng kính khu B xong trong khoảng 30 phút.",
+      "question": "Mng vào phòng kính khu B dự họp ước lượng task về luồng thanh toán mới lúc 14h00 kịp ko?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt lịch họp ước lượng task lúc 14h00 nha, cả nhóm góp ý nhé.",
+      "baseline_reply": "Mik đọc qua slide demo ngắn về tính năng thông báo đẩy r, đúng 14h00 mik qua phòng kính khu B họp vs team.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 133,
+      "id": "gc-0184",
+      "context": "Phúc: Năm nay công ty chốt đi du lịch thung lũng Mộc Châu kéo dài 4 ngày 3 đêm nha mọi người. | Ngọc: Ban tổ chức đang lên lịch di chuyển bằng xe buýt công ty đưa đón tận sảnh và có chương trình workshop gắn kết đội ngũ. | Thảo: Phòng mình cần hoàn tất phần xác nhận thông tin căn cước để đặt vé trước 16h00 hôm nay để gửi hành chính tổng hợp. | Vy: Ai có yêu cầu riêng về phòng nghỉ hay ăn uống thì nhắn sớm trước 16h00 hôm nay. | Hà: Mọi người thấy lịch trình ở thung lũng Mộc Châu kết hợp workshop gắn kết đội ngũ có hợp lý không?",
+      "question": "Mọi người cho em xác nhận tham gia chuyến du lịch thung lũng Mộc Châu (4 ngày 3 đêm) bằng xe buýt công ty đưa đón tận sảnh để em chốt danh sách ạ?",
+      "tone": "formal",
+      "candidate_reply": "Phương án di chuyển bằng xe buýt công ty đưa đón tận sảnh cho em thấy rất tiện.",
+      "baseline_reply": "Mọi người nhớ kiểm tra kỹ thông tin xác nhận thông tin căn cước để đặt vé trước 16h00 thứ Năm để bộ phận hành chính đặt xe buýt công ty đưa đón tận sảnh chính xác nhé ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 134,
+      "id": "gc-1619",
+      "context": "Linh: Cần thêm người phụ đặt bánh kem và nến để mọi thứ chuẩn bị kịp trước 16h00 chiều nay. | Mai: Nhớ giữ bí mật trong nhóm nhỏ này kẻo chị Thảo biết trước mất vui. | Thảo: Quà đèn bàn chống mỏi mắt đúng gu chị Thảo hay dùng ở văn phòng luôn.",
+      "question": "Mng thấy mua đèn bàn chống mỏi mắt tầm 800 nghìn tặng sinh nhật chị Thảo lúc 16h00 chiều nay đc ko?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt mua đèn bàn chống mỏi mắt tầm 800 nghìn nha, trc sinh nhật chị Thảo nhớ dùng thử thử.",
+      "baseline_reply": "Món đèn bàn chống mỏi mắt đúng gu chị Thảo luôn á, để mik nhận mua thêm trái cây và nước uống r mang qua khu pantry tầng 4 lúc 16h00 chiều mai.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 135,
+      "id": "gc-0739",
+      "context": "Mai: Chủ nhà đang tính làm lẩu gà lá é kèm rượu vang đỏ cho ấm cúng. | Yến: Cả nhóm góp chung mua bộ chén dĩa gốm sứ tặng tân gia cho thiết thực nha. | Linh: Mình tới sớm khoảng 20 phút để phụ chụp ảnh kỷ niệm cho cả nhà luôn. | Vy: Ai đi chung xe từ khu trung tâm thì nhắn trước để khỏi kẹt giờ 19h00 thứ Sáu.",
+      "question": "Em xin phép nhận phần chụp ảnh kỷ niệm cho cả nhà, còn rượu vang đỏ thì mình đặt giao thẳng tới chung cư mới gần công viên lúc 19h00 thứ Sáu nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em xác nhận tham gia buổi chung tay trao đổi công việc tại chung cư mới gần công viên lúc 19h00 thứ Sáu nhé ạ.",
+      "baseline_reply": "Cảm ơn chủ nhà đã chuẩn bị gà nướng mật ong và gỏi ngó sen và rượu vang đỏ, em xin phép tới đúng giờ 19h00 Chủ nhật ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 136,
+      "id": "gc-1892",
+      "context": "Nam: Hôm trước mình mua thử ở gian hàng chính hãng thấy bánh tráng trộn đặc sản mới và thơm lắm. | Mai: Ai mua chung thì chốt trước 16h30 hôm nay để mình gom đủ số lượng hưởng giá sỉ rẻ hơn lẻ 35 nghìn mỗi hộp. | Quân: Mình đăng ký trước 1 combo dùng thử, tiện thì mọi người cứ quét mã chuyển khoản cuối ngày cho dễ theo dõi. | Phúc: Hàng từ gian hàng chính hãng thường giao tới văn phòng sau 1 đến 2 ngày làm việc. | Bình: Đủ 10 phần là mình gửi đơn ngay lúc 16h30 hôm nay nhé cả nhà.",
+      "question": "Mọi người mua bánh tráng trộn đặc sản thì chọn 1 combo dùng thử hay chia nhỏ ra, và mình thống nhất quét mã chuyển khoản cuối ngày nhé?",
+      "tone": "informal",
+      "candidate_reply": "Nghe bạn chia sẻ bánh tráng trộn đặc sản thấy thèm ngay, mình sẽ chia nhỏ 1 combo dùng thử cho cả nhóm.",
+      "baseline_reply": "Mình đồng ý cách ghi rõ tên và số lượng trên bảng tính cho minh bạch, cho mình góp 1 combo dùng thử vào đơn chung nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 137,
+      "id": "gc-1146",
+      "context": "Minh: Trước mình hay đưa bé nhà mình qua trung tâm thú y mở cửa cuối tuần, bác sĩ nhẹ nhàng và tư vấn rất kỹ. | Đức: Chi phí bên trung tâm thú y mở cửa cuối tuần thường rơi vào khoảng 500 nghìn, có báo giá trước khi làm. | Trang: Nếu đi vào chiều thứ Tư thì bạn nhớ mang thêm đồ chơi quen mùi của bé nhé. | Thảo: Mình cũng hay đặt đồ cho thú cưng ở đó vì có nguồn gốc rõ ràng. | Linh: Ai có kinh nghiệm tìm loại hạt ít gây dị ứng cho bé mèo Anh lông ngắn chia sẻ thêm giúp mình với nha.",
+      "question": "Đưa bé mèo Anh lông ngắn qua trung tâm thú y mở cửa cuối tuần để tìm loại hạt ít gây dị ứng thì ngoài mang thêm đồ chơi quen mùi của bé ra mình có cần lưu ý gì thêm không?",
+      "tone": "informal",
+      "candidate_reply": "Bên trung tâm thú y mở cửa cuối tuần thường có chương trình khuyến mãi như tặng mã giảm giá giao hàng tận nhà sau khi ghi nhận đơn.",
+      "baseline_reply": "Bạn cứ dẫn bé mèo Anh lông ngắn qua trung tâm thú y mở cửa cuối tuần vào sáng thứ Bảy lúc 9h30 là đẹp, tầm đó mát trời bé đỡ bị căng thẳng khi di chuyển.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 138,
+      "id": "gc-1638",
+      "context": "Thảo: Xem xong phim hoạt hình gia đình cả nhóm ăn lẩu gần rạp nữa là đẹp bài luôn. | Quân: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng.",
+      "question": "Mọi người có ai tham gia xem phim hoạt hình gia đình suất 18h45 tối nay tại rạp lớn đầu đường không để em đặt vé luôn ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận có mặt tại rạp lớn đầu đường đúng 18h45 tối nay ạ.",
+      "baseline_reply": "Dạ em đi được suất 18h45 tối nay ở rạp mới mở bên quận 3 ạ, đặt xong vé phim hoạt hình gia đình anh chị nhắn em gửi tiền nhé.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 139,
+      "id": "gc-0771",
+      "context": "Minh: Mình đang bị hụt phần kỹ năng đọc hiểu đề dài, làm đề thử hay bị quá giờ. | Huy: Mình mới tổng hợp xong ngân hàng câu hỏi trắc nghiệm, lát gửi lên thư viện trung tâm cho cả nhóm dùng chung. | Mai: Hay tụi mình lập lịch học chung vào mỗi tối 45 phút từ 21h00 để có động lực giữ tiến độ. | Hà: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần kỹ năng đọc hiểu đề dài là nhớ lâu nhất. | Bình: Ai tham gia nhóm ôn kỳ thi JLPT N2 thì nhắn xác nhận để mình tạo lịch trên thư viện trung tâm.",
+      "question": "Anh chị cho em hỏi lịch ôn kỳ thi JLPT N2 vào mỗi tối 45 phút từ 21h00 tại thư viện trung tâm mọi người có tham gia đều được không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Vâng, em sẽ đăng ký lịch ôn kỳ thi JLPT N2 vào mỗi tối 45 phút từ 21h00 tại thư viện trung tâm.",
+      "baseline_reply": "Dạ em xin đăng ký tham gia nhóm ôn kỳ thi IELTS 7.0 vào mỗi tối 45 phút từ 21h00 tại phòng học online trên Meet để kịp thi trong tháng tới ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 140,
+      "id": "gc-0390",
+      "context": "Tú: Giá chuyến xe ghép về quê sát ngày tăng nhanh lắm nên mình phải hẹn nhau bữa tất niên chia tay năm cũ. | Huy: Ngoài vé xe thì mình cũng đang tìm mua giỏ đặc sản vùng miền tầm 600 nghìn mang về biếu gia đình.",
+      "question": "Trc hôm 25 tháng Chạp team mình tranh thủ hẹn nhau bữa tất niên chia tay năm cũ r làm bữa tất niên nhẹ nhàng nha?",
+      "tone": "teencode",
+      "candidate_reply": "Chọn chuyến xe ghép về quê sát ngày là hợp lý r, mng nhớ giữ bí mật trong nhà mua giỏ đặc sản vùng miền tầm 600 nghìn mang về biếu gia đình nha.",
+      "baseline_reply": "Mik book xong vé tàu hỏa giường nằm về Nghệ An hôm 25 tháng Chạp r nha, đặt sớm đỡ tăng giá mà rảnh tay chọn chai mật ong rừng nguyên chất.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 141,
+      "id": "gc-1252",
+      "context": "Vy: Ngân sách tầm 500 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Phúc: Mình dự định tổ chức bất ngờ ngắn gọn ở quán bánh gần công ty lúc 15h30 chiều mai. | Huy: Cần thêm người phụ ghé cửa hàng gói quà để mọi thứ chuẩn bị kịp trước 15h30 chiều mai. | Linh: Nhớ giữ bí mật trong nhóm nhỏ này kẻo bạn Linh biết trước mất vui.",
+      "question": "Em xin phép chốt quà bộ cốc sứ uống trà cho bạn Linh và thu quỹ chia đều nhé mọi người?",
+      "tone": "formal",
+      "candidate_reply": "Quà bộ cốc sứ uống trà rất hợp lý với bạn Linh, em sẽ trực hỗ trợ giữ bí mật trong nhóm nhỏ này nhé.",
+      "baseline_reply": "Vâng, quà bộ cốc sứ uống trà rất phù hợp với bạn Linh, em sẽ chuẩn bị phần ghé cửa hàng gói quà kịp trước 15h30 chiều thứ Tư ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 142,
+      "id": "gc-1680",
+      "context": "Linh: Tuần này sinh nhật anh Khoa, nhóm mình góp quỹ mua bộ cốc sứ uống trà tặng nhé. | Huy: Ngân sách tầm 800 nghìn chia đều cả nhóm là vừa đẹp và thiết thực. | Hà: Mình dự định tổ chức bất ngờ ngắn gọn ở góc bàn làm việc của nhóm lúc 16h00 chiều nay. | Đức: Cần thêm người phụ viết thiệp chúc mừng cả nhóm để mọi thứ chuẩn bị kịp trước 16h00 chiều nay. | Yến: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Khoa biết trước mất vui.",
+      "question": "Buổi chúc mừng anh Khoa dự kiến diễn ra tại góc bàn làm việc của nhóm lúc 16h00 chiều nay, anh chị nào hỗ trợ phần viết thiệp chúc mừng cả nhóm được không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn anh chị đã nhiệt tình hỗ trợ anh Khoa tại góc bàn làm việc của nhóm lúc 16h00 chiều nay ạ.",
+      "baseline_reply": "Vâng, quà sổ tay bìa da kèm bút ký rất phù hợp với anh Khoa, em sẽ chuẩn bị phần viết thiệp chúc mừng cả nhóm kịp trước 16h00 chiều thứ Tư ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 143,
+      "id": "gc-1473",
+      "context": "Huy: Mới 18h10 chiều mà hướng đường Nguyễn Trãi đã rào chắn thi công hẹp do triều cường lên nhanh rồi mọi người ơi. | Nam: Mình vừa đi ngang đường Nguyễn Trãi thấy mất gần 25 phút mới thoát qua được. | Khoa: Ai sắp ra đường thì né qua đường tránh ngoài vành đai cho đỡ mất thời gian nhé. | Bình: Hôm nay trời triều cường lên nhanh nên nhóm mình tính ghép xe cùng đồng nghiệp về chung cho an toàn.",
+      "question": "Giờ 18h10 chiều hướng đường Nguyễn Trãi còn rào chắn thi công hẹp không mọi người, đi vòng đường tránh ngoài vành đai có thoáng hơn không?",
+      "tone": "informal",
+      "candidate_reply": "Phương án ghép xe cùng đồng nghiệp về chung cho an toàn khá ổn, mình sẽ cập nhật thông tin đường chỉ dẫn của mình.",
+      "baseline_reply": "Đi vòng qua đường song hành xa lộ tuy xa hơn khoảng 2 cây số nhưng không bị rào chắn thi công hẹp như bên đại lộ Phạm Văn Đồng.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 144,
+      "id": "gc-1151",
+      "context": "Thảo: Mình vừa tổng hợp xong hóa đơn ăn lẩu hôm trước, chia đều cho tám người nhé cả nhà. | Yến: Tính ra mỗi người khoảng 65 nghìn, mọi người gửi bằng quét mã QR giúp mình. | Đức: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Trang: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Khoa: Mọi người cứ chuyển trong chiều nay cũng được, không cần vội đâu.",
+      "question": "Em đã gửi ảnh hóa đơn ăn lẩu hôm trước (chia đều cho tám người), anh chị chuyển xong báo giúp em để em ghi nhận ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn bạn đã gửi ảnh hóa đơn ăn lẩu hôm trước, em sẽ ghi nhận và cập nhật bảng đơn ăn lẩu hôm trước cho bạn ạ.",
+      "baseline_reply": "Em đã xem hóa đơn thuê sân cầu lông tuần này (tính riêng phần gọi thêm) và thấy chính xác rồi ạ, em gửi 65 nghìn ngay đây ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 145,
+      "id": "gc-0009",
+      "context": "Huy: Mình vừa đi ngang đại lộ Phạm Văn Đồng thấy mất gần 25 phút mới thoát qua được. | Ngọc: Ai sắp ra đường thì né qua cầu Thủ Thiêm 2 cho đỡ mất thời gian nhé. | Quân: Hôm nay trời mưa rào kéo dài nên nhóm mình tính đi chung xe ô tô về chung cho an toàn.",
+      "question": "Ai mới chạy qua đại lộ Phạm Văn Đồng update giúp xem đỡ ùn ứ hai chiều chưa nha.",
+      "tone": "teencode",
+      "candidate_reply": "Đi chung xe ô tô về chung là đẹp, vừa tránh được đại lộ Phạm Văn Đồng mất gần 25 phút mới thoát qua được vừa chia sẻ tinh thần tốt.",
+      "baseline_reply": "Đoạn đại lộ Phạm Văn Đồng đang ùn ứ hai chiều kéo dài á, mng đi đường ven kênh nhớ chạy chậm kẻo trơn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 146,
+      "id": "gc-2031",
+      "context": "Hà: Sáng nay môi trường staging nội bộ của mình tự nhiên bị phản hồi rất chậm làm gián đoạn truy cập môi trường staging. | Huy: Mình cũng mới gặp lỗi tương tự trên môi trường staging nội bộ hôm qua luôn. | Minh: Bạn thử cách chuyển sang cấu hình dự phòng trước xem có hết phản hồi rất chậm không nhé.",
+      "question": "Mình thử chuyển sang cấu hình dự phòng rồi mà môi trường staging nội bộ vẫn phản hồi rất chậm, nên liên hệ anh quản trị mạng ngay không?",
+      "tone": "informal",
+      "candidate_reply": "Phương án chuyển sang cấu hình dự phòng là an toàn nhất lúc hiện tại, bạn nhớ cập nhật cấu hình mới trước khi làm thứ 3.",
+      "baseline_reply": "Bên kênh helpdesk nội bộ vừa nhắn mình là họ đang cập nhật lại cấu hình, dự kiến kết nối VPN nội bộ ổn định lại trước khi bàn giao cuối ngày.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 147,
+      "id": "gc-0363",
+      "context": "Mai: Chủ nhà đang tính làm bò nhúng giấm cuốn bánh tráng kèm nước ép dưa hấu cho ấm cúng. | Yến: Cả nhóm góp chung mua bộ chén dĩa gốm sứ tặng tân gia cho thiết thực nha. | Bình: Mình tới sớm khoảng 20 phút để phụ chụp ảnh kỷ niệm cho cả nhà luôn. | Khoa: Ai đi chung xe từ khu trung tâm thì nhắn trước để khỏi kẹt giờ 17h00 cuối tuần này.",
+      "question": "Mọi người có đi tân gia căn hộ bên Thảo Điền lúc 17h00 cuối tuần này được hết không, ai nhận phần chụp ảnh kỷ niệm cho cả nhà?",
+      "tone": "informal",
+      "candidate_reply": "Chọn căn hộ bên Thảo Điền để tân gia thì nhớ mang thêm áo khoác ngoài cho thoáng khi di chuyển.",
+      "baseline_reply": "Mình tham gia mừng căn hộ bên Thảo Điền lúc 17h00 thứ Sáu nhé, thực đơn lẩu gà lá é với trà đào cam sả nghe hấp dẫn quá.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 148,
+      "id": "gc-0062",
+      "context": "Mai: Sáng nay môi trường staging nội bộ của mình tự nhiên bị rớt kết nối giữa chừng làm khó trao đổi với nhóm từ xa. | Ngọc: Mình cũng mới gặp lỗi tương tự trên môi trường staging nội bộ hôm qua luôn. | Huy: Bạn thử cách kiểm tra lại quyền truy cập tài khoản trước xem có hết rớt kết nối giữa chừng không nhé. | Quân: Nếu vẫn chưa ổn thì gửi phiếu qua anh quản trị mạng để họ kiểm tra từ xa giúp.",
+      "question": "Cứu mik vs, môi trường staging nội bộ đang bị rớt kết nối giữa chừng làm khó trao đổi với nhóm từ xa, có cách fix nhanh ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Để fix rớt kết nối giữa chừng cho môi trường staging nội bộ nhanh nhất thì bạn phải kiểm tra lại quyền truy cập tài khoản trước nha.",
+      "baseline_reply": "Thử chuyển sang cấu hình dự phòng r mà tài khoản đăng nhập SSO vẫn lỗi thì ping ngay bộ phận IT hỗ trợ kèm ảnh màn hình để họ remote fix trong sáng nay nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 149,
+      "id": "gc-0260",
+      "context": "Hà: Ngân sách tầm 1 triệu chia đều cả nhóm là vừa đẹp và thiết thực. | Nam: Mình dự định tổ chức bất ngờ ngắn gọn ở phòng họp nhỏ tầng 3 lúc 16h30 chiều thứ Sáu. | Khoa: Cần thêm người phụ ghé cửa hàng gói quà để mọi thứ chuẩn bị kịp trước 16h30 chiều thứ Sáu. | Trang: Nhớ giữ bí mật trong nhóm nhỏ này kẻo bạn Vy biết trước mất vui. | Mai: Quà chậu cây để bàn làm việc đúng gu bạn Vy hay dùng ở văn phòng luôn.",
+      "question": "Mng thấy mua chậu cây để bàn làm việc tầm 1 triệu tặng sinh nhật bạn Vy lúc 16h30 chiều thứ Sáu đc ko?",
+      "tone": "teencode",
+      "candidate_reply": "Mik theo ý bạn Vy tặng chậu cây để bàn làm việc tầm 1 triệu, bạn nhớ giữ bí mật trong nhóm nhỏ này nha.",
+      "baseline_reply": "Quà chậu cây để bàn làm việc tầm 1 triệu tặng bạn Vy hợp lý r, để mik nhận phần ghé cửa hàng gói quà trước 16h30 trưa thứ Năm nha.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 150,
+      "id": "gc-0848",
+      "context": "Vy: Tính ra mỗi người khoảng 110 nghìn, mọi người gửi bằng ví điện tử giúp mình. | Minh: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người.",
+      "question": "Ai chuyển tiền trà sữa chiều nay 110 nghìn r thì nhắn 1 câu để mik note lại nha?",
+      "tone": "teencode",
+      "candidate_reply": "Mik chuyển 110 nghìn tiền trà sữa chiều nay qua ví điện tử r nha.",
+      "baseline_reply": "Hóa đơn trà sữa chiều nay khớp r, lát lúc rảnh trong ngày mik gửi 110 nghìn qua gửi tiền mặt ở bàn liền.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 151,
+      "id": "gc-1444",
+      "context": "Hà: Mình vừa xem qua thì chắc phải chuyển tạm từ phòng bên cạnh mới kịp tiến độ. | Tú: Không biết ở tầng 4 khu A có sẵn đồ dự phòng hay phải xuống kho lấy. | Huy: Ai tiện đường ghé qua kiểm tra máy chiếu phòng họp giúp nhóm trước 13h30 chiều nay với. | Thảo: Xong việc nhớ ghi lại tình trạng để hành chính tiện theo dõi.",
+      "question": "Có ai phụ chuyển tạm từ phòng bên cạnh cho máy chiếu phòng họp ở tầng 4 khu A trước 13h30 chiều nay đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik mới xong việc chuyển tạm từ phòng bên cạnh cho máy chiếu phòng họp, để mik ghi nhận lại cho bạn.",
+      "baseline_reply": "Mng cứ chuyển tạm từ phòng bên cạnh đi, trước 13h30 chiều nay mik qua quầy lễ tân tầng trệt test lại máy in tầng 5 cho chắc.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 152,
+      "id": "gc-0026",
+      "context": "Ngọc: Trước khi phát hành lúc 14h30 chiều nay, cả nhóm nhớ đối chiếu dữ liệu mẫu trước khi mở cho an toàn. | Thảo: Bên QA đang kiểm tra lại luồng bộ xử lý thông báo trên môi trường production xem còn phát sinh gì không. | Hà: Nếu mọi thứ xanh hết thì đúng 14h30 chiều nay mình tiến hành deploy luôn.",
+      "question": "Trước giờ phát hành bộ xử lý thông báo lúc 14h30 chiều nay, mình cần đối chiếu dữ liệu mẫu trước khi mở thêm không?",
+      "tone": "informal",
+      "candidate_reply": "Mình vừa đối chiếu dữ liệu mẫu trước khi mở cho bộ xử lý thông báo, thấy chưa có phát sinh mới cần cập nhật cấu hình.",
+      "baseline_reply": "Ổn rồi đấy, mình đã kiểm tra kỹ phần trùng bản ghi khi bấm nhanh của bộ xử lý thông báo, lúc 14h30 sáng mai mình trực theo dõi cùng.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 153,
+      "id": "gc-1845",
+      "context": "Phúc: Chiều nay buồn ngủ quá, có ai đặt cà phê sữa đá ở cửa hàng trà sữa đối diện chung không? | Yến: Bên cửa hàng trà sữa đối diện hôm nay đang có mã giảm giá giao hàng, gom đơn tầm 15h00 đặt luôn là vừa. | Nam: Ai uống cà phê sữa đá thì nhắn rõ mức đường đá như nguyên vị không topping để mình ghi chú. | Hà: Mình đứng ra gom đơn tới đúng 15h00 rồi bấm đặt một lượt nhé. | Đức: Nhận nước ở quầy lễ tân rồi mình mang lên pantry chia cho mọi người.",
+      "question": "Còn ai muốn đặt thêm cà phê sữa đá ở cửa hàng trà sữa đối diện trước khi em chốt đơn lúc 15h00 không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình đăng ký một cà phê sữa đá không topping ở cửa hàng trà sữa đối diện, em chốt đơn lúc 15h00 nhé ạ.",
+      "baseline_reply": "Dạ em lấy một cà phê muối tách đá thêm thạch đào tại cửa hàng trà sữa đối diện ạ, lát hàng tới em ra sảnh nhận phụ cùng mọi người.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 154,
+      "id": "gc-1687",
+      "context": "Quân: Nhóm mình có ai đang ôn chứng chỉ Kubernetes CKA để kịp ôn xong toàn bộ lý thuyết trước cuối tháng không? | Yến: Mình đang bị hụt phần kỹ năng đọc hiểu đề dài, làm đề thử hay bị quá giờ. | Phúc: Mình mới tổng hợp xong khóa học video thực hành, lát gửi lên phòng họp nhỏ sau giờ làm cho cả nhóm dùng chung. | Khoa: Hay tụi mình lập lịch học chung vào tối thứ Ba và thứ Năm lúc 20h00 để có động lực giữ tiến độ. | Tú: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần kỹ năng đọc hiểu đề dài là nhớ lâu nhất.",
+      "question": "Buổi tối thứ Ba và thứ Năm lúc 20h00 này mng muốn giải đề bấm giờ hay ôn kỹ phần kỹ năng đọc hiểu đề dài trc?",
+      "tone": "teencode",
+      "candidate_reply": "Mik có khóa học video thực hành của chứng chỉ Kubernetes CKA chung, lát gửi lên phòng họp nhỏ sau giờ làm cho cả nhóm dùng chung.",
+      "baseline_reply": "Lịch tối thứ Ba và thứ Năm lúc 20h00 quá đẹp vs mik luôn, giữ đều nhịp này là chắc kèo đạt mục tiêu chứng chỉ AWS Solutions Architect.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 155,
+      "id": "gc-1352",
+      "context": "Hà: Mình vừa đẩy bản vá sai định dạng ngày giờ cho hệ thống tìm kiếm lên môi trường UAT rồi nhé. | Lan: Trước khi phát hành lúc 9h00 sáng mai, cả nhóm nhớ chuẩn bị sẵn phương án rollback cho an toàn. | Khoa: Bên QA đang kiểm tra lại luồng hệ thống tìm kiếm trên môi trường UAT xem còn phát sinh gì không. | Nam: Nếu mọi thứ xanh hết thì đúng 9h00 sáng mai mình tiến hành deploy luôn.",
+      "question": "Em xin phép xác nhận lịch triển khai hệ thống tìm kiếm lên môi trường UAT vào 9h00 sáng mai nhé mọi người?",
+      "tone": "formal",
+      "candidate_reply": "Phương án triển khai hệ thống tìm kiếm lên môi trường UAT đã xanh hết, em sẽ trực hỗ trợ lúc 9h00 sáng mai nhé.",
+      "baseline_reply": "Vâng, bản vá phản hồi chậm ở trang danh sách của module đăng nhập đã qua kiểm thử trên môi trường UAT, em sẽ trực hỗ trợ lúc 9h00 sáng mai ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 156,
+      "id": "gc-2014",
+      "context": "Huy: Trước khi phát hành lúc 20h00 tối nay, cả nhóm nhớ theo dõi log lỗi 15 phút cho an toàn. | Hà: Bên QA đang kiểm tra lại luồng dịch vụ thanh toán trên môi trường UAT xem còn phát sinh gì không. | Khoa: Nếu mọi thứ xanh hết thì đúng 20h00 tối nay mình tiến hành deploy luôn. | Trang: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 20h00 tối nay. | Nam: Sau khi lên bản mới mình sẽ trực theo dõi chỉ số của dịch vụ thanh toán.",
+      "question": "Trước khi lên dịch vụ thanh toán lúc 20h00 tối nay có cần theo dõi log lỗi 15 phút kỹ lại ko?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt lịch 20h00 tối nay cho dịch vụ thanh toán, nhớ theo dõi log lỗi 15 phút sau khi lên bản mới luôn.",
+      "baseline_reply": "Cứ triển khai dịch vụ thanh toán lúc 20h00 chiều nay nha, bản vá trùng bản ghi khi bấm nhanh ko ảnh hưởng luồng khác đâu.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 157,
+      "id": "gc-1324",
+      "context": "Huy: Sắp tới kỳ nghỉ lễ rồi, mọi người đã đặt vé xe khách chất lượng cao về Cần Thơ ngày 28 tháng Chạp chưa? | Bình: Giá vé xe khách chất lượng cao sát ngày tăng nhanh lắm nên mình phải chốt lịch trực hỗ trợ khẩn cấp. | Quân: Ngoài vé xe thì mình cũng đang tìm mua chai mật ong rừng nguyên chất tầm 1 triệu mang về biếu gia đình.",
+      "question": "Trước kỳ nghỉ 28 tháng Chạp team mình sắp xếp chốt lịch trực hỗ trợ khẩn cấp vào hôm nào cho tiện cả nhà?",
+      "tone": "informal",
+      "candidate_reply": "Mình chốt vé xe khách chất lượng cao về Cần Thơ ngày 28 tháng Chạp nhé.",
+      "baseline_reply": "Chúc cả nhà săn được vé xe khách chất lượng cao giờ đẹp về Hà Nội, ai cần gửi chung quà hộp cà phê phin biếu gia đình tầm 1 triệu thì báo mình nha.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 158,
+      "id": "gc-0417",
+      "context": "Vy: Bên QA đang kiểm tra lại luồng dịch vụ thanh toán trên môi trường UAT xem còn phát sinh gì không. | Nam: Nếu mọi thứ xanh hết thì đúng 14h30 chiều nay mình tiến hành deploy luôn. | Linh: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 14h30 chiều nay.",
+      "question": "Em xin phép xác nhận lịch triển khai dịch vụ thanh toán lên môi trường UAT vào 14h30 chiều nay nhé mọi người?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em xác nhận với nhóm QA trên kênh chung 14h30 chiều nay nhé.",
+      "baseline_reply": "Em đã rà soát tác động lên dịch vụ thanh toán và hoàn tất đối chiếu dữ liệu mẫu trước khi mở, nhóm mình có thể phát hành lúc 14h30 chiều nay ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 159,
+      "id": "gc-1836",
+      "context": "Mai: Mình dự định tổ chức bất ngờ ngắn gọn ở khu sinh hoạt chung lúc 16h00 chiều nay. | Minh: Cần thêm người phụ viết thiệp chúc mừng cả nhóm để mọi thứ chuẩn bị kịp trước 16h00 chiều nay. | Ngọc: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Đức biết trước mất vui. | Phúc: Quà đèn bàn chống mỏi mắt đúng gu anh Đức hay dùng ở văn phòng luôn.",
+      "question": "Chốt quà đèn bàn chống mỏi mắt ngân sách 800 nghìn cho anh Đức rồi chia quỹ luôn nhé?",
+      "tone": "informal",
+      "candidate_reply": "Mình thấy quà đèn bàn chống mỏi mắt rất hợp với anh Đức, chia quỹ xong mình trực hỗ trợ trang điểm cho anh Đức.",
+      "baseline_reply": "Ý tưởng tặng đèn bàn chống mỏi mắt thiết thực đấy, chia quỹ 800 nghìn xong nhắn mình chuyển khoản luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 160,
+      "id": "gc-0441",
+      "context": "Thảo: Trưa nay ăn bún đậu mắm tôm ở quán quen bên đường không cả nhà? | Trang: Hôm qua mình đi ngang quán quen bên đường thấy đông lắm, chắc đi tầm 12h15 mới đỡ chờ. | Khoa: Mình đang thèm bún đậu mắm tôm, mà ai không hợp thì gọi thêm bánh mì chảo cũng tiện. | Vy: Nếu xuống sảnh giữ bàn trước thì báo sớm để mình chốt số lượng người. | Tú: Mình ăn ít dầu mỡ nhé, trưa nay họp xong hơi trễ chút.",
+      "question": "Tầm 12h15 đi quán quen bên đường ăn bún đậu mắm tôm đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đi quán quen bên đường lúc 12h15 nha, ăn xong mik bak thêm bánh mì chảo.",
+      "baseline_reply": "Đợi mik xong việc tầm 12h15 r đi nhà hàng đối diện tòa nhà ăn bún đậu mắm tôm, nhớ gọi nước dùng nóng riêng giùm mik.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 161,
+      "id": "gc-0069",
+      "context": "Lan: Mình đang bị hụt phần bài thực hành tình huống, làm đề thử hay bị quá giờ. | Yến: Mình mới tổng hợp xong sổ tay từ vựng theo chủ đề, lát gửi lên nhóm chat trao đổi bài tập cho cả nhóm dùng chung. | Vy: Hay tụi mình lập lịch học chung vào tối thứ Ba và thứ Năm lúc 20h00 để có động lực giữ tiến độ. | Khoa: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần bài thực hành tình huống là nhớ lâu nhất. | Bình: Ai tham gia nhóm ôn kỳ thi TOEIC 850 thì nhắn xác nhận để mình tạo lịch trên nhóm chat trao đổi bài tập.",
+      "question": "Mình thống nhất mục tiêu chữa kỹ mọi câu làm sai và bắt đầu ôn bài thực hành tình huống từ buổi tối thứ Ba và thứ Năm lúc 20h00 nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Tầm 30 phút mỗi buổi là khoảng 45 phút mỗi tuần, em sẽ cố gắng hoàn thành mục tiêu chữa kỹ mọi câu làm sai và bắt đầu ôn bài thực hành tình huống từ buổi tối thứ Ba và thứ Năm lúc 20h00 nhé ạ.",
+      "baseline_reply": "Dạ em xin đăng ký tham gia nhóm ôn kỳ thi TOEIC 850 vào trưa thứ Sáu lúc 20h00 tại phòng họp nhỏ sau giờ làm để kịp chữa kỹ mọi câu làm sai ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 162,
+      "id": "gc-0305",
+      "context": "Đức: Tối nay có kèo cầu lông ở sân cầu lông khu C lúc 19h00 tối nay, ai tham gia không? | Phúc: Mình chia tiền sân tại chỗ, nên mọi người đăng ký sớm để chia cặp cho đều. | Bình: Mình mang theo khăn lạnh và nước suối rồi, ai chưa có đồ cứ nhắn trong nhóm nhé. | Thảo: Hôm nay trời mát, ra sân cầu lông khu C chơi cầu lông vận động chút cho khỏe. | Quân: Tan làm tầm 17h30 thay đồ rồi chạy thẳng qua sân cầu lông khu C là vừa kịp 19h00 tối nay.",
+      "question": "Mọi người có ai đăng ký thêm buổi cầu lông tại sân cầu lông khu C lúc 19h00 tối nay không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình đăng ký buổi cầu lông lúc 19h00 tối nay tại sân cầu lông khu C ạ.",
+      "baseline_reply": "Em xác nhận có mặt tại sân cầu lông khu C đúng 19h00 chiều nay ạ, hôm nay chia tiền sân tại chỗ rất phù hợp để cả nhóm giao lưu.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 163,
+      "id": "gc-0028",
+      "context": "Mai: Ai mua chung thì chốt trước 16h30 hôm nay để mình gom đủ số lượng hưởng tặng thêm 2 gói dùng thử. | Minh: Mình đăng ký trước 2 hộp lớn, tiện thì mọi người cứ chia đều phí ship theo số lượng cho dễ theo dõi. | Hà: Hàng từ nhà vườn gửi thẳng từ quê thường giao tới văn phòng sau 1 đến 2 ngày làm việc. | Đức: Đủ 10 phần là mình gửi đơn ngay lúc 16h30 hôm nay nhé cả nhà.",
+      "question": "Ai dùng sữa hạt không đường của nhà vườn gửi thẳng từ quê rồi cho mình hỏi chất lượng đợt gần đây có ổn không?",
+      "tone": "informal",
+      "candidate_reply": "Đợt gần đây của nhà vườn gửi thẳng từ quê chắc đã có báo giá trước rồi nên bạn cứ chuyển khoản trước 16h30 hôm nay cho mình nhé.",
+      "baseline_reply": "Cho mình ké 2 gói 500g sữa hạt không đường nha, đợt trước ăn thử bên đại lý phân phối sỉ thấy rất ngon và đúng vị.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 164,
+      "id": "gc-0368",
+      "context": "Đức: Bạn thử cách đăng xuất và đăng nhập mới trước xem có hết báo lỗi xác thực phiên làm việc không nhé. | Trang: Nếu vẫn chưa ổn thì gửi phiếu qua bộ phận IT hỗ trợ để họ kiểm tra từ xa giúp.",
+      "question": "Tình hình ứng dụng họp trực tuyến trên tầng mọi người đã hết báo lỗi xác thực phiên làm việc chưa hay vẫn chờ bộ phận IT hỗ trợ xử lý vào đầu giờ chiều?",
+      "tone": "informal",
+      "candidate_reply": "Bên bộ phận IT hỗ trợ vừa nhắn mình thấy lỗi ứng dụng họp trực tuyến trên tầng đã xử lý xong rồi.",
+      "baseline_reply": "Nếu bạn đã thử chuyển sang cấu hình dự phòng mà vẫn khó trao đổi với nhóm từ xa thì gửi ngay yêu cầu kèm ảnh chụp lỗi cho bộ phận IT hỗ trợ xử lý nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 165,
+      "id": "gc-1379",
+      "context": "Thảo: Chiều nay buồn ngủ quá, có ai đặt nước ép cam tươi ở tiệm pha máy bên hông tòa nhà chung không? | Huy: Bên tiệm pha máy bên hông tòa nhà hôm nay mua năm ly được miễn phí ship, gom đơn tầm 15h00 đặt luôn là vừa. | Tú: Ai uống nước ép cam tươi thì nhắn rõ mức đường đá như ít ngọt nhiều sữa để mình ghi chú.",
+      "question": "Ai đặt nước ép cam tươi ở tiệm pha máy bên hông tòa nhà trước 15h00 thì nhắn ghi chú đường đá nhé?",
+      "tone": "informal",
+      "candidate_reply": "Mình đặt nước ép cam tươi ít ngọt nhiều sữa ở tiệm pha máy bên hông tòa nhà, lát tan làm thì xuống tiệm pha máy bên hông tòa nhà lấy nước ép cam tươi.",
+      "baseline_reply": "Chiều nay cần ly cà phê sữa đá 30 phần trăm đường ít đá để nạp năng lượng, chốt đơn tiệm pha máy bên hông tòa nhà trước 15h00 giúp mình nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 166,
+      "id": "gc-1590",
+      "context": "Phúc: Mình vừa mở ứng dụng thấy suất 19h15 tối thứ Sáu ở rạp khu quận 1 vẫn còn hàng G ngồi cho thoáng. | Ngọc: Xem xong phim trinh thám mới ra cả nhóm làm bát phở đêm nữa là đẹp bài luôn. | Hà: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Quân: Suất 19h15 tối thứ Sáu đi từ công ty sang rạp khu quận 1 ăn nhẹ chút rồi vào rạp là vừa. | Đức: Mình mua luôn bắp nước combo chia nhau cho đỡ tốn.",
+      "question": "Em đặt hàng G ngồi cho thoáng cho suất phim trinh thám mới ra lúc 19h15 tối thứ Sáu ở rạp khu quận 1, anh chị thấy ổn không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Phim trinh thám mới ra đang hot ở rạp khu quận 1, nếu đi từ công ty thì nhớ mang theo bắp nước combo chia nhau cho đỡ tốn ạ.",
+      "baseline_reply": "Em xin đăng ký một vé ở hàng G ngồi cho thoáng cho suất phim hành động mới tại rạp mới mở bên quận 3, em sẽ đến sớm trước 19h15 tối Chủ nhật ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 167,
+      "id": "gc-0833",
+      "context": "Tú: Cả nhóm góp chung mua chậu cây trầu bà lá xẻ tặng tân gia cho thiết thực nha. | Lan: Mình tới sớm khoảng 20 phút để phụ mang trái cây tráng miệng luôn.",
+      "question": "Mọi người thấy phương án góp tặng chậu cây trầu bà lá xẻ cho căn hộ bên Thảo Điền có hợp lý không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Phương án góp tặng chậu cây trầu bà lá xẻ cho căn hộ bên Thảo Điền rất chu đáo và thiết thực.",
+      "baseline_reply": "Em tham gia đầy đủ buổi tân gia căn hộ bên Thảo Điền lúc 17h00 cuối tuần này, hẹn gặp mọi người cuối tuần này ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 168,
+      "id": "gc-0190",
+      "context": "Phúc: Ai mua chung thì chốt trước 11h00 trưa mai để mình gom đủ số lượng hưởng tặng mã giảm ship tận văn phòng. | Trang: Mình đăng ký trước 1 combo dùng thử, tiện thì mọi người cứ thanh toán lúc chia hàng ở pantry cho dễ theo dõi.",
+      "question": "Có ai thử mật ong hoa cà phê bên tiệm đặc sản uy tín r cho mik hỏi ngon ko để đặt 1 combo dùng thử nè?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đang dùng mật ong hoa cà phê bên tiệm đặc sản uy tín, ăn xong đỡ cả hai hàm răng luôn.",
+      "baseline_reply": "Chất lượng cà phê hạt rang mộc bên tiệm đặc sản uy tín ổn áp lắm nha, đóng gói kỹ nên mik đặt hẳn 1 combo dùng thử luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 169,
+      "id": "gc-0398",
+      "context": "Quân: Mình vừa đẩy bản vá trùng bản ghi khi bấm nhanh cho hệ thống tìm kiếm lên môi trường production rồi nhé. | Thảo: Trước khi phát hành lúc 17h00 chiều nay, cả nhóm nhớ đối chiếu dữ liệu mẫu trước khi mở cho an toàn. | Minh: Bên QA đang kiểm tra lại luồng hệ thống tìm kiếm trên môi trường production xem còn phát sinh gì không. | Huy: Nếu mọi thứ xanh hết thì đúng 17h00 chiều nay mình tiến hành deploy luôn.",
+      "question": "Bản fix trùng bản ghi khi bấm nhanh cho hệ thống tìm kiếm trên môi trường production ổn để deploy lúc 17h00 chiều nay chưa mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik vừa cập nhật xong trùng bản ghi khi bấm nhanh cho hệ thống tìm kiếm, môi trường production chạy ổn định chưa có báo lỗi khi bấm nhanh.",
+      "baseline_reply": "Chỉ số hệ thống tìm kiếm trên môi trường production ngon lành hết r, để mik chạy lại bộ test tự động lại phát cuối trước 17h00 chiều nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 170,
+      "id": "gc-0067",
+      "context": "Tú: Cuối tuần này ghé mừng căn hộ tầng 12 của Vy lúc 17h00 cuối tuần này nhé mọi người. | Minh: Chủ nhà đang tính làm sushi và salad trái cây kèm trà hoa cúc lạnh cho ấm cúng. | Phúc: Cả nhóm góp chung mua khay trà gỗ tặng tân gia cho thiết thực nha.",
+      "question": "Anh chị xác nhận tham dự tiệc mừng căn hộ tầng 12 của Vy vào 17h00 cuối tuần này giúp em để chuẩn bị sushi và salad trái cây nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Anh chị xác nhận tham dự tiệc mừng căn hộ tầng 12 của Vy vào 17h00 cuối tuần này nhé em ạ.",
+      "baseline_reply": "Phương án ăn sushi và salad trái cây tại nhà phố mới ở Phú Nhuận rất ấm cúng ạ, em sẽ phụ mua thêm đá và nước ngọt để chủ nhà đỡ vất vả.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 171,
+      "id": "gc-0308",
+      "context": "Hà: Tính ra mỗi người khoảng 85 nghìn, mọi người gửi bằng gửi tiền mặt ở bàn giúp mình. | Nam: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Lan: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn.",
+      "question": "Tiền ăn trưa văn phòng mình chia 85 nghìn mỗi người, cả nhà gửi qua gửi tiền mặt ở bàn trong tối nay nhé?",
+      "tone": "informal",
+      "candidate_reply": "Vâng, mình xác nhận số tiền 85 nghìn mỗi người và đã ghi tên trong nội dung cho bạn.",
+      "baseline_reply": "Mình vừa gửi 85 nghìn tiền ăn vặt buổi chiều qua quét mã QR rồi nhé, bạn kiểm tra giúp mình nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 172,
+      "id": "gc-0350",
+      "context": "Linh: Đợt này làm việc tại nhà nhiều nên mình bị đau nhức do ngồi sai tư thế quá mọi người ơi. | Trang: Mình đang tìm mua giá đỡ laptop nhôm tầm 800 nghìn ở cửa hàng phụ kiện quận 1 mà phân vân mấy mẫu. | Mai: Hôm trước mình nâng cấp giá đỡ laptop nhôm xong thấy đỡ đau nhức do ngồi sai tư thế hẳn luôn. | Bình: Nhớ dùng khay đi dây dưới mặt bàn nữa thì ngồi làm việc cả ngày mới thoải mái. | Vy: Nếu ngày mai rảnh thì mình đi chung qua cửa hàng phụ kiện quận 1 xem thử thực tế.",
+      "question": "Tầm 800 nghìn xúc giá đỡ laptop nhôm ở cửa hàng phụ kiện quận 1 để đỡ đau nhức do ngồi sai tư thế ổn ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Nếu mng đang bị đau nhức do ngồi sai tư thế quá mọi người ơi thì đi mua giá đỡ laptop nhôm tầm 800 nghìn về dùng thử cho chắc.",
+      "baseline_reply": "Mik đang xài giá đỡ laptop nhôm mua bên showroom gần cầu Sài Gòn tầm 800 nghìn rưỡi nè, dùng xong đỡ đau nhức do ngồi sai tư thế hẳn luôn á.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 173,
+      "id": "gc-0725",
+      "context": "Quân: Bên QA đang kiểm tra lại luồng dịch vụ đồng bộ kho trên môi trường staging xem còn phát sinh gì không. | Huy: Nếu mọi thứ xanh hết thì đúng 14h30 chiều nay mình tiến hành deploy luôn. | Hà: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 14h30 chiều nay.",
+      "question": "Trước đợt phát hành dịch vụ đồng bộ kho lúc 14h30 chiều nay, anh chị có cần em hỗ trợ xác nhận với đội QA không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Bên QA vừa kiểm tra xong luồng dịch vụ đồng bộ kho trên môi trường staging, không phát sinh gì ngoài việc cần em xác nhận với đội QA ạ.",
+      "baseline_reply": "Em đã rà soát tác động lên dịch vụ đồng bộ kho và hoàn tất xác nhận với đội QA, nhóm mình có thể phát hành lúc 14h30 tối nay ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 174,
+      "id": "gc-1557",
+      "context": "Lan: Mới 8h15 sáng mà hướng hầm Thủ Thiêm đã xe nhích từng mét do sương mù sáng sớm rồi mọi người ơi. | Trang: Mình vừa đi ngang hầm Thủ Thiêm thấy mất gần 25 phút mới thoát qua được. | Ngọc: Ai sắp ra đường thì né qua đường ven kênh cho đỡ mất thời gian nhé. | Huy: Hôm nay trời sương mù sáng sớm nên nhóm mình tính đi tàu điện trên cao về chung cho an toàn.",
+      "question": "Tầm 8h15 sáng có anh chị nào về cùng tuyến đường ven kênh để mình đi tàu điện trên cao cho an toàn không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Cảm ơn anh chị đã chia sẻ phương án đi tàu điện trên cao cho an toàn.",
+      "baseline_reply": "Phương án chạy xe máy vòng qua đường nhỏ hôm nay rất hợp lý ạ, vừa đỡ mệt vì xe nhích từng mét vừa tránh được gió giật mạnh.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 175,
+      "id": "gc-1221",
+      "context": "Khoa: Tối nay có kèo bóng đá mini ở sân cầu lông khu C lúc 17h45 chiều nay, ai tham gia không? | Phúc: Mình chơi khoảng một tiếng rưỡi, nên mọi người đăng ký sớm để chia cặp cho đều.",
+      "question": "Kèo bóng đá mini ở sân cầu lông khu C lúc 17h45 chiều nay ai đi đc nữa ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Kèo ở sân cầu lông khu C lúc 17h45 chiều nay mng đặt cọc 1 triệu rưỡi nha.",
+      "baseline_reply": "Kèo bóng đá mini ở sân ngoài trời khu đô thị vui nhìu, đúng 17h45 chiều nay mik tới mang theo ống cầu mới luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 176,
+      "id": "gc-1990",
+      "context": "Quân: Bạn thử cách kiểm tra lại quyền truy cập tài khoản trước xem có hết báo lỗi xác thực phiên làm việc không nhé. | Mai: Nếu vẫn chưa ổn thì gửi phiếu qua trang hướng dẫn nội bộ để họ kiểm tra từ xa giúp. | Đức: Mình vừa nhắn trang hướng dẫn nội bộ, họ báo đang kiểm tra và sẽ phản hồi trước khi bàn giao cuối ngày. | Hà: Ai xử lý xong lỗi ứng dụng họp trực tuyến rồi thì ghi lại cách sửa cho cả nhóm đỡ mất công tìm.",
+      "question": "Anh chị cho em hỏi có cách khắc phục nhanh lỗi ứng dụng họp trực tuyến bị báo lỗi xác thực phiên làm việc không ạ, hiện em đang gián đoạn cuộc họp với khách hàng?",
+      "tone": "formal",
+      "candidate_reply": "Em vừa liên hệ trang hướng dẫn nội bộ, họ báo lỗi ứng dụng họp trực tuyến hiện đang do lỗi cấu hình tự động chạy quá giờ gây ra, em nên cập nhật cấu hình tự động chạy quá giờ trước khi làm việc mới ạ.",
+      "baseline_reply": "Nếu anh chị đã thử cập nhật phiên bản mới nhất mà vẫn gián đoạn mở tài liệu nội bộ, anh chị nên gửi phiếu kèm ảnh lỗi tới nhóm hạ tầng hệ thống để được hỗ trợ từ xa trong sáng nay ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 177,
+      "id": "gc-0307",
+      "context": "Quân: Cuối tuần này nhóm mình đi Ba Vì đổi gió không mọi người? | Thảo: Đi Ba Vì bằng ô tô tự lái xuất phát lúc 5h30 sáng thứ Bảy là đẹp nhất luôn. | Huy: Mình tìm được một nhà vườn yên tĩnh giá khá ổn, tối về còn tiện đạp xe dạo quanh hồ. | Mai: Nếu đi đông thì nên xem trước dự báo thời tiết trong hôm nay kẻo cuối tuần hết chỗ. | Phúc: Ai đi được thì nhắn xác nhận để mình tính chi phí ô tô tự lái và nhà vườn yên tĩnh.",
+      "question": "Cuối tuần này chốt đi Ba Vì bằng ô tô tự lái lúc 5h30 sáng thứ Bảy nhé mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Đi Ba Vì bằng ô tô tự lái xuất phát lúc 5h30 sáng thứ Bảy thì vừa đẹp.",
+      "baseline_reply": "Chọn ô tô tự lái lúc 5h30 tối thứ Sáu đỡ kẹt xe đấy, tới Mũi Né nhớ dành thời gian đạp xe dạo quanh hồ nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 178,
+      "id": "gc-1683",
+      "context": "Vy: Năm nay công ty chốt đi du lịch resort ven biển Phan Thiết kéo dài 4 ngày 3 đêm nha mọi người. | Thảo: Ban tổ chức đang lên lịch di chuyển bằng xe limousine theo từng phòng ban và có chương trình trò chơi giải mật thư theo nhóm. | Quân: Phòng mình cần hoàn tất phần xác nhận thông tin căn cước để đặt vé trước cuối ngày mai để gửi hành chính tổng hợp.",
+      "question": "Chuyến đi resort ven biển Phan Thiết 4 ngày 3 đêm mọi người đã xong phần xác nhận thông tin căn cước để đặt vé trước cuối ngày mai chưa?",
+      "tone": "informal",
+      "candidate_reply": "Phòng mình cần hoàn tất phần xác nhận thông tin căn cước để đặt vé trước cuối ngày mai trước khi chốt lịch 4 ngày 3 đêm.",
+      "baseline_reply": "Chuyến 3 ngày 2 đêm ở resort ven biển Phan Thiết quá hợp lý, ai chưa điền mang theo kem chống nắng và giày thể thao thì tranh thủ làm trước 16h00 hôm nay nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 179,
+      "id": "gc-0574",
+      "context": "Linh: Mục tiêu tháng này là cải thiện sức bền tim mạch nên cố gắng đừng bỏ buổi nào nha. | Nam: Mọi người nhớ mang theo thảm tập cá nhân để tập cho thoải mái và đúng kỹ thuật.",
+      "question": "Mọi người thấy lịch HIIT cardio vào 6h00 sáng tại phòng tập tầng 4 có tiện cho cả nhóm không?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn đã chia sẻ lịch tập HIIT cardio tại phòng tập tầng 4, mình sẽ đăng ký tham gia nhé.",
+      "baseline_reply": "Mình đang tập trung giữ nhịp độ đều trong tháng này nên chắc chắn có mặt lúc 6h00 sáng cuối tuần, hẹn mọi người ở cổng phòng tập tầng 4.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 180,
+      "id": "gc-1865",
+      "context": "Phúc: Mình vừa cập nhật slide demo ngắn để lúc 16h00 vào việc luôn cho gọn. | Ngọc: Nếu ai bận lịch khác thì báo sớm để dời họp chốt backlog khỏi bị trùng. | Minh: Hy vọng họp chốt backlog ở kênh họp trực tuyến xong trong khoảng 30 phút.",
+      "question": "Trước giờ họp chốt backlog lúc 16h00 có cần chia rõ đầu việc từng người trên slide demo ngắn không?",
+      "tone": "informal",
+      "candidate_reply": "Chốt lịch 16h00 tại kênh họp trực tuyến và nhớ chia rõ đầu việc từng người trên slide demo ngắn nhé.",
+      "baseline_reply": "Mình kịp lúc 16h00, đang hoàn thiện slide demo ngắn cho phần luồng thanh toán mới rồi mang sang kênh họp trực tuyến.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 181,
+      "id": "gc-2038",
+      "context": "Bình: Mình dự định tổ chức bất ngờ ngắn gọn ở khu sinh hoạt chung lúc 16h30 chiều thứ Sáu. | Minh: Cần thêm người phụ trang trí nhẹ ở bàn để mọi thứ chuẩn bị kịp trước 16h30 chiều thứ Sáu. | Nam: Nhớ giữ bí mật trong nhóm nhỏ này kẻo anh Khoa biết trước mất vui.",
+      "question": "Buổi chúc mừng anh Khoa dự kiến diễn ra tại khu sinh hoạt chung lúc 16h30 chiều thứ Sáu, anh chị nào hỗ trợ phần trang trí nhẹ ở bàn được không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em sẽ chuẩn bị trang trí nhẹ ở bàn và có mặt tại khu sinh hoạt chung lúc 16h30 chiều thứ Sáu ạ.",
+      "baseline_reply": "Vâng, quà sổ tay bìa da kèm bút ký rất phù hợp với anh Khoa, em sẽ chuẩn bị phần viết thiệp chúc mừng cả nhóm kịp trước 16h30 chiều thứ Tư ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 182,
+      "id": "gc-1608",
+      "context": "Bình: Chi phí bên trung tâm chăm sóc thú cưng quận Bình Thạnh thường rơi vào khoảng 500 nghìn, có báo giá trước khi làm. | Minh: Nếu đi vào sáng mai lúc 8h30 thì bạn nhớ kiểm tra đánh giá khu giữ riêng sạch sẽ nhé.",
+      "question": "Qua trung tâm chăm sóc thú cưng quận Bình Thạnh để tìm loại hạt ít gây dị ứng cho bé mèo mướp ở nhà thì cần lưu ý gì ngoài kiểm tra đánh giá khu giữ riêng sạch sẽ ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Ngay sáng mai lúc 8h30 bạn nhớ chuẩn bị hạt ít gây dị ứng cho bé mèo mướp ở nhà nhé.",
+      "baseline_reply": "Khung cuối tuần tới cuối tuần bên trung tâm chăm sóc thú cưng quận Bình Thạnh hay đông á, bạn nhớ mang thêm đồ chơi quen mùi của bé vs book lịch trc cho đỡ chờ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 183,
+      "id": "gc-0538",
+      "context": "Linh: Chiều nay buồn ngủ quá, có ai đặt nước ép cam tươi ở quán mới mở cuối phố chung không? | Trang: Bên quán mới mở cuối phố hôm nay mua năm ly được miễn phí ship, gom đơn tầm 15h00 đặt luôn là vừa.",
+      "question": "Ai đặt nước ép cam tươi ở quán mới mở cuối phố trước 15h00 thì nhắn đường đá cho mik nha?",
+      "tone": "teencode",
+      "candidate_reply": "Mik đặt nước ép cam tươi nha, đag 15h00 mik tới quán mới mở cuối phố ngay.",
+      "baseline_reply": "Nghe quán mới mở cuối phố đặt chung một đơn cho rẻ là phải ké liền, lấy mik 1 nước ép cam tươi không đường thêm trân châu trắng cho tỉnh táo chiều nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 184,
+      "id": "gc-0493",
+      "context": "Ngọc: Mình đang tìm mua bàn phím cơ low-profile tầm 2 triệu ở shop đồ văn phòng uy tín mà phân vân mấy mẫu. | Vy: Hôm trước mình nâng cấp bàn phím cơ low-profile xong thấy đỡ đau nhức do ngồi sai tư thế hẳn luôn.",
+      "question": "Dự kiến thứ Năm tuần này em ghé shop đồ văn phòng uy tín xem bàn phím cơ low-profile, anh chị có gợi ý mẫu nào phù hợp không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Anh chị nên chọn bàn phím cơ low-profile của hãng vì thiết kế gọn nhẹ, di chuyển dễ dàng.",
+      "baseline_reply": "Anh chị nên ghé shop đồ văn phòng uy tín trải nghiệm trực tiếp vào thứ Bảy này, đồng thời lưu ý dùng khay đi dây dưới mặt bàn để dùng lâu dài thoải mái ạ.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 185,
+      "id": "gc-0175",
+      "context": "Mai: Bên quán mới mở cuối phố hôm nay đang có mã giảm giá giao hàng, gom đơn tầm 15h15 đặt luôn là vừa. | Yến: Ai uống trà sen vàng thì nhắn rõ mức đường đá như ít ngọt nhiều sữa để mình ghi chú. | Đức: Mình đứng ra gom đơn tới đúng 15h15 rồi bấm đặt một lượt nhé. | Linh: Nhận nước ở quầy lễ tân rồi mình mang lên pantry chia cho mọi người.",
+      "question": "Em gom đơn nước tại quán mới mở cuối phố lúc 15h15 do đang có mã giảm giá giao hàng, mọi người chọn món giúp em ạ?",
+      "tone": "formal",
+      "candidate_reply": "Mình chọn trà sen vàng ít ngọt nhiều sữa nhé, em sẽ gửi yêu cầu lên quầy lễ tân sớm nhất ạ.",
+      "baseline_reply": "Em cảm ơn nhóm đã rủ đặt nước, cho em một ly cà phê sữa đá 30 phần trăm đường ít đá tại quán mới mở cuối phố trước 15h15 ạ.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 186,
+      "id": "gc-1206",
+      "context": "Huy: Đợt này làm việc tại nhà nhiều nên mình bị căng cơ cổ vai quá mọi người ơi. | Hà: Mình đang tìm mua bàn phím cơ low-profile tầm 3 triệu rưỡi ở cửa hàng công nghệ gần nhà mà phân vân mấy mẫu. | Trang: Hôm trước mình nâng cấp bàn phím cơ low-profile xong thấy đỡ căng cơ cổ vai hẳn luôn. | Vy: Nhớ nghỉ giải lao mỗi 45 phút nữa thì ngồi làm việc cả ngày mới thoải mái. | Bình: Nếu Chủ nhật tới rảnh thì mình đi chung qua cửa hàng công nghệ gần nhà xem thử thực tế.",
+      "question": "Tầm 3 triệu rưỡi xúc bàn phím cơ low-profile ở cửa hàng công nghệ gần nhà để đỡ căng cơ cổ vai ổn ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt cửa hàng công nghệ gần nhà lúc 10h00 thứ Sáu để ngồi làm việc cả ngày đỡ căng cơ cổ vai nha.",
+      "baseline_reply": "Mik đang xài bàn phím cơ low-profile mua bên shop đồ văn phòng uy tín tầm 3 triệu nè, dùng xong đỡ mỏi mắt cuối buổi chiều hẳn luôn á.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 187,
+      "id": "gc-0530",
+      "context": "Yến: Hay tụi mình lập lịch học chung vào sáng thứ Bảy lúc 9h00 để có động lực giữ tiến độ. | Lan: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần bài thực hành tình huống là nhớ lâu nhất. | Mai: Ai tham gia nhóm ôn chứng chỉ AWS Solutions Architect thì nhắn xác nhận để mình tạo lịch trên phòng học online trên Meet.",
+      "question": "Mọi người thấy luyện phần bài thực hành tình huống bằng bộ đề luyện thi mới nhất có sát đề thi chứng chỉ AWS Solutions Architect không?",
+      "tone": "informal",
+      "candidate_reply": "Lịch học trên phòng học online trên Meet vào sáng thứ Bảy lúc 9h00 rất hợp lý, mọi người đăng ký để chia sẻ bài thực hành tình huống.",
+      "baseline_reply": "Mình vote buổi tối thứ Ba và thứ Năm lúc 9h00 tụi mình làm đề bấm giờ rồi dành nửa cuối chữa kỹ phần dạng câu hỏi bẫy hay sai.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 188,
+      "id": "gc-1293",
+      "context": "Trang: Hôm trước mình mua thử ở tiệm đặc sản uy tín thấy sữa hạt không đường mới và thơm lắm. | Vy: Ai mua chung thì chốt trước 10h00 sáng thứ Sáu để mình gom đủ số lượng hưởng giảm thêm 15% cho đơn nhóm.",
+      "question": "Mọi người mua sữa hạt không đường thì chọn 3 hũ nhỏ hay chia nhỏ ra, và mình thống nhất chia đều phí ship theo số lượng nhé?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn đã chốt đơn sữa hạt không đường, mình sẽ gom đủ số lượng để nhận giảm thêm 15% cho đơn nhóm.",
+      "baseline_reply": "Cho mình ké 1 thùng 12 hộp mật ong hoa cà phê nha, đợt trước ăn thử bên tiệm đặc sản uy tín thấy rất ngon và đúng vị.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 189,
+      "id": "gc-1963",
+      "context": "Vy: Lúc 15h00 chiều nay nhóm mình cần dùng máy in tầng 5 để làm việc với khách hàng. | Nam: Mình vừa xem qua thì chắc phải kiểm tra lại dây kết nối mới kịp tiến độ. | Huy: Không biết ở kho thiết bị tầng 5 có sẵn đồ dự phòng hay phải xuống kho lấy. | Yến: Ai tiện đường ghé qua kiểm tra máy in tầng 5 giúp nhóm trước 15h00 chiều nay với. | Phúc: Xong việc nhớ ghi lại tình trạng để hành chính tiện theo dõi.",
+      "question": "Có ai hỗ trợ kiểm tra lại dây kết nối cho máy in tầng 5 ở kho thiết bị tầng 5 trước 15h00 chiều nay được không?",
+      "tone": "informal",
+      "candidate_reply": "Vâng, bạn cứ kiểm tra lại dây kết nối cho máy in tầng 5 ở kho thiết bị tầng 5 trước 15h00 chiều nay cho an toàn.",
+      "baseline_reply": "Nếu thẻ ra vào thang máy vẫn chờ bảo trì định kỳ thì mình cứ kiểm tra lại dây kết nối trước cho chắc, tránh trễ lịch 15h00 chiều nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 190,
+      "id": "gc-0250",
+      "context": "Trang: Mình mang theo khăn lạnh và nước suối rồi, ai chưa có đồ cứ nhắn trong nhóm nhé. | Quân: Hôm nay trời mát, ra công viên bờ sông chơi chạy bộ công viên vận động chút cho khỏe. | Tú: Tan làm tầm 17h30 thay đồ rồi chạy thẳng qua công viên bờ sông là vừa kịp 19h00 tối nay. | Yến: Chơi xong ai rảnh thì đi uống nước gần công viên bờ sông luôn.",
+      "question": "Chốt team chạy bộ công viên lúc 19h00 tối nay ở công viên bờ sông r mik mang khăn lạnh và nước suối luôn nha?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt team chạy bộ công viên lúc 19h00 tối nay ở công viên bờ sông nha, mình giữ đúng giờ 19h00 tối nay nè.",
+      "baseline_reply": "Kèo chạy bộ công viên ở công viên bờ sông vui nhìu, đúng 19h00 tối nay mik tới mang theo vợt dự phòng luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 191,
+      "id": "gc-0040",
+      "context": "Phúc: Mình vừa xem qua thì chắc phải kiểm tra lại dây kết nối mới kịp tiến độ. | Minh: Không biết ở khu làm việc dãy B có sẵn đồ dự phòng hay phải xuống kho lấy.",
+      "question": "Vụ bộ chuyển đổi HDMI tại khu làm việc dãy B chưa có người bàn giao đã xử lý xong để kịp 8h30 sáng mai chưa mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Cứ xử lý ngắn gọn tại khu làm việc dãy B để kịp 8h30 sáng mai nhé mọi người.",
+      "baseline_reply": "Bạn cứ gửi yêu cầu trên cổng nội bộ đi, mình sẽ xuống khu làm việc dãy B nhận điều hòa khu làm việc và thử lại trước 8h30 chiều nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 192,
+      "id": "gc-1968",
+      "context": "Nam: Đi Tam Đảo bằng xe khách giường nằm xuất phát lúc 20h00 tối thứ Sáu là đẹp nhất luôn. | Đức: Mình tìm được một resort có hồ bơi giá khá ổn, tối về còn tiện đạp xe dạo quanh hồ.",
+      "question": "Hôm nay mình đặt cọc phòng cho chuyến Tam Đảo xuất phát 20h00 tối thứ Sáu luôn chứ?",
+      "tone": "informal",
+      "candidate_reply": "Chuyến Tam Đảo lúc 20h00 tối thứ Sáu rất hợp thời tiết và không khí ở Tam Đảo.",
+      "baseline_reply": "Chọn ô tô tự lái lúc 20h00 tối thứ Sáu đỡ kẹt xe đấy, tới Mũi Né nhớ dành thời gian đạp xe dạo quanh hồ nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 193,
+      "id": "gc-1247",
+      "context": "Minh: Cuối tuần này nhóm mình đi Cần Giờ đổi gió không mọi người? | Huy: Đi Cần Giờ bằng xe 16 chỗ xuất phát lúc 6h30 sáng thứ Bảy là đẹp nhất luôn. | Trang: Mình tìm được một nhà vườn yên tĩnh giá khá ổn, tối về còn tiện đạp xe dạo quanh hồ. | Phúc: Nếu đi đông thì nên đặt cọc phòng trong hôm nay kẻo cuối tuần hết chỗ.",
+      "question": "Đặt nhà vườn yên tĩnh ở Cần Giờ r tối đạp xe dạo quanh hồ đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt nhà vườn yên tĩnh ở Cần Giờ r tối đạp xe dạo quanh hồ là đẹp bài luôn.",
+      "baseline_reply": "Chốt resort có hồ bơi ở Hồ Tràm đc đó mng, để mik phụ mang thêm áo khoác mỏng tối nay luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 194,
+      "id": "gc-1238",
+      "context": "Huy: Mình vừa xem qua thì chắc phải gửi yêu cầu trên cổng nội bộ mới kịp tiến độ. | Trang: Không biết ở khu làm việc dãy B có sẵn đồ dự phòng hay phải xuống kho lấy. | Mai: Ai tiện đường ghé qua kiểm tra bảng trắng di động giúp nhóm trước 10h30 sáng nay với.",
+      "question": "Giờ mik gửi yêu cầu trên cổng nội bộ luôn để kịp dùng bảng trắng di động lúc 10h30 sáng nay nha mng?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt gửi yêu cầu trên cổng nội bộ đi, nhớ giữ bí mật trong nhóm nhỏ này nha.",
+      "baseline_reply": "Chốt phương án gửi yêu cầu trên cổng nội bộ đi mng, xong mik note lại tình trạng bảng trắng di động trước 10h30 sáng nay luôn.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 195,
+      "id": "gc-1800",
+      "context": "Bình: Nếu ai bận lịch khác thì báo sớm để dời họp ước lượng task khỏi bị trùng. | Vy: Hy vọng họp ước lượng task ở kênh họp trực tuyến xong trong khoảng 30 phút.",
+      "question": "Chốt lịch họp ước lượng task cho tính năng thông báo đẩy tại kênh họp trực tuyến lúc 9h30 nhé cả nhóm?",
+      "tone": "informal",
+      "candidate_reply": "Mình chốt lịch họp ước lượng task lúc 9h30 trên kênh họp trực tuyến.",
+      "baseline_reply": "Lịch họp ước lượng task lúc 9h30 ở phòng họp nhỏ tầng 3 ổn nhé, mình sẽ chốt phạm vi làm trong tuần trước giờ họp.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 196,
+      "id": "gc-2032",
+      "context": "Quân: Lúc 13h30 chiều nay nhóm mình cần dùng thẻ ra vào thang máy để làm việc với khách hàng. | Mai: Mình vừa xem qua thì chắc phải ký nhận tại quầy lễ tân mới kịp tiến độ.",
+      "question": "Anh chị nào tiện hỗ trợ ký nhận tại quầy lễ tân cho thẻ ra vào thang máy tại quầy lễ tân tầng trệt trước 13h30 chiều nay giúp em được không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Em xác nhận đã ký nhận tại quầy lễ tân và đã mang thẻ ra vào thang máy về cho bạn ạ.",
+      "baseline_reply": "Cảm ơn anh chị đã báo sớm, em sẽ ký nhận tại quầy lễ tân và chuẩn bị bảng trắng di động đầy đủ ở phòng họp lớn tầng 3 ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 197,
+      "id": "gc-2028",
+      "context": "Đức: Mục tiêu tháng này là duy trì 3 buổi mỗi tuần nên cố gắng đừng bỏ buổi nào nha. | Trang: Mọi người nhớ mang theo giày chạy êm chân để tập cho thoải mái và đúng kỹ thuật. | Huy: Hôm trước tập xong mình chịu khó chỉnh tư thế lưng thẳng nên sáng hôm sau không bị đau cơ. | Vy: Ai mới bắt đầu bơi lội cuối ngày thì đi chung tốc độ nhẹ với mình, không lo bị hụt hơi đâu. | Thảo: Tầm 6h00 sáng tập trung ngay cổng sân vận động quận 10 rồi khởi động chung 5 phút nhé.",
+      "question": "Hôm nay 6h00 sáng có ai ra sân vận động quận 10 tập bơi lội cuối ngày cùng mình để giữ mục tiêu duy trì 3 buổi mỗi tuần không?",
+      "tone": "informal",
+      "candidate_reply": "Mục tiêu tháng này là duy trì 3 buổi mỗi tuần, anh chị nhớ đúng lịch 6h00 sáng tại sân vận động quận 10 để giữ mục tiêu nhé.",
+      "baseline_reply": "Ngoài khăn thấm mồ hôi thì bạn nhớ giãn cơ 10 phút sau buổi tập là đủ rồi, buổi đầu cứ tập vừa sức để duy trì ngủ ngon và tỉnh táo hơn.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 198,
+      "id": "gc-0539",
+      "context": "Minh: Mình định đặt cà phê hạt rang mộc bên xưởng rang quen ở Đà Lạt, đang có ưu đãi tặng mã giảm ship tận văn phòng nè mọi người. | Vy: Hôm trước mình mua thử ở xưởng rang quen ở Đà Lạt thấy cà phê hạt rang mộc mới và thơm lắm. | Đức: Ai mua chung thì chốt trước 15h00 chiều nay để mình gom đủ số lượng hưởng tặng mã giảm ship tận văn phòng. | Lan: Mình đăng ký trước 1 combo dùng thử, tiện thì mọi người cứ chia đều phí ship theo số lượng cho dễ theo dõi.",
+      "question": "Anh chị nào muốn đăng ký 1 combo dùng thử thì nhắn giúp em để đủ số lượng nhận tặng mã giảm ship tận văn phòng ạ?",
+      "tone": "formal",
+      "candidate_reply": "Dạ em đăng ký 1 combo dùng thử và chia đều phí ship theo số lượng ạ.",
+      "baseline_reply": "Dạ cho em đăng ký 2 gói 500g sữa hạt không đường nhé ạ, cảm ơn anh chị đã gom đơn bên nhà vườn gửi thẳng từ quê để mọi người được tặng mã giảm ship tận văn phòng.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 199,
+      "id": "gc-0907",
+      "context": "Mai: Mình vừa cập nhật ghi chú cuộc họp để lúc 16h00 vào việc luôn cho gọn. | Nam: Nếu ai bận lịch khác thì báo sớm để dời họp review sprint khỏi bị trùng. | Linh: Hy vọng họp review sprint ở phòng họp lớn khu A xong trong khoảng 30 phút.",
+      "question": "Chốt họp review sprint cho API đồng bộ đơn hàng ở phòng họp lớn khu A lúc 16h00 đc ko cả nhà?",
+      "tone": "teencode",
+      "candidate_reply": "Mik kịp lúc 16h00 ở phòng họp lớn khu A, mng cứ ghi danh trước cho đỡ chờ.",
+      "baseline_reply": "Giữ lịch 16h00 ở phòng họp tầng 4 đc nha, tập trung chốt phạm vi làm trong tuần cho API đồng bộ đơn hàng là xong gọn.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 200,
+      "id": "gc-1135",
+      "context": "Trang: Hôm nay trời mát, ra nhà thi đấu gần công ty chơi bóng rổ vận động chút cho khỏe. | Đức: Tan làm tầm 17h30 thay đồ rồi chạy thẳng qua nhà thi đấu gần công ty là vừa kịp 17h45 chiều nay.",
+      "question": "Anh chị xác nhận tham gia bóng rổ ở nhà thi đấu gần công ty lúc 17h45 chiều nay để em chốt sân nhé ạ?",
+      "tone": "formal",
+      "candidate_reply": "Anh chị xác nhận tham gia bóng rổ ở nhà thi đấu gần công ty lúc 17h45 chiều nay để em gửi danh sách cầu thủ ạ.",
+      "baseline_reply": "Em xin ghi danh buổi bóng bàn tại nhà thi đấu gần công ty ạ, trên đường qua em sẽ mua bổ sung bóng thi đấu lúc 17h45 tối nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 201,
+      "id": "gc-1826",
+      "context": "Trang: Lúc 13h30 chiều nay nhóm mình cần dùng máy chiếu phòng họp để làm việc với khách hàng. | Minh: Mình vừa xem qua thì chắc phải kiểm tra lại dây kết nối mới kịp tiến độ. | Yến: Không biết ở kho thiết bị tầng 5 có sẵn đồ dự phòng hay phải xuống kho lấy.",
+      "question": "Giờ mik kiểm tra lại dây kết nối luôn để kịp dùng máy chiếu phòng họp lúc 13h30 chiều nay nha mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik vừa kiểm tra lại dây kết nối cho máy chiếu phòng họp rồi bấm thử cho chắc.",
+      "baseline_reply": "Nếu máy chiếu phòng họp còn cần bổ sung thêm hai bộ thì cứ kiểm tra lại dây kết nối trước đi mng, ko lại trễ lịch 13h30 sáng nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 202,
+      "id": "gc-0689",
+      "context": "Bình: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Nam: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Hà: Mọi người cứ chuyển trước trưa mai cũng được, không cần vội đâu. | Mai: Cảm ơn cả nhà đã nhiệt tình hưởng ứng kèo cà phê sáng nay nhé.",
+      "question": "Tiền cà phê sáng nay mình chia 120 nghìn mỗi người, cả nhà gửi qua chuyển cùng nội dung tên món trước trưa mai nhé?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn đã chia tiền cà phê sáng nay 120 nghìn mỗi người, mình sẽ gửi qua chuyển cùng nội dung tên món trước trưa mai nhé.",
+      "baseline_reply": "Mình thấy bảng chia cà phê sáng nay (tính riêng phần gọi thêm) rất rõ, mình sẽ hoàn tất 120 nghìn lúc rảnh trong ngày nhé.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 203,
+      "id": "gc-2022",
+      "context": "Đức: Mình ăn ít dầu mỡ nhé, trưa nay họp xong hơi trễ chút. | Yến: Tầm 12h15 xong việc rồi xuống chung luôn cho vui.",
+      "question": "Giờ mình đi bộ qua đó cho mát cho bữa bánh canh cua lúc 12h15 luôn nhé?",
+      "tone": "informal",
+      "candidate_reply": "Mình ăn bánh canh cua lúc 12h15 luôn, đúng 12h15 mình ra ăn liền.",
+      "baseline_reply": "Chốt bánh canh cua luôn đi, đúng 12h15 mình xuống sảnh rồi cả nhóm đi bộ qua đó cho mát.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 204,
+      "id": "gc-1531",
+      "context": "Tú: Mình đang bị hụt phần chuyên đề tổng ôn trọng tâm, làm đề thử hay bị quá giờ. | Quân: Mình mới tổng hợp xong ngân hàng câu hỏi trắc nghiệm, lát gửi lên phòng họp nhỏ sau giờ làm cho cả nhóm dùng chung. | Huy: Hay tụi mình lập lịch học chung vào mỗi tối 45 phút từ 21h00 để có động lực giữ tiến độ. | Thảo: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần chuyên đề tổng ôn trọng tâm là nhớ lâu nhất.",
+      "question": "Team ôn kỳ thi TOEIC 850 chốt lịch mỗi tối 45 phút từ 21h00 trên phòng họp nhỏ sau giờ làm để kịp nâng điểm phần yếu thêm 15% nha mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik theo lịch mỗi tối 45 phút từ 21h00 trên phòng họp nhỏ sau giờ làm, cố gắng giữ đều cho kỳ thi sắp tới nha.",
+      "baseline_reply": "Cho mik join team ôn kỳ thi IELTS 7.0 lịch mỗi tối 45 phút từ 21h00 trên thư viện trung tâm vs nha, học chung cho có động lực.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 205,
+      "id": "gc-1831",
+      "context": "Quân: Mình vừa đẩy bản vá bộ nhớ đệm chưa làm mới cho hệ thống tìm kiếm lên môi trường production rồi nhé. | Hà: Trước khi phát hành lúc 16h00 chiều nay, cả nhóm nhớ xác nhận với đội QA cho an toàn. | Bình: Bên QA đang kiểm tra lại luồng hệ thống tìm kiếm trên môi trường production xem còn phát sinh gì không. | Đức: Nếu mọi thứ xanh hết thì đúng 16h00 chiều nay mình tiến hành deploy luôn. | Thảo: Nhớ thông báo trước trên kênh chung để các nhóm liên quan nắm lịch 16h00 chiều nay.",
+      "question": "Em xin phép xác nhận lịch triển khai hệ thống tìm kiếm lên môi trường production vào 16h00 chiều nay nhé mọi người?",
+      "tone": "formal",
+      "candidate_reply": "Phương án triển khai hệ thống tìm kiếm lên môi trường production vào 16h00 chiều nay là an toàn rồi mọi người.",
+      "baseline_reply": "Bản vá sai định dạng ngày giờ trên môi trường production hoạt động ổn định rồi ạ, em xin phép bấm triển khai module đăng nhập đúng 16h00 chiều nay.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 206,
+      "id": "gc-0283",
+      "context": "Yến: Chiều nay buồn ngủ quá, có ai đặt cà phê muối ở quán quen gần ngã tư chung không? | Ngọc: Bên quán quen gần ngã tư hôm nay đặt chung một đơn cho rẻ, gom đơn tầm 14h15 đặt luôn là vừa. | Trang: Ai uống cà phê muối thì nhắn rõ mức đường đá như nguyên vị không topping để mình ghi chú. | Vy: Mình đứng ra gom đơn tới đúng 14h15 rồi bấm đặt một lượt nhé. | Khoa: Nhận nước ở quầy lễ tân rồi mình mang lên pantry chia cho mọi người.",
+      "question": "Chiều nay gom đơn quán quen gần ngã tư lúc 14h15 vì đặt chung một đơn cho rẻ, mng uống j nhắn liền đi?",
+      "tone": "teencode",
+      "candidate_reply": "Mik lấy cà phê muối ở quán quen gần ngã tư, ghi nhận cho bạn.",
+      "baseline_reply": "Kịp trước 14h15 ko bạn, cho mik thêm 1 ly cà phê sữa đá 30 phần trăm đường ít đá ở quán góc đường nha.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 207,
+      "id": "gc-1358",
+      "context": "Phúc: Mình mới tổng hợp xong tài liệu tóm tắt trên Notion, lát gửi lên thư viện trung tâm cho cả nhóm dùng chung. | Linh: Hay tụi mình lập lịch học chung vào mỗi tối 45 phút từ 21h00 để có động lực giữ tiến độ. | Nam: Mỗi buổi dành 30 phút làm bài rồi cùng chữa chi tiết phần chuyên đề tổng ôn trọng tâm là nhớ lâu nhất.",
+      "question": "Tuần này tụi mình tập trung chữa phần chuyên đề tổng ôn trọng tâm hay làm nguyên đề chứng chỉ Google Cloud ACE bấm giờ?",
+      "tone": "informal",
+      "candidate_reply": "Tầm giờ mỗi tối 45 phút từ 21h00 là lịch học khoa học tân tiến đúng tiến độ rồi.",
+      "baseline_reply": "Mình đăng ký tham gia nhóm ôn chứng chỉ Google Cloud ACE vào trưa thứ Sáu lúc 21h00 nhé, học cùng trên thư viện trung tâm đỡ lười hẳn.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 208,
+      "id": "gc-1490",
+      "context": "Bình: Mình vừa mở ứng dụng thấy suất 19h30 tối nay ở rạp trung tâm thương mại vẫn còn hàng H ở chính giữa. | Huy: Xem xong phim khoa học viễn tưởng cả nhóm làm bát phở đêm nữa là đẹp bài luôn. | Thảo: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Nam: Suất 19h30 tối nay đi từ công ty sang rạp trung tâm thương mại ăn nhẹ chút rồi vào rạp là vừa.",
+      "question": "Chọn hàng H ở chính giữa cho suất phim khoa học viễn tưởng lúc 19h30 tối nay ở rạp trung tâm thương mại đc ko mng?",
+      "tone": "teencode",
+      "candidate_reply": "Mik mua hàng H ở chính giữa nha, xem phim khoa học viễn tưởng xong mik chạy qua quán bát phở đêm ăn bún chả.",
+      "baseline_reply": "Cho mik 1 suất phim khoa học viễn tưởng ở rạp khu quận 1 vs, mik cx thích ngồi hàng H ở chính giữa cho thoáng.",
+      "heuristic": "tie"
+    },
+    {
+      "index": 209,
+      "id": "gc-1799",
+      "context": "Mai: Mình còn thiếu hai người, nên mọi người đăng ký sớm để chia cặp cho đều. | Tú: Mình mang theo nước điện giải rồi, ai chưa có đồ cứ nhắn trong nhóm nhé.",
+      "question": "Tầm 17h30 thứ Năm mng ra nhà thi đấu gần công ty chơi pickleball kịp ko, còn thiếu hai người nha?",
+      "tone": "teencode",
+      "candidate_reply": "Chốt nhà thi đấu gần công ty lúc 17h30 thứ Năm nha, chơi xong nhớ cập nhật lịch routine pickleball.",
+      "baseline_reply": "Trời mát chơi chạy bộ công viên ở nhà thi đấu gần công ty hết sảy, để mik ghé mua thêm áo bib chia đội r qua lúc 17h30 thứ Năm.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 210,
+      "id": "gc-0718",
+      "context": "Trang: Xem xong phim hài cuối tuần cả nhóm làm bát phở đêm nữa là đẹp bài luôn. | Tú: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Ngọc: Suất 20h00 tối thứ Bảy đi từ công ty sang rạp tầng 5 khu đô thị ăn nhẹ chút rồi vào rạp là vừa. | Minh: Mình mua luôn bắp nước combo chia nhau cho đỡ tốn.",
+      "question": "Xem xong phim hài cuối tuần ở rạp tầng 5 khu đô thị cả nhóm có đi làm bát phở đêm luôn không?",
+      "tone": "informal",
+      "candidate_reply": "Mình chọn phim hài cuối tuần ở rạp tầng 5 khu đô thị, ngồi ở hàng giữa cho thoáng.",
+      "baseline_reply": "Mình đi nhé, suất 17h tối thứ Bảy ở rạp khu quận 1 quá tiện, xem xong phim hành động mới đi làm bát phở đêm luôn.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 211,
+      "id": "gc-1994",
+      "context": "Quân: Tính ra mỗi người khoảng 180 nghìn, mọi người gửi bằng chuyển khoản ngân hàng giúp mình. | Lan: Nhớ ghi tên trong nội dung để mình đánh dấu khỏi sót người. | Huy: Ai có gọi thêm món riêng thì nhắn mình cộng lại cho chuẩn. | Thảo: Mọi người cứ chuyển trước trưa mai cũng được, không cần vội đâu.",
+      "question": "Mng xem hóa đơn ăn trưa văn phòng mỗi ng 180 nghìn khớp chưa nha?",
+      "tone": "teencode",
+      "candidate_reply": "Mik vừa chuyển 180 nghìn tiền ăn trưa văn phòng qua chuyển khoản ngân hàng nha.",
+      "baseline_reply": "Hóa đơn ăn lẩu hôm trước khớp r, lát trong chiều nay mik gửi 180 nghìn qua chuyển khoản ngân hàng liền.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 212,
+      "id": "gc-0809",
+      "context": "Khoa: Nhắc nhẹ cả team chiều nay có họp sprint planning về module phân quyền lúc 15h00 nhé. | Phúc: Mình đã đặt phòng họp tầng 4 rồi, mọi người nhớ mang theo laptop để xem slide demo ngắn.",
+      "question": "Mọi người vào phòng họp tầng 4 dự họp sprint planning về module phân quyền lúc 15h00 kịp không?",
+      "tone": "informal",
+      "candidate_reply": "Chốt phòng họp tầng 4 lúc 15h00 nhé, mình sẽ chuẩn bị slide demo ngắn.",
+      "baseline_reply": "Lịch buổi demo tính năng lúc 15h00 ở góc thảo luận mở ổn nhé, mình sẽ đính kèm số liệu mới nhất trước giờ họp.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 213,
+      "id": "gc-1563",
+      "context": "Mai: Nếu đi đông thì nên chốt số lượng người đi trong hôm nay kẻo cuối tuần hết chỗ. | Tú: Ai đi được thì nhắn xác nhận để mình tính chi phí ô tô tự lái và khách sạn sát biển.",
+      "question": "Anh chị thấy phương án đặt khách sạn sát biển ở Ninh Bình và đạp xe dạo quanh hồ có ổn không ạ?",
+      "tone": "formal",
+      "candidate_reply": "Phương án đặt khách sạn sát biển ở Ninh Bình và đạp xe dạo quanh hồ rất hợp lý, anh chị nhé.",
+      "baseline_reply": "Phương án di chuyển bằng ô tô tự lái lúc 6h00 thứ Bảy rất an toàn, em xin đóng quỹ nhà vườn yên tĩnh sớm ạ.",
+      "heuristic": "candidate"
+    },
+    {
+      "index": 214,
+      "id": "gc-0315",
+      "context": "Trang: Năm nay công ty chốt đi du lịch resort ven biển Phan Thiết kéo dài 3 ngày 2 đêm cuối tuần nha mọi người. | Linh: Ban tổ chức đang lên lịch di chuyển bằng xe giường nằm cao cấp và có chương trình đốt lửa trại và nướng BBQ.",
+      "question": "Lịch trình resort ven biển Phan Thiết đợt này có đốt lửa trại và nướng BBQ, mọi người thấy cần chuẩn bị thêm gì không?",
+      "tone": "informal",
+      "candidate_reply": "Mình thấy lịch trình resort ven biển Phan Thiết rất thú vị, mình sẽ chuẩn bị thêm nước uống nhé.",
+      "baseline_reply": "Chuyến 3 ngày 2 đêm ở resort ven biển Phan Thiết quá hợp lý, ai chưa điền mang theo kem chống nắng và giày thể thao thì tranh thủ làm trước 16h00 hôm nay nhé.",
+      "heuristic": "baseline"
+    },
+    {
+      "index": 215,
+      "id": "gc-0969",
+      "context": "Bình: Mình vừa mở ứng dụng thấy suất 19h30 tối nay ở rạp tầng 5 khu đô thị vẫn còn dãy F sát lối đi. | Quân: Xem xong phim hành động mới cả nhóm ghé quán trà chanh ngồi nói chuyện nữa là đẹp bài luôn. | Vy: Ai đi thì báo sớm trước 17h để mình đặt vé liền một hàng. | Phúc: Suất 19h30 tối nay đi từ công ty sang rạp tầng 5 khu đô thị ăn nhẹ chút rồi vào rạp là vừa. | Minh: Mình mua luôn bắp nước combo chia nhau cho đỡ tốn.",
+      "question": "Mình chọn dãy F sát lối đi cho suất phim hành động mới lúc 19h30 tối nay tại rạp tầng 5 khu đô thị nhé mọi người?",
+      "tone": "informal",
+      "candidate_reply": "Cảm ơn bạn đã gom đơn cho suất phim hành động mới ở rạp tầng 5 khu đô thị.",
+      "baseline_reply": "Đặt giúp mình một vé xem phim hài cuối tuần suất 19h30 tối Chủ nhật ở rạp tầng 5 khu đô thị nha, ngồi hàng G ngồi cho thoáng là đẹp nhất.",
+      "heuristic": "baseline"
+    }
+  ],
+  "inference": {
+    "backend": "ollama",
+    "model_name": "vn-groupchat-mvp",
+    "seed": 42,
+    "ollama_version": "0.40.21",
+    "ollama_manifest_digest": "c652231f315d2106260d6291a20e1a8b7bd53b94356d4c3dfd3aed1d8644b4b8",
+    "temperature": 0.4,
+    "num_predict": 128,
+    "ollama_blob_sha256": "320a5a3ea0142acf77a008497954506e7cc8121896a0f1218fcdfd4f5059f4bc",
+    "gguf_sha256": "320a5a3ea0142acf77a008497954506e7cc8121896a0f1218fcdfd4f5059f4bc",
+    "gguf_md5": "e1be072ff9b6447c39aa8e2874350e7b",
+    "gguf_matches_ollama_blob": true
+  }
+}

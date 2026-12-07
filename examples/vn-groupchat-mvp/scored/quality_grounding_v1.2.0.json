@@ -1,0 +1,17 @@
+{
+  "total": 27,
+  "kept": 27,
+  "rejected": 0,
+  "reject_rate": 0.0,
+  "threshold": 0.85,
+  "mean_score": 0.9761,
+  "min_score": 0.9149,
+  "max_score": 1.0,
+  "dimension_means": {
+    "relevance": 0.9771,
+    "completeness": 1.0,
+    "uniqueness": 0.9206,
+    "style": 1.0
+  },
+  "reject_reason_counts": {}
+}

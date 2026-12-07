@@ -290,14 +290,14 @@ stages:
       md5: cb61b52e64c21da75d1a5f68e89bee82
       size: 484
   version_split_grounding_v120:
-    cmd: >-
-      python3 -m scripts.versioner --input
-      examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
-      --output-dir examples/vn-groupchat-mvp/versions/v1.2.0 --version 1.2.0
-      --frozen-test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
-      --changelog examples/vn-groupchat-mvp/CHANGELOG.md --seed 42 --idempotent
-      --note "Curated grounding and tone batch, score at least 0.85; prior
-      examples supplied by replay"
+    cmd: python3 -m scripts.versioner --input 
+      examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl 
+      --output-dir examples/vn-groupchat-mvp/versions/v1.2.0 --version 1.2.0 
+      --frozen-test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl 
+      --changelog examples/vn-groupchat-mvp/CHANGELOG.md --seed 42 --idempotent 
+      --note "Curated 27-turn grounding/tone delta batch (threshold 0.85); 
+      continue-train with train_gpu_v120.replay_ratio=1.0 (21 new + 21 replay = 
+      42 effective turns)"
     deps:
     - path: examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
       hash: md5
@@ -312,9 +312,64 @@ stages:
       md5: 28c63e6d41cc4cbf1cba1d3c0e3b62db.dir
       size: 23664
       nfiles: 6
+    params:
+      params.yaml:
+        data.seed: 42
+        data.threshold: 0.85
     outs:
     - path: examples/vn-groupchat-mvp/versions/v1.2.0
       hash: md5
-      md5: 073dfcbe4e310c0ba99b1e00a430bc3e.dir
-      size: 245840
+      md5: 3cba5b2057d9bfa789015fe154fde715.dir
+      size: 245906
       nfiles: 4
+  clean_score_grounding_v120:
+    cmd: python3 -m scripts.cleaner --input 
+      examples/vn-groupchat-mvp/raw/curated_grounding_v1.2.0.jsonl --output 
+      examples/vn-groupchat-mvp/processed/cleaned_grounding_v1.2.0.jsonl 
+      --report 
+      examples/vn-groupchat-mvp/processed/processing_grounding_v1.2.0.json && 
+      python3 -m scripts.scorer --input 
+      examples/vn-groupchat-mvp/processed/cleaned_grounding_v1.2.0.jsonl 
+      --output examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl 
+      --report examples/vn-groupchat-mvp/scored/quality_grounding_v1.2.0.json 
+      --threshold 0.85
+    deps:
+    - path: examples/vn-groupchat-mvp/raw/curated_grounding_v1.2.0.jsonl
+      hash: md5
+      md5: 03035ab8ce124de6a7ed9e7e84573d20
+      size: 11973
+    - path: scripts/cleaner
+      hash: md5
+      md5: 588e1d5fbb3750ddc79f61a1bb43c9ff.dir
+      size: 14616
+      nfiles: 7
+    - path: scripts/common
+      hash: md5
+      md5: 81ea1204d6d55e09a384ba61a2422229.dir
+      size: 4923
+      nfiles: 3
+    - path: scripts/scorer
+      hash: md5
+      md5: 5cd97280c793b8693322cb836e07c9d8.dir
+      size: 25000
+      nfiles: 7
+    params:
+      params.yaml:
+        data.threshold: 0.85
+    outs:
+    - path: examples/vn-groupchat-mvp/processed/cleaned_grounding_v1.2.0.jsonl
+      hash: md5
+      md5: 03035ab8ce124de6a7ed9e7e84573d20
+      size: 11973
+    - path: examples/vn-groupchat-mvp/processed/processing_grounding_v1.2.0.json
+      hash: md5
+      md5: dbd52e8147d00eee38e17f325aef8ac5
+      size: 220
+    - path: examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
+      hash: md5
+      md5: e6757d5b660033940a189a2469741d7b
+      size: 16242
+    - path: examples/vn-groupchat-mvp/scored/quality_grounding_v1.2.0.json
+      hash: md5
+      md5: b36837358915179293339304092603da
+      size: 310

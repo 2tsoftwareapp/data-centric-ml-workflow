@@ -201,6 +201,35 @@ stages:
       - examples/vn-groupchat-mvp/deploy/v${data.version}/latency_report.json:
           cache: false
 
+  clean_score_grounding_v120:
+    cmd: >-
+      python3 -m scripts.cleaner
+      --input examples/vn-groupchat-mvp/raw/curated_grounding_v1.2.0.jsonl
+      --output examples/vn-groupchat-mvp/processed/cleaned_grounding_v1.2.0.jsonl
+      --report examples/vn-groupchat-mvp/processed/processing_grounding_v1.2.0.json
+      && python3 -m scripts.scorer
+      --input examples/vn-groupchat-mvp/processed/cleaned_grounding_v1.2.0.jsonl
+      --output examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
+      --report examples/vn-groupchat-mvp/scored/quality_grounding_v1.2.0.json
+      --threshold ${data.threshold}
+    deps:
+      - scripts/common
+      - scripts/cleaner
+      - scripts/scorer
+      - examples/vn-groupchat-mvp/raw/curated_grounding_v1.2.0.jsonl
+    params:
+      - data.threshold
+    outs:
+      - examples/vn-groupchat-mvp/processed/cleaned_grounding_v1.2.0.jsonl:
+          cache: false
+      - examples/vn-groupchat-mvp/processed/processing_grounding_v1.2.0.json:
+          cache: false
+      - examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl:
+          cache: false
+    metrics:
+      - examples/vn-groupchat-mvp/scored/quality_grounding_v1.2.0.json:
+          cache: false
+
   version_split_grounding_v120:
     cmd: >-
       python3 -m scripts.versioner
@@ -209,13 +238,16 @@ stages:
       --version 1.2.0
       --frozen-test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
       --changelog examples/vn-groupchat-mvp/CHANGELOG.md
-      --seed 42
+      --seed ${data.seed}
       --idempotent
-      --note "Curated grounding and tone batch, score at least 0.85; prior examples supplied by replay"
+      --note "Curated 27-turn grounding/tone delta batch (threshold ${data.threshold}); continue-train with train_gpu_v120.replay_ratio=1.0 (21 new + 21 replay = 42 effective turns)"
     deps:
       - scripts/versioner
       - examples/vn-groupchat-mvp/scored/curated_grounding_v1.2.0.jsonl
       - examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
+    params:
+      - data.seed
+      - data.threshold
     outs:
       - examples/vn-groupchat-mvp/versions/v1.2.0:
           cache: false
