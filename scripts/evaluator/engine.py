@@ -6,6 +6,7 @@ import json
 import math
 import re
 import time
+import warnings
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
@@ -596,6 +597,48 @@ def decide_promotion(
     return PromotionDecision(decision="KEEP", reasons=(pass_reason,))
 
 
+def _ollama_eval_metadata(
+    model: DeployerPredictor, checkpoint: Path
+) -> dict[str, str | float | int | bool | None]:
+    from scripts.deployer.infer import ollama_model_blob_sha256, ollama_model_metadata
+
+    infer = model.config
+    if infer.model_name is None:
+        raise ValueError("Ollama evaluation requires a model name")
+
+    metadata = ollama_model_metadata(infer.model_name, infer.timeout_sec)
+    blob_sha256 = ollama_model_blob_sha256(infer.model_name, infer.timeout_sec)
+    gguf_md5 = gguf_sha256 = matches_blob = None
+    if checkpoint.suffix.lower() == ".gguf" and checkpoint.is_file():
+        md5 = hashlib.md5(usedforsecurity=False)
+        sha256 = hashlib.sha256()
+        with checkpoint.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                md5.update(chunk)
+                sha256.update(chunk)
+        gguf_md5, gguf_sha256 = md5.hexdigest(), sha256.hexdigest()
+        if blob_sha256 is not None:
+            matches_blob = gguf_sha256 == blob_sha256
+            if not matches_blob:
+                raise ValueError(
+                    f"Ollama model '{infer.model_name}' uses blob {blob_sha256}, "
+                    f"but '{checkpoint}' has SHA-256 {gguf_sha256}"
+                )
+
+    if checkpoint.suffix.lower() == ".gguf" and matches_blob is None:
+        warnings.warn(f"Could not verify the local GGUF '{checkpoint}' against the Ollama blob", RuntimeWarning)
+
+    return {
+        **metadata,
+        "temperature": infer.temperature,
+        "num_predict": infer.num_predict,
+        "ollama_blob_sha256": blob_sha256,
+        "gguf_sha256": gguf_sha256,
+        "gguf_md5": gguf_md5,
+        "gguf_matches_ollama_blob": matches_blob,
+    }
+
+
 def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
     """Evaluate a checkpoint (and optional baseline bridge run) on a frozen test set."""
     test_records = _load_jsonl(config.test_path)
@@ -613,21 +656,11 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
     )
 
     candidate_model = load_eval_model(config)
-    ollama_metadata: dict[str, str | float | int] = {}
+    ollama_metadata: dict[str, str | float | int | bool | None] = {}
     if config.infer_backend == "ollama":
-        from scripts.deployer.infer import ollama_model_metadata
-
-        assert isinstance(candidate_model, DeployerPredictor)
-        infer = candidate_model.config
-        assert infer.model_name is not None
-        ollama_metadata.update(ollama_model_metadata(infer.model_name, infer.timeout_sec))
-        ollama_metadata.update(temperature=infer.temperature, num_predict=infer.num_predict)
-        gguf = Path(config.checkpoint_dir)
-        if gguf.suffix.lower() == ".gguf" and gguf.is_file():
-            with gguf.open("rb") as stream:
-                ollama_metadata["gguf_md5"] = hashlib.file_digest(
-                    stream, lambda: hashlib.md5(usedforsecurity=False)
-                ).hexdigest()
+        if not isinstance(candidate_model, DeployerPredictor):
+            raise RuntimeError("Ollama evaluation requires a deployer predictor")
+        ollama_metadata = _ollama_eval_metadata(candidate_model, Path(config.checkpoint_dir))
     cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
         candidate_model,
         test_records,

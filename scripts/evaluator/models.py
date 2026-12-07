@@ -166,7 +166,7 @@ class EvalReport:
     infer_backend: str = "checkpoint"
     model_name: str | None = None
     seed: int | None = None
-    ollama_metadata: dict[str, str | float | int] = field(default_factory=dict)
+    ollama_metadata: dict[str, str | float | int | bool | None] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
