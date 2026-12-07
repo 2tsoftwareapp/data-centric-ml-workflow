@@ -30,7 +30,6 @@ from scripts.trainer import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-MVP_V1_DIR = REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.0.0"
 
 
 def _write_jsonl(path: Path, records: list[dict]) -> None:

@@ -1,0 +1,39 @@
+# Neutral default pipeline parameters bundled with data-centric-ml-workflow.
+# Downstream projects (e.g. vitext) should provide their own `params.yaml` at the project root.
+
+data:
+  count: 150
+  seed: 42
+  threshold: 0.85
+  version: "1.0.0"
+  versions_root: "versions"
+
+train:
+  backend: baseline
+  base_model: Qwen/Qwen2.5-1.5B-Instruct
+  epochs: 3
+  learning_rate: 0.0002
+  lora_r: 16
+  max_seq_length: 512
+  replay_ratio: 0.10
+
+evaluate:
+  max_dup_rate: 0.03
+  min_quality_score: 0.65
+  max_p95_latency_ms: 1500.0
+  min_bridge_win_rate: 0.55
+
+deploy:
+  model_name: dcmw-model
+  quantization: Q4_K_M
+  max_reply_chars: 300
+  benchmark_backend: local
+  benchmark_limit: 50
+  on_discard: allow-baseline
+
+smoke_test:
+  count: 150
+  threshold: 0.83
+  max_dup_rate: 0.10
+  min_quality_score: 0.65
+  benchmark_limit: 20

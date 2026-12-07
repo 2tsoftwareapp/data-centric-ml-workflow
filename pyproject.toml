@@ -30,3 +30,6 @@ train = [
 
 [tool.setuptools.packages.find]
 include = ["scripts*"]
+
+[tool.setuptools.package-data]
+"scripts.common" = ["default_params.yaml"]

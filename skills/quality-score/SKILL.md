@@ -20,9 +20,9 @@ Core scorer package: `scripts/scorer/` (pure Python stdlib, runnable as `python3
 ## CLI Usage
 ```bash
 python3 -m scripts.scorer \
-  --input examples/vn-groupchat-mvp/sample_input.jsonl \
-  --output examples/vn-groupchat-mvp/sample_output.jsonl \
-  --report examples/vn-groupchat-mvp/sample_report.json \
+  --input <project>/sample_input.jsonl \
+  --output <project>/sample_output.jsonl \
+  --report <project>/sample_report.json \
   --threshold 0.65
 ```
 

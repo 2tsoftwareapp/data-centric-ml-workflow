@@ -184,7 +184,9 @@ def test_bridge_e2e_keep_preserves_frozen_test_uses_replay_and_deploys(tmp_path:
     summary = json.loads((work_dir / "e2e_summary.json").read_text(encoding="utf-8"))
     assert summary["mode"] == "bridge"
     assert summary["baseline_version"] == str(params["data"]["version"])
-    assert summary["version"] == "1.2.0"
+    major, minor, _ = (int(p) for p in str(params["data"]["version"]).split("."))
+    expected_next = f"{major}.{minor + 1}.0"
+    assert summary["version"] == expected_next
 
     base_manifest = summary["baseline_run"]["manifest"]
     cand_manifest = summary["candidate_run"]["manifest"]
@@ -208,12 +210,12 @@ def test_bridge_e2e_keep_preserves_frozen_test_uses_replay_and_deploys(tmp_path:
     assert "quality_delta" in bridge and "token_f1_delta" in bridge
     assert summary["evaluation"]["promotion"]["decision"] == "KEEP"
     assert summary["deployed"] is True
-    assert (work_dir / "deploy" / "v1.2.0" / "Modelfile").is_file()
+    assert (work_dir / "deploy" / f"v{expected_next}" / "Modelfile").is_file()
 
     changelog_text = (work_dir / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "**Promotion (`v1.1.0`)**" in changelog_text
-    assert "**Promotion (`v1.2.0`)**: `KEEP`" in changelog_text
-    assert "**Bridge vs baseline (`v1.2.0`)**" in changelog_text
+    assert f"**Promotion (`v{summary['baseline_version']}`)**" in changelog_text
+    assert f"**Promotion (`v{expected_next}`)**: `KEEP`" in changelog_text
+    assert f"**Bridge vs baseline (`v{expected_next}`)**" in changelog_text
 
 
 def test_bridge_e2e_discard_on_unmet_win_rate_skips_deploy(tmp_path: Path) -> None:
@@ -250,7 +252,7 @@ def test_bridge_e2e_discard_on_unmet_win_rate_skips_deploy(tmp_path: Path) -> No
     assert not (work_dir / "deploy").exists()
 
     changelog_text = (work_dir / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "**Promotion (`v1.2.0`)**: `DISCARD`" in changelog_text
+    assert f"**Promotion (`v{summary['version']}`)**: `DISCARD`" in changelog_text
 
 
 def test_bridge_e2e_rejects_non_minor_bridge_version(tmp_path: Path) -> None:

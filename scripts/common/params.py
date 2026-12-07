@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.resources as importlib_resources
 import re
 from pathlib import Path
 from typing import Any
@@ -102,13 +103,24 @@ def _parse_simple_yaml(text: str) -> dict[str, Any]:
 
 
 def load_params(path: Path | str | None = None) -> dict[str, Any]:
-    """Load pipeline parameters from params.yaml."""
+    """Load pipeline parameters from an explicit path, project-root params.yaml, or bundled defaults."""
+    source_label: str
     if path is not None:
         params_path = Path(path)
+        source_label = str(params_path)
+        text = params_path.read_text(encoding="utf-8")
     else:
         project_params = find_project_root(fallback=DEFAULT_PARAMS_PATH.parent) / "params.yaml"
-        params_path = project_params if project_params.exists() else DEFAULT_PARAMS_PATH
-    text = params_path.read_text(encoding="utf-8")
+        if project_params.is_file():
+            source_label = str(project_params)
+            text = project_params.read_text(encoding="utf-8")
+        elif DEFAULT_PARAMS_PATH.is_file():
+            source_label = str(DEFAULT_PARAMS_PATH)
+            text = DEFAULT_PARAMS_PATH.read_text(encoding="utf-8")
+        else:
+            bundled = importlib_resources.files("scripts.common").joinpath("default_params.yaml")
+            source_label = "scripts/common/default_params.yaml"
+            text = bundled.read_text(encoding="utf-8")
     try:
         import yaml  # type: ignore[import-untyped]
     except ImportError:
@@ -116,6 +128,6 @@ def load_params(path: Path | str | None = None) -> dict[str, Any]:
     loaded = yaml.safe_load(text)
     if not isinstance(loaded, dict) or not loaded:
         raise ValueError(
-            f"{params_path}: expected non-empty top-level mapping, got {type(loaded).__name__}"
+            f"{source_label}: expected non-empty top-level mapping, got {type(loaded).__name__}"
         )
     return loaded

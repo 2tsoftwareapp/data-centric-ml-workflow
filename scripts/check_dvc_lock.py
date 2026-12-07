@@ -108,8 +108,17 @@ def main() -> int:
     except json.JSONDecodeError as exc:
         print(f"Error: expected `dvc status --json` on stdin ({exc})", file=sys.stderr)
         return 1
-    dvc_doc = yaml.safe_load((_REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))
-    cached_paths = cached_output_paths(dvc_doc, load_params()) | standalone_output_paths(_REPO_ROOT)
+    project_root = find_project_root(fallback=_REPO_ROOT)
+    dvc_yaml_path = project_root / "dvc.yaml"
+    if not dvc_yaml_path.is_file():
+        print(
+            f"Error: dvc.yaml not found at {dvc_yaml_path}. "
+            "Run from a DVC project root or set DCMW_PROJECT_ROOT.",
+            file=sys.stderr,
+        )
+        return 1
+    dvc_doc = yaml.safe_load(dvc_yaml_path.read_text(encoding="utf-8"))
+    cached_paths = cached_output_paths(dvc_doc, load_params()) | standalone_output_paths(project_root)
     stale = find_stale(status, cached_paths)
     if stale:
         print("dvc.lock is stale; run `dvc repro` and commit dvc.lock:", file=sys.stderr)

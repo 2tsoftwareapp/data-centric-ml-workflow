@@ -105,7 +105,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Optional explicit validation JSONL path overriding <data_dir>/val.jsonl "
-            "(e.g. examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl)."
+            "(e.g. versions/v1.1.0/val.jsonl)."
         ),
     )
     parser.add_argument(

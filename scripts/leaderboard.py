@@ -13,8 +13,8 @@ from scripts.common.params import load_params
 from scripts.common.paths import find_project_root
 from scripts.evaluator.engine import bootstrap_bridge_ci
 
-DEFAULT_RUNS_PATH = Path("examples/vn-groupchat-mvp/eval/runs.jsonl")
-DEFAULT_MARKDOWN_PATH = Path("examples/vn-groupchat-mvp/eval/LEADERBOARD.md")
+DEFAULT_RUNS_PATH = Path("eval/runs.jsonl")
+DEFAULT_MARKDOWN_PATH = Path("eval/LEADERBOARD.md")
 
 REQUIRED_RUN_KEYS: frozenset[str] = frozenset(
     {
