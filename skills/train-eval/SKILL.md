@@ -139,6 +139,11 @@ Before promoting a checkpoint, sort frozen rows by ID within each tone and selec
 - Record `win_rate_ci95` in `CHANGELOG.md` alongside the point estimate.
 - **Proposed promotion gate** (do not silently change `params.yaml` defaults without explicit sign-off): require `candidate_win_rate >= 0.55` AND `win_rate_ci95[0] >= 0.50`, in-session latency comparison, passing guardrails, and (once debiased pairwise judge calibration against human labels reaches `κ >= 0.4`) a passing judge secondary audit.
 
+## Validation split policy (val_loss & early stopping)
+- Never run early stopping or draw overfitting conclusions on a small nominal split (such as `v1.2.0/val.jsonl` with 6 turns).
+- For every GPU (`--backend unsloth`) run, pass `--val examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl` (`216` stratified turns, or a `v1.3.0+` val split with `>= 200` turns disjoint from frozen test).
+- `scripts/trainer` enables `eval_strategy="epoch"` when validation data is present and warns (or fails with `--strict-val`) if validation size is below `--min-val-samples` (`50`).
+
 ## Continue-training the curated v1.2.0 batch
 
 Use the [v1.2.0 snapshot](../../examples/vn-groupchat-mvp/versions/v1.2.0/manifest.json) on a CUDA host with the `train_gpu_v120` settings in `params.yaml`. Pass the published `v1.1.0-unsloth` adapter to both `--previous-checkpoint` and `--baseline-checkpoint`. Because `v1.2.0` is a 21-turn training delta batch, explicitly pass `--replay-ratio 1.0` from `train_gpu_v120.replay_ratio` (yielding `21` replay rows from `v1.1.0-unsloth/replay_buffer.jsonl` for `42` effective rows) rather than relying on the CLI default `0.10` (`2` replay rows):
