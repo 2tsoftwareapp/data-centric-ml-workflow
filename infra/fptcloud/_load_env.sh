@@ -1,65 +1,74 @@
 #!/usr/bin/env bash
 # Data-only .env loader for infra/fptcloud scripts.
-# Never executes shell code (no `source` / `eval`), and never clobbers
-# non-empty environment variables with blank entries from a template file.
+# Never executes shell code (no `source` / `eval`), never prints raw line
+# contents on parse error, and never clobbers non-empty exported variables
+# with blank entries from a template file.
 
 load_env_file() {
-  local env_file="$1"
-  if [[ ! -f "$env_file" ]]; then
-    echo "Error: env file not found: $env_file" >&2
+  local __fpt_env_file="$1"
+  if [[ ! -f "$__fpt_env_file" ]]; then
+    echo "Error: env file not found: $__fpt_env_file" >&2
     return 1
   fi
 
-  local line key val
-  while IFS= read -r line || [[ -n "$line" ]]; do
+  local __fpt_env_line __fpt_env_key __fpt_env_val __fpt_env_quote
+  local __fpt_env_lineno=0
+  while IFS= read -r __fpt_env_line || [[ -n "$__fpt_env_line" ]]; do
+    __fpt_env_lineno=$((__fpt_env_lineno + 1))
     # Strip trailing CR (CRLF files)
-    line="${line%$'\r'}"
+    __fpt_env_line="${__fpt_env_line%$'\r'}"
     # Skip blank lines and comments
-    [[ "$line" =~ ^[[:space:]]*$ ]] && continue
-    [[ "$line" =~ ^[[:space:]]*# ]] && continue
+    [[ "$__fpt_env_line" =~ ^[[:space:]]*$ ]] && continue
+    [[ "$__fpt_env_line" =~ ^[[:space:]]*# ]] && continue
 
     # Strip optional leading "export "
-    if [[ "$line" =~ ^[[:space:]]*export[[:space:]]+(.+)$ ]]; then
-      line="${BASH_REMATCH[1]}"
+    if [[ "$__fpt_env_line" =~ ^[[:space:]]*export[[:space:]]+(.+)$ ]]; then
+      __fpt_env_line="${BASH_REMATCH[1]}"
     fi
 
     # Must be KEY=VALUE
-    if [[ ! "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
-      echo "Error: invalid line in env file '$env_file': $line" >&2
+    if [[ ! "$__fpt_env_line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      echo "Error: invalid line in env file '$__fpt_env_file' at line $__fpt_env_lineno" >&2
       return 1
     fi
 
-    key="${BASH_REMATCH[1]}"
-    val="${BASH_REMATCH[2]}"
+    __fpt_env_key="${BASH_REMATCH[1]}"
+    __fpt_env_val="${BASH_REMATCH[2]}"
+    __fpt_env_quote="none"
 
-    # Trim leading/trailing whitespace around unquoted values
-    if [[ "$val" =~ ^\"(.*)\"[[:space:]]*$ ]]; then
-      val="${BASH_REMATCH[1]}"
-    elif [[ "$val" =~ ^\'(.*)\'[[:space:]]*$ ]]; then
-      val="${BASH_REMATCH[1]}"
+    # Trim leading whitespace before checking quote style
+    __fpt_env_val="${__fpt_env_val#"${__fpt_env_val%%[![:space:]]*}"}"
+
+    if [[ "$__fpt_env_val" =~ ^\"([^\"]*)\"([[:space:]]*(#.*)?)?$ ]]; then
+      __fpt_env_val="${BASH_REMATCH[1]}"
+      __fpt_env_quote="double"
+    elif [[ "$__fpt_env_val" =~ ^\'([^\']*)\'([[:space:]]*(#.*)?)?$ ]]; then
+      __fpt_env_val="${BASH_REMATCH[1]}"
+      __fpt_env_quote="single"
     else
       # Strip inline comments preceded by whitespace for unquoted values
-      val="${val%%[[:space:]]#*}"
-      # Trim leading/trailing whitespace
-      val="${val#"${val%%[![:space:]]*}"}"
-      val="${val%"${val##*[![:space:]]}"}"
+      __fpt_env_val="${__fpt_env_val%%[[:space:]]#*}"
+      # Trim trailing whitespace
+      __fpt_env_val="${__fpt_env_val%"${__fpt_env_val##*[![:space:]]}"}"
     fi
 
-    # Safely expand leading $HOME or ${HOME} without eval
-    if [[ "$val" == '$HOME' || "$val" == '${HOME}' ]]; then
-      val="$HOME"
-    elif [[ "$val" == '$HOME/'* ]]; then
-      val="${HOME}/${val#\$HOME/}"
-    elif [[ "$val" == '${HOME}/'* ]]; then
-      val="${HOME}/${val#\$\{HOME\}/}"
+    # Safely expand leading $HOME or ${HOME} only for unquoted values
+    if [[ "$__fpt_env_quote" == "none" ]]; then
+      if [[ "$__fpt_env_val" == '$HOME' || "$__fpt_env_val" == '${HOME}' ]]; then
+        __fpt_env_val="$HOME"
+      elif [[ "$__fpt_env_val" == '$HOME/'* ]]; then
+        __fpt_env_val="${HOME}/${__fpt_env_val#\$HOME/}"
+      elif [[ "$__fpt_env_val" == '${HOME}/'* ]]; then
+        __fpt_env_val="${HOME}/${__fpt_env_val#\$\{HOME\}/}"
+      fi
     fi
 
     # Preserve an already-exported non-empty value if the env file leaves it blank
-    if [[ -z "$val" && -n "${!key:-}" ]]; then
+    if [[ -z "$__fpt_env_val" && -n "${!__fpt_env_key:-}" ]]; then
       continue
     fi
 
-    printf -v "$key" '%s' "$val"
-    export "$key"
-  done < "$env_file"
+    printf -v "$__fpt_env_key" '%s' "$__fpt_env_val"
+    export "$__fpt_env_key"
+  done < "$__fpt_env_file"
 }

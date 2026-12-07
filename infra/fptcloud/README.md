@@ -42,10 +42,16 @@ Scripts and configuration for using **FPT Cloud Prepaid** services with this rep
 `dvc.yaml` tracks the baseline checkpoint (`models/v1.1.0-baseline`), not an exported merged Hugging Face checkpoint (`models/<version>-merged`). Before running `deploy_and_benchmark.sh --pull` on the CPU VM, track and push your merged checkpoint and its `KEEP` evaluation report from the GPU training host:
 
 ```bash
-# On the GPU host after `python3 -m scripts.trainer --backend unsloth ...` and evaluator KEEP gate:
+# On the GPU host after `python3 -m scripts.trainer --backend unsloth ...` and evaluating the merged checkpoint
+# into a dedicated report (do NOT overwrite `eval/v1.1.0-eval.json`, which is a DVC `evaluate` stage output):
+python3 -m scripts.evaluator \
+  --checkpoint examples/vn-groupchat-mvp/models/v1.1.0-merged \
+  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
+  --output examples/vn-groupchat-mvp/eval/v1.1.0-merged-eval.json
+
 dvc add examples/vn-groupchat-mvp/models/v1.1.0-merged
-git add examples/vn-groupchat-mvp/models/v1.1.0-merged.dvc examples/vn-groupchat-mvp/eval/v1.1.0-eval.json
-git commit -m "chore(models): track v1.1.0-merged checkpoint"
+git add examples/vn-groupchat-mvp/models/v1.1.0-merged.dvc examples/vn-groupchat-mvp/eval/v1.1.0-merged-eval.json
+git commit -m "chore(models): track v1.1.0-merged checkpoint and eval report"
 dvc push
 git push
 ```

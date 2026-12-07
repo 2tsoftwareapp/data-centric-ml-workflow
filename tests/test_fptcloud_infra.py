@@ -30,11 +30,55 @@ def test_scripts_exist_executable_and_pass_bash_syntax(script_path: Path) -> Non
     assert result.returncode == 0, f"bash -n failed for {script_path}: {result.stderr}"
 
 
-def test_env_loader_passes_bash_syntax() -> None:
+def test_env_loader_parsing_edge_cases_and_safe_errors(tmp_path: Path) -> None:
     helper = _INFRA_DIR / "_load_env.sh"
     assert helper.is_file()
-    result = subprocess.run(["bash", "-n", str(helper)], capture_output=True, text=True, check=False)
-    assert result.returncode == 0, result.stderr
+    syntax = subprocess.run(["bash", "-n", str(helper)], capture_output=True, text=True, check=False)
+    assert syntax.returncode == 0, syntax.stderr
+
+    good_env = tmp_path / "good.env"
+    good_env.write_text(
+        "\n".join(
+            [
+                'QUOTED_WITH_COMMENT="hello-world" # trailing note',
+                "SINGLE_LITERAL='$HOME/keep-literal' # comment",
+                "UNQUOTED_HOME=$HOME/expanded",
+                "key=no-shadow-key",
+                "val=no-shadow-val",
+                "line=no-shadow-line",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    res = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'source "{helper}" && load_env_file "{good_env}" && '
+            'printf "%s|%s|%s|%s|%s|%s" "$QUOTED_WITH_COMMENT" "$SINGLE_LITERAL" "$UNQUOTED_HOME" "$key" "$val" "$line"',
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    expected_home = os.environ["HOME"]
+    assert res.stdout == (
+        f"hello-world|$HOME/keep-literal|{expected_home}/expanded|no-shadow-key|no-shadow-val|no-shadow-line"
+    )
+
+    bad_env = tmp_path / "bad.env"
+    bad_env.write_text("VALID=1\nBAD_SECRET_LINE_WITHOUT_EQUALS_supersecret123\n", encoding="utf-8")
+    bad = subprocess.run(
+        ["bash", "-c", f'source "{helper}" && load_env_file "{bad_env}"'],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad.returncode != 0
+    assert "at line 2" in bad.stderr
+    assert "supersecret123" not in bad.stderr
 
 
 def test_configure_dvc_remote_dry_run_valid_and_redacts_both_keys(tmp_path: Path) -> None:
@@ -162,7 +206,7 @@ def test_configure_dvc_remote_rejects_invalid_inputs(tmp_path: Path) -> None:
 def test_setup_cpu_host_dry_run_pins_refs_and_configures_ollama_service(tmp_path: Path) -> None:
     env_file = tmp_path / "host.env"
     env_file.write_text(
-        "LLAMA_CPP_DIR=/opt/llama.cpp\nLLAMA_CPP_REF=b5092\nOLLAMA_VERSION=0.6.5\nOLLAMA_HOST=127.0.0.1:11435\n",
+        "LLAMA_CPP_DIR=/opt/llama.cpp\nLLAMA_CPP_REF=b5092\nOLLAMA_VERSION=0.6.5\nOLLAMA_HOST=[::1]:11435\n",
         encoding="utf-8",
     )
     result = subprocess.run(
@@ -178,12 +222,29 @@ def test_setup_cpu_host_dry_run_pins_refs_and_configures_ollama_service(tmp_path
     )
     assert result.returncode == 0, result.stderr
     assert "dvc[s3]" in result.stdout
-    assert "fetch --depth 1 origin b5092" in result.stdout
+    assert "git -C /opt/llama.cpp init" in result.stdout
+    assert "fetch --depth 1 origin -- b5092" in result.stdout
     assert "/opt/llama.cpp" in result.stdout
     assert "llama-quantize" in result.stdout
     assert "OLLAMA_VERSION=0.6.5" in result.stdout
-    assert 'Environment="OLLAMA_HOST=127.0.0.1:11435"' in result.stdout
+    assert 'Environment="OLLAMA_HOST=[::1]:11435"' in result.stdout
     assert "systemctl is-active --quiet ollama" in result.stdout
+
+    bad_ref = subprocess.run(
+        [
+            str(_INFRA_DIR / "setup_cpu_host.sh"),
+            "--env-file",
+            str(env_file),
+            "--llama-cpp-ref",
+            "-h",
+            "--dry-run",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad_ref.returncode != 0
+    assert "Invalid LLAMA_CPP_REF" in bad_ref.stderr
 
 
 def test_deploy_and_benchmark_dry_run_enforces_eval_gate_and_uses_gitignored_out(
@@ -216,9 +277,11 @@ def test_deploy_and_benchmark_dry_run_enforces_eval_gate_and_uses_gitignored_out
     assert "[dry-run] dvc pull" in result.stdout
     assert "infra/fptcloud/out/v1.1.0" in result.stdout
     assert "python3 -m scripts.deployer package" in result.stdout
-    assert "--eval-report" in result.stdout
+    assert "v1.1.0-merged-eval.json" in result.stdout
     assert "--on-discard fail" in result.stdout
     assert "convert_and_quantize.sh" in result.stdout
+    assert "build_provenance.json" in result.stdout
+    assert "gate: p95 < 1500ms" in result.stdout
     assert "python3 -m scripts.deployer benchmark --backend ollama --model-name vn-groupchat-cpu-test" in result.stdout
     assert "--limit 20 --target-p95-ms 1500" in result.stdout
     assert "verify passed_gate == true" in result.stdout

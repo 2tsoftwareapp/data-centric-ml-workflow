@@ -124,7 +124,7 @@ VENV_DIR="${CLI_VENV_DIR:-${VENV_DIR:-$REPO_ROOT/.venv}}"
 OLLAMA_HOST="${CLI_OLLAMA_HOST:-${OLLAMA_HOST:-127.0.0.1:11434}}"
 OLLAMA_VERSION="${CLI_OLLAMA_VERSION:-${OLLAMA_VERSION:-}}"
 
-if [[ ! "$LLAMA_CPP_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+if [[ ! "$LLAMA_CPP_REF" =~ ^[A-Za-z0-9._/][A-Za-z0-9._/-]*$ ]]; then
   echo "Error: Invalid LLAMA_CPP_REF: '$LLAMA_CPP_REF'" >&2
   exit 1
 fi
@@ -132,7 +132,7 @@ if [[ -n "$OLLAMA_VERSION" && ! "$OLLAMA_VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then
   echo "Error: Invalid OLLAMA_VERSION: '$OLLAMA_VERSION'" >&2
   exit 1
 fi
-if [[ ! "$OLLAMA_HOST" =~ ^[A-Za-z0-9.:/_-]+$ ]]; then
+if [[ ! "$OLLAMA_HOST" =~ ^[]A-Za-z0-9.:/_\[-]+$ ]]; then
   echo "Error: Invalid OLLAMA_HOST: '$OLLAMA_HOST'" >&2
   exit 1
 fi
@@ -178,9 +178,11 @@ if [[ "$SKIP_LLAMA_CPP" == true ]]; then
   echo "Skipping llama.cpp (--skip-llama-cpp)."
 else
   if [[ ! -d "$LLAMA_CPP_DIR/.git" ]]; then
-    run_cmd git clone --no-checkout https://github.com/ggml-org/llama.cpp.git "$LLAMA_CPP_DIR"
+    run_cmd mkdir -p "$LLAMA_CPP_DIR"
+    run_cmd git -C "$LLAMA_CPP_DIR" init
+    run_cmd git -C "$LLAMA_CPP_DIR" remote add origin https://github.com/ggml-org/llama.cpp.git
   fi
-  run_cmd git -C "$LLAMA_CPP_DIR" fetch --depth 1 origin "$LLAMA_CPP_REF"
+  run_cmd git -C "$LLAMA_CPP_DIR" fetch --depth 1 origin -- "$LLAMA_CPP_REF"
   run_cmd git -C "$LLAMA_CPP_DIR" checkout --detach FETCH_HEAD
   NPROC="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
   run_cmd cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" -DGGML_CUDA=OFF

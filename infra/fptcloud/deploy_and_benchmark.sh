@@ -46,8 +46,8 @@ Options:
   --checkpoint <dir>        Path to merged HF checkpoint directory
   --deploy-dir <dir>        Git-ignored output dir for GGUF/Modelfile/reports
                             (default: infra/fptcloud/out/<version>)
-  --eval-report <path>      Evaluator report JSON enforcing KEEP gate
-                            (default: examples/vn-groupchat-mvp/eval/<version>-eval.json)
+  --eval-report <path>      Evaluator report JSON evaluated on the merged checkpoint
+                            (default: examples/vn-groupchat-mvp/eval/<version>-merged-eval.json)
   --on-discard <policy>     Policy when eval decision is DISCARD: fail|allow-baseline|force
                             (default: fail)
   --model-name <name>       Ollama model name (default: vn-groupchat-mvp)
@@ -178,13 +178,14 @@ MODEL_NAME="${CLI_MODEL_NAME:-${MODEL_NAME:-vn-groupchat-mvp}}"
 QUANTIZATION="${CLI_QUANTIZATION:-${QUANTIZATION:-Q4_K_M}}"
 CHECKPOINT_DIR="${CLI_CHECKPOINT_DIR:-${CHECKPOINT_DIR:-$REPO_ROOT/examples/vn-groupchat-mvp/models/${DEPLOY_VERSION}-merged}}"
 DEPLOY_DIR="${CLI_DEPLOY_DIR:-${DEPLOY_DIR:-$REPO_ROOT/infra/fptcloud/out/${DEPLOY_VERSION}}}"
-EVAL_REPORT="${CLI_EVAL_REPORT:-${EVAL_REPORT:-$REPO_ROOT/examples/vn-groupchat-mvp/eval/${DEPLOY_VERSION}-eval.json}}"
+EVAL_REPORT="${CLI_EVAL_REPORT:-${EVAL_REPORT:-$REPO_ROOT/examples/vn-groupchat-mvp/eval/${DEPLOY_VERSION}-merged-eval.json}}"
 ON_DISCARD="${CLI_ON_DISCARD:-${ON_DISCARD:-fail}}"
 BENCH_INPUT="${CLI_BENCH_INPUT:-${BENCH_INPUT:-$REPO_ROOT/examples/vn-groupchat-mvp/versions/${DEPLOY_VERSION}/test.jsonl}}"
 BENCH_OUTPUT="${CLI_BENCH_OUTPUT:-${BENCH_OUTPUT:-${DEPLOY_DIR}/latency_report_ollama_cpu.json}}"
 BENCH_LIMIT="${CLI_BENCH_LIMIT:-${BENCH_LIMIT:-50}}"
 TARGET_P95_MS="${CLI_TARGET_P95_MS:-${TARGET_P95_MS:-1500}}"
 LLAMA_CPP_DIR="${LLAMA_CPP_DIR:-$HOME/llama.cpp}"
+LLAMA_CPP_REF="${LLAMA_CPP_REF:-b5092}"
 
 if [[ ! "$BENCH_LIMIT" =~ ^[1-9][0-9]*$ ]]; then
   echo "Error: --limit must be a positive integer, got '$BENCH_LIMIT'." >&2
@@ -242,11 +243,35 @@ if [[ "$SKIP_CONVERT" == false ]]; then
     QUANTIZATION="$QUANTIZATION" \
     LLAMA_CPP_DIR="$LLAMA_CPP_DIR" \
     bash "$DEPLOY_DIR/convert_and_quantize.sh"
+  if [[ "$DRY_RUN" == true ]]; then
+    echo "[dry-run] write $DEPLOY_DIR/build_provenance.json (llama_cpp_ref=$LLAMA_CPP_REF)"
+  else
+    LLAMA_CPP_COMMIT="$(git -C "$LLAMA_CPP_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
+    python3 - "$DEPLOY_DIR/build_provenance.json" "$DEPLOY_VERSION" "$MODEL_NAME" "$QUANTIZATION" "$CHECKPOINT_DIR" "$EVAL_REPORT" "$LLAMA_CPP_REF" "$LLAMA_CPP_COMMIT" <<'PY'
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+out_path = Path(sys.argv[1])
+payload = {
+    "created_at": datetime.now(timezone.utc).isoformat(),
+    "deploy_version": sys.argv[2],
+    "model_name": sys.argv[3],
+    "quantization": sys.argv[4],
+    "checkpoint_dir": sys.argv[5],
+    "eval_report": sys.argv[6],
+    "llama_cpp_ref": sys.argv[7],
+    "llama_cpp_commit": sys.argv[8],
+}
+out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+PY
+  fi
 else
   echo "==> [2/4] Skipping GGUF conversion (--skip-convert)"
 fi
 
-echo "==> [3/4] Benchmarking Ollama model '$MODEL_NAME' on CPU host (gate: p95 <= ${TARGET_P95_MS}ms)"
+echo "==> [3/4] Benchmarking Ollama model '$MODEL_NAME' on CPU host (gate: p95 < ${TARGET_P95_MS}ms)"
 if [[ "$DRY_RUN" == false && ! -f "$BENCH_INPUT" ]]; then
   echo "Error: Benchmark input file not found: $BENCH_INPUT" >&2
   exit 1
@@ -275,11 +300,11 @@ p95 = report.get("p95_ms")
 target = report.get("target_p95_ms")
 if not passed:
     print(
-        f"Error: Latency gate FAILED (p95_ms={p95} > target_p95_ms={target}, report={report_path}).",
+        f"Error: Latency gate FAILED (p95_ms={p95} >= target_p95_ms={target}, report={report_path}).",
         file=sys.stderr,
     )
     raise SystemExit(2)
-print(f"Latency gate PASSED (p95_ms={p95} <= target_p95_ms={target}).")
+print(f"Latency gate PASSED (p95_ms={p95} < target_p95_ms={target}).")
 PY
 fi
 
