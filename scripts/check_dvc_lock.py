@@ -1,8 +1,9 @@
 """Fail when `dvc.lock` is stale relative to code, params, or Git-tracked data.
 
 Reads `dvc status --json` from stdin. Outputs declared `cache: true` in
-`dvc.yaml` (model checkpoints) are exempt from `deleted` / `not in cache`
-because they are intentionally absent from a clone until `dvc pull` is run.
+`dvc.yaml` and outputs of standalone `*.dvc` files created by `dvc add`
+(model checkpoints) are exempt from `deleted` / `not in cache` because they are
+intentionally absent from a clone until `dvc pull` is run.
 Every other difference, including a missing Git-tracked (`cache: false`) file,
 means the lock file is stale.
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -39,6 +41,39 @@ def cached_output_paths(dvc_doc: dict[str, Any], params: dict[str, Any]) -> set[
                 path, is_cached = out, True
             if is_cached:
                 cached.add(_INTERP_RE.sub(resolve, path))
+    return cached
+
+
+def standalone_output_paths(repo_root: Path, dvc_files: list[str] | None = None) -> set[str]:
+    """Collect cached outputs of Git-tracked standalone `*.dvc` files (from `dvc add`)."""
+    import yaml
+
+    if dvc_files is None:
+        proc = subprocess.run(
+            ["git", "ls-files", "-z", "--", "*.dvc"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            print(
+                f"Warning: `git ls-files` failed ({proc.stderr.strip()}); "
+                "standalone .dvc outputs are not exempted.",
+                file=sys.stderr,
+            )
+        dvc_files = [name for name in proc.stdout.split("\0") if name] if proc.returncode == 0 else []
+
+    cached: set[str] = set()
+    for name in dvc_files:
+        rel = Path(name)
+        dvc_file = repo_root / rel
+        if rel.parts[0] == ".dvc" or not dvc_file.is_file():
+            continue
+        doc = yaml.safe_load(dvc_file.read_text(encoding="utf-8")) or {}
+        for out in doc.get("outs", []):
+            if isinstance(out, dict) and out.get("cache", True) and out.get("path"):
+                cached.add((rel.parent / out["path"]).as_posix())
     return cached
 
 
@@ -73,7 +108,8 @@ def main() -> int:
         print(f"Error: expected `dvc status --json` on stdin ({exc})", file=sys.stderr)
         return 1
     dvc_doc = yaml.safe_load((_REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))
-    stale = find_stale(status, cached_output_paths(dvc_doc, load_params()))
+    cached_paths = cached_output_paths(dvc_doc, load_params()) | standalone_output_paths(_REPO_ROOT)
+    stale = find_stale(status, cached_paths)
     if stale:
         print("dvc.lock is stale; run `dvc repro` and commit dvc.lock:", file=sys.stderr)
         for line in stale:

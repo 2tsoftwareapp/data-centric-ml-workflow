@@ -8,6 +8,9 @@ data:
   version: "1.1.0"
 
 train:
+  # DVC `train` stage backend. Stays `baseline` so `dvc repro` and CI run on CPU;
+  # the GPU (`unsloth`) run is recorded in `train_gpu` below and its checkpoints
+  # are tracked as standalone `dvc add` outputs (models/v1.1.0-unsloth*.dvc).
   backend: baseline
   base_model: Qwen/Qwen2.5-1.5B-Instruct
   epochs: 3
@@ -15,6 +18,23 @@ train:
   lora_r: 16
   max_seq_length: 512
   replay_ratio: 0.10
+
+# Hyper-params of the promoted GPU run (Kaggle Tesla T4, code acad515, KEEP in
+# eval/v1.1.0-unsloth-eval.json). Not read by `dvc.yaml`; reproduce with
+# `python3 -m scripts.trainer --backend unsloth ...` (see skills/train-eval/SKILL.md).
+train_gpu:
+  backend: unsloth
+  base_model: Qwen/Qwen2.5-1.5B-Instruct
+  epochs: 3
+  learning_rate: 0.0002
+  lora_r: 16
+  max_seq_length: 512
+  replay_ratio: 0.10
+  seed: 42
+  output_dir: examples/vn-groupchat-mvp/models/v1.1.0-unsloth
+  save_merged_dir: examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged
+  gpu: Tesla T4
+  code_version: acad515
 
 evaluate:
   max_dup_rate: 0.03

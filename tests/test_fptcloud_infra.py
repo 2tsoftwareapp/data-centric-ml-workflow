@@ -277,7 +277,7 @@ def test_deploy_and_benchmark_dry_run_enforces_eval_gate_and_uses_gitignored_out
     assert "[dry-run] dvc pull" in result.stdout
     assert "infra/fptcloud/out/v1.1.0" in result.stdout
     assert "python3 -m scripts.deployer package" in result.stdout
-    assert "v1.1.0-merged-eval.json" in result.stdout
+    assert "v1.1.0-unsloth-eval.json" in result.stdout
     assert "--on-discard fail" in result.stdout
     assert "convert_and_quantize.sh" in result.stdout
     assert "build_provenance.json" in result.stdout

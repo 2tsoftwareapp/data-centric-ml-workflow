@@ -151,6 +151,25 @@ def _read_checkpoint_meta(checkpoint_dir: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _resolve_repo_path(raw: str) -> Path:
+    path = Path(raw)
+    if not path.is_absolute() and not path.exists():
+        repo_candidate = Path(__file__).resolve().parents[2] / path
+        if repo_candidate.exists():
+            return repo_candidate
+    return path
+
+
+def _merged_from(adapter_dir: Path) -> Path | None:
+    """Return the merged checkpoint recorded by an adapter's checkpoint_meta.json."""
+    if not adapter_dir.is_dir():
+        return None
+    merged = _read_checkpoint_meta(adapter_dir).get("merged_checkpoint_dir")
+    if not isinstance(merged, str) or not merged.strip():
+        return None
+    return _resolve_repo_path(merged).resolve()
+
+
 def package_model(config: PackageConfig) -> PackageArtifact:
     """Package a trained checkpoint for local GGUF/Ollama deployment.
 
@@ -175,6 +194,8 @@ def package_model(config: PackageConfig) -> PackageArtifact:
     promotion_decision: str | None = None
     checkpoint_mismatched = False
     discard_overridden = False
+    evaluated_adapter: str | None = None
+    evaluated_adapter_meta: dict[str, Any] | None = None
     if config.eval_report_path is None:
         if not config.force:
             raise ValueError(
@@ -191,12 +212,13 @@ def package_model(config: PackageConfig) -> PackageArtifact:
 
         report_ckpt = eval_data.get("checkpoint_dir")
         if isinstance(report_ckpt, str) and report_ckpt.strip():
-            report_ckpt_path = Path(report_ckpt)
-            if not report_ckpt_path.is_absolute() and not report_ckpt_path.exists():
-                repo_candidate = Path(__file__).resolve().parents[2] / report_ckpt_path
-                if repo_candidate.exists():
-                    report_ckpt_path = repo_candidate
-            if report_ckpt_path.resolve() != ckpt_dir:
+            report_ckpt_path = _resolve_repo_path(report_ckpt)
+            if report_ckpt_path.resolve() != ckpt_dir and _merged_from(report_ckpt_path) == ckpt_dir:
+                # The report evaluated the LoRA adapter whose checkpoint_meta.json
+                # records this directory as its merged 16-bit export.
+                evaluated_adapter = str(report_ckpt_path)
+                evaluated_adapter_meta = _read_checkpoint_meta(report_ckpt_path)
+            elif report_ckpt_path.resolve() != ckpt_dir:
                 checkpoint_mismatched = True
                 if not config.force:
                     raise ValueError(
@@ -212,13 +234,13 @@ def package_model(config: PackageConfig) -> PackageArtifact:
                 or config.on_discard == "force"
                 or (
                     config.on_discard == "allow-baseline"
-                    and checkpoint_meta.get("backend") == "baseline"
+                    and (evaluated_adapter_meta or checkpoint_meta).get("backend") == "baseline"
                 )
             )
             if not allow_by_policy:
                 raise ValueError(
                     f"Refusing to package checkpoint with promotion decision {promotion_decision!r} "
-                    f"(from {eval_path}, backend={checkpoint_meta.get('backend')!r}); "
+                    f"(from {eval_path}, backend={(evaluated_adapter_meta or checkpoint_meta).get('backend')!r}); "
                     "pass --force to override."
                 )
             discard_overridden = True
@@ -251,6 +273,10 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         "source_checkpoint_files": source_files,
         "source_checkpoint_meta": checkpoint_meta,
         "eval_report_path": config.eval_report_path,
+        # Set when the eval report covers the LoRA adapter this merged checkpoint was
+        # exported from (lineage via the adapter's checkpoint_meta.json).
+        "evaluated_adapter": evaluated_adapter,
+        "evaluated_adapter_meta": evaluated_adapter_meta,
         "promotion_decision": promotion_decision,
         "forced": bool(
             discard_overridden

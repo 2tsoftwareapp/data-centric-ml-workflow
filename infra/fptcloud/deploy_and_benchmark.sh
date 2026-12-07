@@ -44,10 +44,11 @@ Options:
   --env-file <path>         Load environment variables from a .env file (data-only parser)
   --version <ver>           Dataset/deploy version (default: v1.1.0)
   --checkpoint <dir>        Path to merged HF checkpoint directory
+                            (default: examples/vn-groupchat-mvp/models/<version>-unsloth-merged)
   --deploy-dir <dir>        Git-ignored output dir for GGUF/Modelfile/reports
                             (default: infra/fptcloud/out/<version>)
-  --eval-report <path>      Evaluator report JSON evaluated on the merged checkpoint
-                            (default: examples/vn-groupchat-mvp/eval/<version>-merged-eval.json)
+  --eval-report <path>      Evaluator report of the adapter whose merge is --checkpoint
+                            (default: examples/vn-groupchat-mvp/eval/<version>-unsloth-eval.json)
   --on-discard <policy>     Policy when eval decision is DISCARD: fail|allow-baseline|force
                             (default: fail)
   --model-name <name>       Ollama model name (default: vn-groupchat-mvp)
@@ -176,9 +177,9 @@ fi
 DEPLOY_VERSION="${CLI_DEPLOY_VERSION:-${DEPLOY_VERSION:-v1.1.0}}"
 MODEL_NAME="${CLI_MODEL_NAME:-${MODEL_NAME:-vn-groupchat-mvp}}"
 QUANTIZATION="${CLI_QUANTIZATION:-${QUANTIZATION:-Q4_K_M}}"
-CHECKPOINT_DIR="${CLI_CHECKPOINT_DIR:-${CHECKPOINT_DIR:-$REPO_ROOT/examples/vn-groupchat-mvp/models/${DEPLOY_VERSION}-merged}}"
+CHECKPOINT_DIR="${CLI_CHECKPOINT_DIR:-${CHECKPOINT_DIR:-$REPO_ROOT/examples/vn-groupchat-mvp/models/${DEPLOY_VERSION}-unsloth-merged}}"
 DEPLOY_DIR="${CLI_DEPLOY_DIR:-${DEPLOY_DIR:-$REPO_ROOT/infra/fptcloud/out/${DEPLOY_VERSION}}}"
-EVAL_REPORT="${CLI_EVAL_REPORT:-${EVAL_REPORT:-$REPO_ROOT/examples/vn-groupchat-mvp/eval/${DEPLOY_VERSION}-merged-eval.json}}"
+EVAL_REPORT="${CLI_EVAL_REPORT:-${EVAL_REPORT:-$REPO_ROOT/examples/vn-groupchat-mvp/eval/${DEPLOY_VERSION}-unsloth-eval.json}}"
 ON_DISCARD="${CLI_ON_DISCARD:-${ON_DISCARD:-fail}}"
 BENCH_INPUT="${CLI_BENCH_INPUT:-${BENCH_INPUT:-$REPO_ROOT/examples/vn-groupchat-mvp/versions/${DEPLOY_VERSION}/test.jsonl}}"
 BENCH_OUTPUT="${CLI_BENCH_OUTPUT:-${BENCH_OUTPUT:-${DEPLOY_DIR}/latency_report_ollama_cpu.json}}"
@@ -211,7 +212,16 @@ cd "$REPO_ROOT"
 
 if [[ "$DO_PULL" == true ]]; then
   echo "==> [1/4] Pulling DVC artifacts"
-  run_cmd dvc pull
+  # The KEEP gate may come from the LoRA adapter the merged checkpoint was built
+  # from (its checkpoint_meta.json records merged_checkpoint_dir), so pull both.
+  PULL_TARGETS=("$CHECKPOINT_DIR")
+  if [[ -f "$EVAL_REPORT" ]]; then
+    EVAL_CKPT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("checkpoint_dir") or "")' "$EVAL_REPORT")"
+    if [[ -n "$EVAL_CKPT" && "$EVAL_CKPT" != "$CHECKPOINT_DIR" ]]; then
+      PULL_TARGETS+=("$EVAL_CKPT")
+    fi
+  fi
+  run_cmd dvc pull "${PULL_TARGETS[@]}"
 else
   echo "==> [1/4] Skipping dvc pull (pass --pull to sync from FPT Object Storage)"
 fi

@@ -24,6 +24,8 @@ python3 -m scripts.trainer \
   --seed 42
 ```
 
+Run from the repo root and pass `--output-dir` / `--save-merged-dir` as repo-relative paths (as above, not `/kaggle/working/...`): `checkpoint_meta.json` records `merged_checkpoint_dir` verbatim, and `scripts.deployer package` uses it to accept the adapter's eval report as the KEEP gate for the merged checkpoint.
+
 For GPU QLoRA fine-tuning on an NVIDIA CUDA host (Colab, Kaggle, RunPod, or local CUDA GPU):
 
 ```bash
@@ -58,9 +60,9 @@ CUDA_VISIBLE_DEVICES=0 python3 -m scripts.evaluator \
 
 `checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`, and `SFTConfig` automatically selects `fp16` on Turing GPUs (Tesla T4) vs `bf16` on Ampere+ GPUs via `is_bfloat16_supported()`. Track and push GPU checkpoints via DVC (`dvc add examples/vn-groupchat-mvp/models/v1.1.0-unsloth examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
 
-**Verified Tesla T4 reference run (`examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-eval.json`):**
-- Hardware: Kaggle `Tesla T4` (`14.56 GB` VRAM, peak `5.49 GB`), `421.0s` total (3 epochs / 378 steps + 16-bit merge).
-- Frozen `v1.1.0` test set (`215` turns, `frozen_test_verified: true`): `mean_quality_score=0.8985` (+0.0354 vs baseline `0.8632`), `mean_token_f1=0.3961` (+0.0725 vs `0.3236`), `empty_rate=0.0`, `off_topic_rate=0.0`, `dup_rate=0.0` (vs baseline `0.0372`), `latency_p50_ms=762.0`, `latency_p95_ms=950.2`, pairwise bridge win-rate `74.19%` (`149W / 45L / 21T`) → **`KEEP`**.
+**Verified Tesla T4 reference run (`examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-eval.json`; Kaggle batch rerun at code `acad515`, the checkpoint tracked in DVC as `models/v1.1.0-unsloth*.dvc`):**
+- Hardware: Kaggle `Tesla T4` (`14.56 GB` VRAM, peak `5.49 GB`), training `516.4s` (3 epochs / 378 steps); the 16-bit merge and frozen-test evaluation run after training and are not included in that number.
+- Frozen `v1.1.0` test set (`215` turns, `frozen_test_verified: true`): `mean_quality_score=0.8978` (+0.0346 vs baseline `0.8632`), `mean_token_f1=0.4011` (+0.0774 vs `0.3236`), `empty_rate=0.0`, `off_topic_rate=0.0`, `dup_rate=0.0` (vs baseline `0.0372`), `latency_p50_ms=789.0`, `latency_p95_ms=981.7`, pairwise bridge win-rate `74.19%` (`152W / 48L / 15T`) → **`KEEP`**. (An earlier unsaved interactive run scored `0.8985` / `0.3961` / p95 `950.2ms` / `149W / 45L / 21T`; its weights were not kept.)
 
 Continue-train on a newer data version with a replay buffer:
 

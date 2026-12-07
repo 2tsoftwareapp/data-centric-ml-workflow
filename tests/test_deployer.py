@@ -747,3 +747,87 @@ def test_benchmark_latency_records_hardware_metadata() -> None:
     assert hw["accelerator"] in ("apple-silicon", "cpu", "cuda")
     if "ram_gb" in hw:
         assert hw["ram_gb"] > 0
+
+
+def test_package_lineage_accepts_relative_merged_checkpoint_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "models" / "v9-unsloth").mkdir(parents=True)
+    (tmp_path / "models" / "v9-unsloth-merged").mkdir()
+    (tmp_path / "models" / "v9-unsloth" / "checkpoint_meta.json").write_text(
+        json.dumps({"backend": "unsloth", "merged_checkpoint_dir": "models/v9-unsloth-merged"}),
+        encoding="utf-8",
+    )
+    report = tmp_path / "eval.json"
+    report.write_text(
+        json.dumps({"checkpoint_dir": "models/v9-unsloth", "promotion": {"decision": "KEEP"}}),
+        encoding="utf-8",
+    )
+    art = package_model(
+        PackageConfig(
+            checkpoint_dir="models/v9-unsloth-merged",
+            output_dir="out",
+            eval_report_path=str(report),
+        )
+    )
+    manifest = json.loads(Path(art.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["evaluated_adapter"] == "models/v9-unsloth"
+    assert manifest["forced"] is False
+
+
+def test_package_accepts_merged_checkpoint_of_evaluated_adapter(tmp_path: Path) -> None:
+    adapter = tmp_path / "v9-unsloth"
+    merged = tmp_path / "v9-unsloth-merged"
+    unrelated = tmp_path / "v9-other-merged"
+    for directory in (adapter, merged, unrelated):
+        directory.mkdir()
+    (merged / "config.json").write_text("{}", encoding="utf-8")
+    (unrelated / "config.json").write_text("{}", encoding="utf-8")
+    (adapter / "checkpoint_meta.json").write_text(
+        json.dumps({"backend": "unsloth", "merged_checkpoint_dir": str(merged)}),
+        encoding="utf-8",
+    )
+
+    def _eval(decision: str) -> str:
+        path = tmp_path / f"eval-{decision}.json"
+        path.write_text(
+            json.dumps({"checkpoint_dir": str(adapter), "promotion": {"decision": decision}}),
+            encoding="utf-8",
+        )
+        return str(path)
+
+    art = package_model(
+        PackageConfig(
+            checkpoint_dir=str(merged),
+            output_dir=str(tmp_path / "out_keep"),
+            eval_report_path=_eval("KEEP"),
+        )
+    )
+    manifest = json.loads(Path(art.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["promotion_decision"] == "KEEP"
+    assert manifest["evaluated_adapter"] == str(adapter)
+    assert manifest["source_checkpoint_meta"] == {}
+    assert manifest["evaluated_adapter_meta"]["backend"] == "unsloth"
+    assert manifest["forced"] is False
+
+    # A merged dir the adapter does not point to is still a mismatch.
+    with pytest.raises(ValueError, match="does not match target checkpoint"):
+        package_model(
+            PackageConfig(
+                checkpoint_dir=str(unrelated),
+                output_dir=str(tmp_path / "out_unrelated"),
+                eval_report_path=_eval("KEEP"),
+            )
+        )
+
+    # The adapter's DISCARD still blocks its merged export, even with allow-baseline.
+    with pytest.raises(ValueError, match="Refusing to package checkpoint"):
+        package_model(
+            PackageConfig(
+                checkpoint_dir=str(merged),
+                output_dir=str(tmp_path / "out_discard"),
+                eval_report_path=_eval("DISCARD"),
+                on_discard="allow-baseline",
+            )
+        )
