@@ -25,6 +25,7 @@ class CleanerConfig:
     allowed_tones: frozenset[str] = ALLOWED_TONES
     min_reply_chars: int = 4
     max_reply_chars: int = 300
+    dedup_skeleton: bool = False
 
     def __post_init__(self) -> None:
         if not _is_valid_number(self.near_dedup_threshold) or not (
@@ -79,9 +80,10 @@ class ProcessingReport:
     nfc_normalized_count: int
     exact_duplicates_removed: int
     near_duplicates_removed: int
+    template_duplicates_removed: int = 0
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "total_input": self.total_input,
             "kept": self.kept,
             "dropped": self.dropped,
@@ -92,3 +94,7 @@ class ProcessingReport:
             "exact_duplicates_removed": self.exact_duplicates_removed,
             "near_duplicates_removed": self.near_duplicates_removed,
         }
+        # Omit template_duplicates_removed when 0 so locked v1.1.0 processing_report.json stays byte-identical.
+        if self.template_duplicates_removed:
+            payload["template_duplicates_removed"] = self.template_duplicates_removed
+        return payload

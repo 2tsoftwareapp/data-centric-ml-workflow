@@ -40,8 +40,8 @@ stages:
       size: 1860396
     - path: scripts/cleaner
       hash: md5
-      md5: 588e1d5fbb3750ddc79f61a1bb43c9ff.dir
-      size: 14616
+      md5: 7bdd375c7bb07813b41bd618eeea3ca2.dir
+      size: 17142
       nfiles: 7
     - path: scripts/common
       hash: md5
@@ -340,8 +340,8 @@ stages:
       size: 11973
     - path: scripts/cleaner
       hash: md5
-      md5: 588e1d5fbb3750ddc79f61a1bb43c9ff.dir
-      size: 14616
+      md5: 7bdd375c7bb07813b41bd618eeea3ca2.dir
+      size: 17142
       nfiles: 7
     - path: scripts/common
       hash: md5
