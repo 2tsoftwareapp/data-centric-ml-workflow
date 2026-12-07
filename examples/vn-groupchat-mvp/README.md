@@ -159,7 +159,7 @@ python3 -m scripts.evaluator \
 
 ## Known limitations
 
-- **Latency gate not met on CPU.** On the 8-vCPU Xeon host the best path (Ollama) reaches p95 1505 ms, 5 ms over the `1500ms` gate; p50 is 995 ms. Generation length was not cut to pass the gate. Options: a host with more or faster cores, a GPU, or a smaller quantization (e.g. `Q4_0`), each to be re-measured.
+- **Latency gate not met on CPU.** On the 8-vCPU Xeon host the best path (Ollama) reaches p95 1505 ms, 5 ms over the `1500ms` gate; p50 is 995 ms. Generation length was not cut to pass the gate. A Kaggle Tesla T4 benchmark (`truongdq/dcmw-ollama-t4-latency-benchmark`, Ollama 0.40.21, 215 turns, seed 42) was submitted but remained `QUEUED` with no logs or output, so there is no T4 p95 to report yet.
 - **llama-cli is a cold-start path.** `--backend llama-cli` spawns a process and reloads the 986 MB GGUF on every request, so its p95 (3173 ms) measures load + generate; use `llama-server` or Ollama for serving.
 - **Packaging KEEP comes from the adapter eval.** `scripts.deployer package` still gates the merged checkpoint on `eval/v1.1.0-unsloth-eval.json` (T4, Unsloth). The GGUF now has its own frozen-test report (`eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json`); quality and win-rate hold, but that report is `DISCARD` because of CPU p95.
 - **Hallucinated commitments.** The model sometimes states an action as already done ("lỗi đã được xử lý", "đã đặt") or invents a detail; do not let it confirm actions on a user's behalf.
