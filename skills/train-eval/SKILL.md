@@ -260,3 +260,27 @@ If `kaggle kernels status` stays `QUEUED` longer than `--queue-timeout-sec` (def
 - **Weekly GPU quota**: 30 hours / week across all T4 / P100 sessions (stop interactive Draft Sessions immediately after copying outputs).
 - **Single-session cap**: 12 hours max runtime; `/kaggle/working` limit is 20 GB (do not keep multiple unmerged 16-bit checkpoints on disk).
 - **Concurrency**: at most 1–2 active GPU sessions; batch commits can queue for hours during peak times (use the interactive fallback above).
+
+## Preference alignment after SFT (ORPO / DPO, `scripts.trainer.preference`)
+
+Run only after an SFT checkpoint has been promoted. Pairs come from **train/val turns only** (never frozen-test prompts):
+
+```bash
+# 1) Build pairs: chosen = reference reply, rejected = incumbent reply on train/val turns.
+#    --exclude drops any id/(context, question) present in the frozen test; --judge drops pairs
+#    the debiased judge contradicts. Fails if fewer than --min-pairs (default 200) survive.
+python3 -m scripts.trainer.preference build \
+  --replies <project>/eval/<run>-train-val-replies.jsonl \
+  --exclude <project>/versions/v1.1.0/test.jsonl \
+  --judge <project>/eval/<run>-judge-14b-verdicts.json \
+  --output <project>/preference/<run>-pairs.jsonl --stats-output <project>/preference/<run>-pairs-stats.json
+
+# 2) Train on a CUDA host (Kaggle T4). ORPO is the default: it needs no reference model, so it
+#    is correct when refining an SFT LoRA adapter (DPO with ref_model=None would use the BASE
+#    model as reference, not the SFT adapter).
+python3 -m scripts.trainer.preference train \
+  --pairs <project>/preference/<run>-pairs.jsonl \
+  --previous-checkpoint <project>/models/<sft-run> --output-dir <project>/models/<run>-orpo
+```
+
+Evaluate the result against the incumbent SFT with `scripts.evaluator --baseline-checkpoint` on the frozen test, audit the false-confirmation / invented-detail groups before and after, and promote only on `KEEP` (commit meta + eval even on `DISCARD`). This stage does not replace SFT.
