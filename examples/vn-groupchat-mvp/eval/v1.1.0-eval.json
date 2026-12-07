@@ -3,6 +3,7 @@
   "test_path": "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl",
   "test_sha256": "95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a",
   "frozen_test_verified": true,
+  "frozen_test_source": "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json",
   "metrics": {
     "num_samples": 215,
     "mean_quality_score": 0.8632,
@@ -16,8 +17,8 @@
     "empty_rate": 0.0,
     "off_topic_rate": 0.0,
     "dup_rate": 0.0372,
-    "latency_p50_ms": 2.0083,
-    "latency_p95_ms": 6.2027
+    "latency_p50_ms": 1.9313,
+    "latency_p95_ms": 2.3472
   },
   "bridge": null,
   "promotion": {

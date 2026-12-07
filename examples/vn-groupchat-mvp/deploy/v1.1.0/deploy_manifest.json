@@ -14,7 +14,7 @@
     "data_dir": "examples/vn-groupchat-mvp/versions/v1.1.0",
     "output_dir": "examples/vn-groupchat-mvp/models/v1.1.0-baseline",
     "dataset_version": "1.1.0",
-    "code_version": "adcacd4-dirty",
+    "code_version": "3e3b404",
     "train_samples": 1008,
     "val_samples": 216,
     "replay_samples": 0,
@@ -26,8 +26,8 @@
     "replay_ratio": 0.1,
     "previous_checkpoint": null,
     "seed": 42,
-    "training_time_sec": 0.156,
-    "created_at": "2026-12-07T04:29:07.774120+00:00",
+    "training_time_sec": 0.1306,
+    "created_at": "2026-12-07T04:59:42.553309+00:00",
     "artifact_files": [
       "model.json",
       "checkpoint_meta.json"
@@ -48,5 +48,5 @@
     "quantize_script": "examples/vn-groupchat-mvp/deploy/v1.1.0/convert_and_quantize.sh",
     "manifest": "examples/vn-groupchat-mvp/deploy/v1.1.0/deploy_manifest.json"
   },
-  "created_at": "2026-12-07T04:42:03.365291+00:00"
+  "created_at": "2026-12-07T04:59:44.107480+00:00"
 }

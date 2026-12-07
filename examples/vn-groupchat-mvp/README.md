@@ -137,15 +137,15 @@ Measured on all 215 frozen test turns on a CPU-only host (Intel(R) Xeon(R) Proce
 
 Manual quality sample (24 turns across `formal`/`informal`/`teencode`): `deploy/v1.1.0-unsloth/quality_sample.md`. All replies are Vietnamese and tone is visible; one of 24 drifted off-topic.
 
-Frozen-test evaluation of the `Q4_K_M` GGUF itself, via Ollama `/api/chat` (seed 42, 215 turns, `frozen_test_verified: true`): `eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json`. This does **not** overwrite the adapter report (`eval/v1.1.0-unsloth-eval.json`). Quality and the bridge vs `v1.1.0-baseline` still pass; the only failed gate is CPU latency.
+Frozen-test evaluation of the `Q4_K_M` GGUF itself, via Ollama `/api/chat` (seed 42, 215 turns, one unmeasured warm-up, `frozen_test_verified: true` against the canonical `versions/v1.1.0/manifest.json` test SHA): `eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json`. This does **not** overwrite the adapter report (`eval/v1.1.0-unsloth-eval.json`). Quality and the bridge vs `v1.1.0-baseline` still pass; the only failed gate is CPU latency.
 
 | Artifact | quality | token-F1 | empty / off-topic / dup | win-rate vs baseline | p95 |
 | :--- | ---: | ---: | :--- | ---: | ---: |
 | Adapter on T4 (`v1.1.0-unsloth-eval.json`) | 0.8978 | 0.4011 | 0 / 0 / 0 | 74.19% (152W / 48L / 15T) | 982 ms |
-| GGUF `Q4_K_M` on CPU Ollama | **0.9128** | 0.3870 | 0 / 0 / 0 | 73.49% (150W / 49L / 16T) | 1782 ms (no warmup) |
+| GGUF `Q4_K_M` on CPU Ollama | **0.9101** | 0.3858 | 0 / 0 / 0 | 71.63% (143W / 50L / 22T) | 1653 ms (1 warm-up excluded; was 1782 ms cold) |
 | TF-IDF baseline | 0.8632 | 0.3236 | 0 / 0 / 0.0372 | — | ~2 ms |
 
-The evaluator records `promotion: DISCARD` for the GGUF solely because `latency_p95_ms` (1782 ms) >= 1500 ms. Quality (0.9128 >= 0.65), guardrails, and win-rate (73.49% >= 55%) all pass. How to re-run:
+The evaluator records `promotion: DISCARD` for the GGUF solely because `latency_p95_ms` (1653 ms) >= 1500 ms. Quality (0.9101 >= 0.65), guardrails, and win-rate (71.63% >= 55%) all pass. How to re-run:
 
 ```bash
 python3 -m scripts.evaluator \

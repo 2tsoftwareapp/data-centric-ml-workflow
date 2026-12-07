@@ -165,8 +165,8 @@ stages:
     outs:
     - path: examples/vn-groupchat-mvp/models/v1.1.0-baseline
       hash: md5
-      md5: 96ceecc481200c51dd559d395d2b4fd1.dir
-      size: 907662
+      md5: 8e4467e0d43f7b22a5fcf7ced1bdab8f.dir
+      size: 907657
       nfiles: 2
   evaluate:
     cmd: python3 -m scripts.evaluator --checkpoint 
@@ -178,8 +178,8 @@ stages:
     deps:
     - path: examples/vn-groupchat-mvp/models/v1.1.0-baseline
       hash: md5
-      md5: 96ceecc481200c51dd559d395d2b4fd1.dir
-      size: 907662
+      md5: 8e4467e0d43f7b22a5fcf7ced1bdab8f.dir
+      size: 907657
       nfiles: 2
     - path: examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json
       hash: md5
@@ -196,8 +196,8 @@ stages:
       nfiles: 3
     - path: scripts/evaluator
       hash: md5
-      md5: 27e8b729b5c43fe00e0e45af08ddf4d5.dir
-      size: 28980
+      md5: 3f06f0208692a590e9fc19c4abde6a86.dir
+      size: 31081
       nfiles: 5
     - path: scripts/scorer
       hash: md5
@@ -220,8 +220,8 @@ stages:
     outs:
     - path: examples/vn-groupchat-mvp/eval/v1.1.0-eval.json
       hash: md5
-      md5: 4174a95b6aa00aac172538c986eb37f8
-      size: 776
+      md5: a406beee2f29e249da82ca92ec97249a
+      size: 859
   deploy:
     cmd:
     - python3 -m scripts.deployer package --checkpoint 
@@ -239,12 +239,12 @@ stages:
     deps:
     - path: examples/vn-groupchat-mvp/eval/v1.1.0-eval.json
       hash: md5
-      md5: 4174a95b6aa00aac172538c986eb37f8
-      size: 776
+      md5: a406beee2f29e249da82ca92ec97249a
+      size: 859
     - path: examples/vn-groupchat-mvp/models/v1.1.0-baseline
       hash: md5
-      md5: 96ceecc481200c51dd559d395d2b4fd1.dir
-      size: 907662
+      md5: 8e4467e0d43f7b22a5fcf7ced1bdab8f.dir
+      size: 907657
       nfiles: 2
     - path: examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
       hash: md5
@@ -252,8 +252,8 @@ stages:
       size: 228605
     - path: scripts/deployer
       hash: md5
-      md5: abc090a82bcee86fe2676c99d8950176.dir
-      size: 47055
+      md5: ecd6ce699d3bc0d4f02d4c3ee2e1b64e.dir
+      size: 47515
       nfiles: 6
     - path: scripts/trainer
       hash: md5
@@ -283,9 +283,9 @@ stages:
       isexec: true
     - path: examples/vn-groupchat-mvp/deploy/v1.1.0/deploy_manifest.json
       hash: md5
-      md5: 3f413f95190f1f80ab571ff2e0b7235a
-      size: 1710
+      md5: 91a1c4eeab13dec375f1be4b584ebd84
+      size: 1705
     - path: examples/vn-groupchat-mvp/deploy/v1.1.0/latency_report.json
       hash: md5
-      md5: 1ee1ee9d8e70b25d1aa7babb0b695d02
+      md5: caaa268e62682606834f1f7a60b9e57d
       size: 484
