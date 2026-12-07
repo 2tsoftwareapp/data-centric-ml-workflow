@@ -593,18 +593,27 @@ def _read_adapter_lora_config(adapter_dir: Path) -> tuple[int | None, int | None
     return parsed_r, parsed_alpha
 
 
-def _best_epoch_from_val_history(val_history: Sequence[dict[str, Any]]) -> float | None:
-    """Return the epoch with minimum eval_loss (matching load_best_model_at_end=True)."""
+def _best_val_loss_and_epoch(
+    val_history: Sequence[dict[str, Any]],
+) -> tuple[float | None, float | None]:
+    """Return ``(min_eval_loss, best_epoch)`` matching ``load_best_model_at_end=True``."""
     best_loss: float | None = None
     best_epoch: float | None = None
     for row in val_history:
         loss = row.get("eval_loss")
         epoch = row.get("epoch")
         if isinstance(loss, (int, float)) and not isinstance(loss, bool):
-            if best_loss is None or float(loss) < best_loss:
-                best_loss = float(loss)
+            loss_f = float(loss)
+            if best_loss is None or loss_f < best_loss:
+                best_loss = loss_f
                 if isinstance(epoch, (int, float)) and not isinstance(epoch, bool):
                     best_epoch = float(epoch)
+    return best_loss, best_epoch
+
+
+def _best_epoch_from_val_history(val_history: Sequence[dict[str, Any]]) -> float | None:
+    """Return the epoch with minimum eval_loss (matching load_best_model_at_end=True)."""
+    _, best_epoch = _best_val_loss_and_epoch(val_history)
     return best_epoch
 
 
@@ -754,7 +763,17 @@ def _train_unsloth(
     train_metrics = _extract_trainer_metrics(train_result, log_history)
     train_metrics["lora_r"] = actual_lora_r
     train_metrics["lora_alpha"] = actual_lora_alpha
-    train_metrics["best_epoch"] = _best_epoch_from_val_history(train_metrics.get("val_loss_history", ()))
+    if config.early_stopping_patience is not None and val_ds is not None:
+        best_val, best_ep = _best_val_loss_and_epoch(train_metrics.get("val_loss_history", ()))
+        if best_val is not None:
+            # Saved adapter is restored to the best epoch; record best val_loss as primary
+            # and keep the last epoch's eval_loss separately as final_val_loss.
+            train_metrics["final_val_loss"] = train_metrics.get("val_loss")
+            train_metrics["val_loss"] = best_val
+            train_metrics["best_epoch"] = best_ep
+    else:
+        train_metrics["best_epoch"] = None
+        train_metrics["final_val_loss"] = None
 
     model.save_pretrained(str(out_path))
     tokenizer.save_pretrained(str(out_path))
@@ -795,10 +814,17 @@ def train_model(config: TrainConfig) -> TrainMetadata:
 
     val_records = _load_jsonl(val_path) if val_path.exists() else []
     _check_val_train_disjoint(train_records, val_records, val_path)
-    if config.early_stopping_patience is not None and not val_records:
-        raise ValueError(
-            "early_stopping_patience requires a non-empty validation split (pass --val)."
-        )
+    if config.early_stopping_patience is not None:
+        if not val_records:
+            raise ValueError(
+                "early_stopping_patience requires a non-empty validation split (pass --val)."
+            )
+        es_min_val = max(config.min_val_samples, 200)
+        if len(val_records) < es_min_val:
+            raise ValueError(
+                f"early_stopping_patience requires at least {es_min_val} validation samples "
+                f"(got {len(val_records)} in {val_path}). Pass --val pointing to a >= 200-turn split."
+            )
     if config.min_val_samples > 0 and len(val_records) < config.min_val_samples:
         msg = (
             f"Validation split ({val_path}) has only {len(val_records)} sample(s), "
@@ -806,7 +832,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             "large validation set (e.g. versions/v1.1.0/val.jsonl) "
             "before using validation loss or early stopping."
         )
-        if config.strict_val or config.early_stopping_patience is not None:
+        if config.strict_val:
             raise ValueError(msg)
         if config.backend == "unsloth" or config.val_path is not None:
             warnings.warn(msg, RuntimeWarning, stacklevel=2)
@@ -897,6 +923,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             val_loss_history=train_metrics["val_loss_history"],
             early_stopping_patience=config.early_stopping_patience,
             best_epoch=train_metrics.get("best_epoch"),
+            final_val_loss=train_metrics.get("final_val_loss"),
         )
 
     def _write_meta(meta: TrainMetadata) -> None:

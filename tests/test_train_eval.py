@@ -1573,12 +1573,15 @@ def test_unsloth_records_val_loss_history_and_epoch_eval_strategy(
 
 
 def test_early_stopping_patience_validation_cli_and_best_epoch(tmp_path: Path) -> None:
-    from scripts.trainer.backends import _best_epoch_from_val_history
+    from scripts.kaggle_train import build_parser as build_kaggle_parser
+    from scripts.kaggle_train import build_trainer_command, resolve_config
+    from scripts.trainer.backends import _best_epoch_from_val_history, _best_val_loss_and_epoch
     from scripts.trainer.cli import build_parser as build_train_parser
 
     parsed = build_train_parser().parse_args([
         "--data-dir", str(tmp_path / "d"),
         "--output-dir", str(tmp_path / "o"),
+        "--backend", "unsloth",
         "--lora-r", "16",
         "--lora-alpha", "32",
         "--early-stopping-patience", "2",
@@ -1587,17 +1590,20 @@ def test_early_stopping_patience_validation_cli_and_best_epoch(tmp_path: Path) -
     assert parsed.lora_alpha == 32
     assert parsed.early_stopping_patience == 2
 
+    # Invalid patience or non-unsloth backend rejected up front.
     with pytest.raises(ValueError, match="early_stopping_patience"):
-        TrainConfig(data_dir=str(tmp_path / "d"), output_dir=str(tmp_path / "o"), early_stopping_patience=0)
+        TrainConfig(data_dir=str(tmp_path / "d"), output_dir=str(tmp_path / "o"), backend="unsloth", early_stopping_patience=0)
+    with pytest.raises(ValueError, match="only supported with backend='unsloth'"):
+        TrainConfig(data_dir=str(tmp_path / "d"), output_dir=str(tmp_path / "o"), backend="baseline", early_stopping_patience=1)
 
     assert _best_epoch_from_val_history([]) is None
-    assert _best_epoch_from_val_history([
+    assert _best_val_loss_and_epoch([
         {"eval_loss": 2.1, "epoch": 1.0, "step": 10},
         {"eval_loss": 1.85, "epoch": 2.0, "step": 20},
         {"eval_loss": 1.92, "epoch": 3.0, "step": 30},
-    ]) == 2.0
+    ]) == (1.85, 2.0)
 
-    # Early stopping fails closed when validation split is below min_val_samples.
+    # Early stopping fails closed when validation split is missing or < 200 (even if min_val_samples=0).
     data_dir = tmp_path / "v_tiny"
     data_dir.mkdir()
     sample = {
@@ -1608,17 +1614,61 @@ def test_early_stopping_patience_validation_cli_and_best_epoch(tmp_path: Path) -
         "tone": "informal",
     }
     (data_dir / "train.jsonl").write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="non-empty validation split"):
+        train_model(
+            TrainConfig(
+                data_dir=str(data_dir),
+                output_dir=str(tmp_path / "out_empty"),
+                backend="unsloth",
+                early_stopping_patience=1,
+            )
+        )
+
     (data_dir / "val.jsonl").write_text(
         json.dumps({**sample, "id": "v-1", "question": "Quán nào ngon?"}, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="below min_val_samples"):
+    with pytest.raises(ValueError, match="at least 200 validation samples"):
         train_model(
             TrainConfig(
                 data_dir=str(data_dir),
                 output_dir=str(tmp_path / "out_tiny"),
-                backend="baseline",
-                min_val_samples=50,
+                backend="unsloth",
+                min_val_samples=0,
                 early_stopping_patience=1,
             )
         )
+
+    # TrainMetadata.to_dict omits early stopping fields when unset and emits them when set.
+    meta_plain = TrainMetadata(
+        backend="unsloth", base_model="Qwen", data_dir="d", output_dir="o",
+        dataset_version="1.0.0", train_samples=10, val_samples=200, replay_samples=0,
+        total_effective_samples=10, epochs=3, learning_rate=2e-4, lora_r=16,
+        max_seq_length=512, replay_ratio=0.1, previous_checkpoint=None, seed=42,
+        training_time_sec=1.0, created_at="2026-01-01T00:00:00Z", artifact_files=(),
+    ).to_dict()
+    assert "early_stopping_patience" not in meta_plain
+    assert "best_epoch" not in meta_plain
+    assert "final_val_loss" not in meta_plain
+
+    meta_es = TrainMetadata(
+        backend="unsloth", base_model="Qwen", data_dir="d", output_dir="o",
+        dataset_version="1.0.0", train_samples=10, val_samples=200, replay_samples=0,
+        total_effective_samples=10, epochs=4, learning_rate=2e-4, lora_r=16,
+        max_seq_length=512, replay_ratio=0.1, previous_checkpoint=None, seed=42,
+        training_time_sec=1.0, created_at="2026-01-01T00:00:00Z", artifact_files=(),
+        val_loss=1.85, early_stopping_patience=1, best_epoch=2.0, final_val_loss=1.92,
+    ).to_dict()
+    assert meta_es["early_stopping_patience"] == 1
+    assert meta_es["best_epoch"] == 2.0
+    assert meta_es["val_loss"] == 1.85
+    assert meta_es["final_val_loss"] == 1.92
+
+    # kaggle_train forwards --early-stopping-patience from CLI.
+    k_args = build_kaggle_parser().parse_args([
+        "run", "--run-id", "v1.3.0-es", "--early-stopping-patience", "2",
+    ])
+    k_cfg = resolve_config(k_args)
+    assert k_cfg.early_stopping_patience == 2
+    t_cmd = build_trainer_command(k_cfg, python_exe="python3")
+    assert "--early-stopping-patience" in t_cmd and "2" in t_cmd

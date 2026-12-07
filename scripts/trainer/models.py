@@ -88,13 +88,16 @@ class TrainConfig:
             )
         if not isinstance(self.strict_val, bool):
             raise ValueError(f"strict_val must be a bool, got {self.strict_val!r}")
-        if self.early_stopping_patience is not None and (
-            not _is_valid_int(self.early_stopping_patience) or self.early_stopping_patience < 1
-        ):
-            raise ValueError(
-                "early_stopping_patience must be None or an integer >= 1, "
-                f"got {self.early_stopping_patience!r}"
-            )
+        if self.early_stopping_patience is not None:
+            if not _is_valid_int(self.early_stopping_patience) or self.early_stopping_patience < 1:
+                raise ValueError(
+                    "early_stopping_patience must be None or an integer >= 1, "
+                    f"got {self.early_stopping_patience!r}"
+                )
+            if self.backend != "unsloth":
+                raise ValueError(
+                    "early_stopping_patience is only supported with backend='unsloth'"
+                )
         if self.save_merged_dir is not None:
             if not isinstance(self.save_merged_dir, str) or not self.save_merged_dir.strip():
                 raise ValueError("save_merged_dir must be None or a non-empty string")
@@ -148,6 +151,7 @@ class TrainMetadata:
     val_loss_history: tuple[dict[str, Any], ...] = ()
     early_stopping_patience: int | None = None
     best_epoch: float | None = None
+    final_val_loss: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -189,4 +193,6 @@ class TrainMetadata:
             payload["early_stopping_patience"] = self.early_stopping_patience
         if self.best_epoch is not None:
             payload["best_epoch"] = round(self.best_epoch, 4)
+        if self.final_val_loss is not None:
+            payload["final_val_loss"] = round(self.final_val_loss, 6)
         return payload

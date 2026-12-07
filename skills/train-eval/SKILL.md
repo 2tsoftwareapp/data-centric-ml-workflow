@@ -153,6 +153,7 @@ Every GPU (`--backend unsloth`) run must persist its training metadata (`lora_r`
 - Never run early stopping or draw overfitting conclusions on a small nominal split (such as `v1.2.0/val.jsonl` with 6 turns).
 - For every GPU (`--backend unsloth`) run, pass `--val <project>/versions/v1.1.0/val.jsonl` (`216` stratified turns, or a `v1.3.0+` val split with `>= 200` turns disjoint from frozen test).
 - `scripts/trainer` enables `eval_strategy="epoch"` when validation data is present and warns (or fails with `--strict-val`) if validation size is below `--min-val-samples` (`50`).
+- Pass `--early-stopping-patience <N>` (e.g. `1` or `2`, Unsloth backend only) to restore the best `val_loss` epoch (`load_best_model_at_end=True`); it fails closed when validation size is below `max(min_val_samples, 200)`. When active, `checkpoint_meta.json` records `early_stopping_patience`, `best_epoch`, `val_loss` (of the restored best epoch), and `final_val_loss` (of the final epoch; note `train_loss` remains the HF average across all executed steps).
 
 ## Continue-training the curated v1.2.0 batch
 
