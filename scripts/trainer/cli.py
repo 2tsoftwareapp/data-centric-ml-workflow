@@ -119,6 +119,15 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Fail instead of warning when validation samples are below --min-val-samples.",
     )
+    parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=None,
+        help=(
+            "Stop Unsloth training after N epochs without val_loss improvement and restore "
+            "the best epoch checkpoint (requires validation samples >= --min-val-samples)."
+        ),
+    )
     return parser
 
 
@@ -145,6 +154,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             val_path=args.val_path,
             min_val_samples=args.min_val_samples,
             strict_val=args.strict_val,
+            early_stopping_patience=args.early_stopping_patience,
         )
         metadata = train_model(config)
         print(json.dumps(metadata.to_dict(), ensure_ascii=False, indent=2))
