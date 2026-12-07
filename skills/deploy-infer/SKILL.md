@@ -109,6 +109,25 @@ python3 -m scripts.evaluator \
 Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the same CPU host, `frozen_test_verified` against `versions/v1.1.0/manifest.json`): quality `0.9101` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3858` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1653ms` (was `1782ms` without a warm-up) vs the `1500ms` gate; quality, guardrails and win-rate all pass. The frozen-test eval has not been re-run on T4, so this report keeps its CPU latency verdict.
 
 
+## GGUF smoke check
+
+CI compares the published Modelfile and build metadata against the packaging code, parameters, and KEEP report. With the `DVC_REMOTE_URL` secret configured, it also pulls the GGUF and checks its MD5. CI does not start Ollama or run the latency benchmark.
+
+On a host with DVC access and a running Ollama server, verify the file and run one turn from the repository root. Use `md5sum` on Linux or `md5 -q` on macOS.
+
+```bash
+deploy=examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth
+gguf="$deploy/vn-groupchat-mvp-Q4_K_M.gguf"
+dvc pull "$gguf.dvc" &&
+  printf '%s  %s\n' e1be072ff9b6447c39aa8e2874350e7b "$gguf" | md5sum --check &&
+  ollama create vn-groupchat-mvp-smoke -f "$deploy/Modelfile" &&
+  python3 -m scripts.deployer demo --backend ollama --model-name vn-groupchat-mvp-smoke \
+    --tone informal --context "An: Nhóm mình gặp ở cổng lúc 18h nhé." \
+    --question "Mấy giờ tập trung?"
+```
+
+Confirm that the JSON response contains a short Vietnamese reply that uses the time from the prompt. The `demo` subcommand runs one inference request.
+
 ## Backend Notes
 - `convert_and_quantize.sh` requires a **merged Hugging Face checkpoint** (exported from `--backend unsloth`, e.g. via `--save-merged-dir` or `model.save_pretrained_merged(..., save_method="merged_16bit")`). The generated script checks for incompatible TF-IDF baseline or unmerged LoRA adapter checkpoints before calling `convert_hf_to_gguf.py`.
 - `--backend ollama` calls Ollama's `/api/chat` (`OLLAMA_HOST`, default `127.0.0.1:11434`) with exactly the trainer's chat messages, plus `options.seed` (default 42), `temperature` 0.4 and `num_predict` 128: `build_system_prompt(tone)` as the system message and `Ngữ cảnh: …\nCâu hỏi: …` as the user message, so `--tone formal|informal|teencode` reaches the model the same way it did in SFT. The per-request system message replaces the Modelfile `SYSTEM`, which is the untoned `DEFAULT_SYSTEM_PROMPT` for plain `ollama run`.
