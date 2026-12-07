@@ -46,7 +46,7 @@ python3 -m scripts.deployer benchmark \
   --target-p95-ms 1500
 ```
 
-## Fine-tuned model on CPU (`v1.1.0-unsloth`, measured for #24)
+## Fine-tuned model deployment (`v1.1.0-unsloth`, measured for #24)
 
 End-to-end on a CPU-only host (Ubuntu, Intel(R) Xeon(R) Processor, 8 vCPU, 15.6 GB RAM, no GPU), llama.cpp `b5092`, Ollama `0.40.21`:
 
@@ -87,9 +87,8 @@ Measured (215 turns, 1 warm-up excluded, `num_predict`/`-n` 128, temperature 0.4
 | :--- | ---: | ---: | ---: | ---: | :--- |
 | `ollama` (`/api/chat`, model kept loaded) | 995 ms | **1505 ms** | 1036 ms | 2989 ms | fail (by 5 ms) |
 | `llama-cli` (new process + model load per request) | 2027 ms | **3173 ms** | 2297 ms | 28588 ms | fail |
-| `ollama` on Kaggle Tesla T4 (1 GPU) | 302 ms | **413 ms** | 310 ms | 658 ms | **pass** |
 
-The T4 row (`latency_report_ollama_t4.json`) is the one that meets the gate; the other two are CPU-only. Reproduce it by running `deploy/v1.1.0-unsloth/kaggle_t4_bench.py` as a cell in a Kaggle notebook with accelerator GPU T4, Internet on and the private dataset `truongdq/dcmw-v1-1-0-unsloth-gguf` attached (kernel `truongdq/dcmw-ollama-t4-bench`). If a "Save & Run All" run stays queued, run the cell in an interactive session. The cold model load took 88.6 s, longer than the benchmark's 30 s request timeout, so the script sends one unmeasured warm-up first.
+Both rows above are CPU-only. On a Kaggle Tesla T4 (cloud GPU, 1 of 2 cards) Ollama reaches p50 304 ms / **p95 407 ms** / mean 308 ms / max 654 ms and passes the gate (`latency_report_ollama_t4.json`). Reproduce it by running `deploy/v1.1.0-unsloth/kaggle_t4_bench.py` as a cell in a Kaggle notebook with accelerator GPU T4, Internet on and the private dataset `truongdq/dcmw-v1-1-0-unsloth-gguf` attached (kernel `truongdq/dcmw-ollama-t4-bench`). If a "Save & Run All" run stays queued, run the cell in an interactive session; the report is then only in the cell output and `/kaggle/working`, not in a saved Kaggle version. A cold model load has taken over 80 s, longer than the benchmark's 30 s request timeout, so the script preloads the model; with the benchmark's own warm-up, two requests are unmeasured.
 
 GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`). Manual quality sample (24 turns, 3 tones): `examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md`.
 

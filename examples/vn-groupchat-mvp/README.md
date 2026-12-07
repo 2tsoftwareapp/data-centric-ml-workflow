@@ -135,11 +135,11 @@ Measured on all 215 frozen test turns on a CPU-only host (Intel(R) Xeon(R) Proce
 | Ollama (`/api/chat`) | 995 ms | 1505 ms | fail (by 5 ms) | `deploy/v1.1.0-unsloth/latency_report_ollama.json` |
 | llama-cli (process per request) | 2027 ms | 3173 ms | fail | `deploy/v1.1.0-unsloth/latency_report_llama-cli.json` |
 
-The same 215 turns and sampling settings on a Kaggle Tesla T4 (1 GPU, Ollama 0.40.21, one unmeasured warm-up) pass the gate:
+The same 215 turns and sampling settings on a Kaggle Tesla T4 (cloud GPU, 1 card, Ollama 0.40.21, a preload plus one warm-up unmeasured) pass the gate. It was run in an interactive session, so the report was copied from the cell output and there is no saved Kaggle version:
 
 | Backend | p50 | p95 | Gate `< 1500ms` | Report |
 | :--- | ---: | ---: | :--- | :--- |
-| Ollama (`/api/chat`), T4 | 302 ms | 413 ms | pass | `deploy/v1.1.0-unsloth/latency_report_ollama_t4.json` (script: `kaggle_t4_bench.py`) |
+| Ollama (`/api/chat`), T4 | 304 ms | 407 ms | pass | `deploy/v1.1.0-unsloth/latency_report_ollama_t4.json` (script: `kaggle_t4_bench.py`) |
 
 Manual quality sample (24 turns across `formal`/`informal`/`teencode`): `deploy/v1.1.0-unsloth/quality_sample.md`. All replies are Vietnamese and tone is visible; one of 24 drifted off-topic.
 
@@ -165,7 +165,7 @@ python3 -m scripts.evaluator \
 
 ## Known limitations
 
-- **Latency gate not met on CPU.** On the 8-vCPU Xeon host the best path (Ollama) reaches p95 1505 ms, 5 ms over the `1500ms` gate; p50 is 995 ms. Generation length was not cut to pass the gate. The gate is met on a Kaggle Tesla T4 (p95 413 ms); CPU-only serving remains over it.
+- **Latency gate not met on CPU.** On the 8-vCPU Xeon host the best path (Ollama) reaches p95 1505 ms, 5 ms over the `1500ms` gate; p50 is 995 ms. Generation length was not cut to pass the gate. The gate is met on a Kaggle cloud Tesla T4 (p95 407 ms), not on local hardware; CPU-only serving remains over it.
 - **llama-cli is a cold-start path.** `--backend llama-cli` spawns a process and reloads the 986 MB GGUF on every request, so its p95 (3173 ms) measures load + generate; use `llama-server` or Ollama for serving.
 - **Packaging KEEP comes from the adapter eval.** `scripts.deployer package` still gates the merged checkpoint on `eval/v1.1.0-unsloth-eval.json` (T4, Unsloth). The GGUF now has its own frozen-test report (`eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json`); quality and win-rate hold, but that report is `DISCARD` because of CPU p95.
 - **Hallucinated commitments.** The model sometimes states an action as already done ("lỗi đã được xử lý", "đã đặt") or invents a detail; do not let it confirm actions on a user's behalf.
