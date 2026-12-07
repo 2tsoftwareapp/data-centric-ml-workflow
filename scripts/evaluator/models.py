@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from scripts.common.params import DEFAULT_INFERENCE_SEED
+
+
+if TYPE_CHECKING:
+    from .judge import PairwiseTurn
 
 
 def _is_valid_number(value: Any) -> bool:
@@ -32,6 +36,8 @@ class EvalConfig:
     seed: int | None = DEFAULT_INFERENCE_SEED
     dataset_version: str | None = None
     versions_root: str | None = None
+    judge: str | None = None
+    pairwise_details: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.checkpoint_dir, str) or not self.checkpoint_dir.strip():
@@ -77,6 +83,10 @@ class EvalConfig:
             not isinstance(self.dataset_version, str) or not self.dataset_version.strip()
         ):
             raise ValueError("dataset_version must be None or a non-empty string")
+        if self.judge is not None and not self.judge.strip():
+            raise ValueError("judge model must be non-empty")
+        if (self.judge is not None or self.pairwise_details) and self.baseline_checkpoint_dir is None:
+            raise ValueError("judge and pairwise details require a baseline checkpoint")
         if self.versions_root is not None and (
             not isinstance(self.versions_root, str) or not self.versions_root.strip()
         ):
@@ -167,6 +177,8 @@ class EvalReport:
     model_name: str | None = None
     seed: int | None = None
     ollama_metadata: dict[str, str | float | int] = field(default_factory=dict)
+    pairwise_details: list[PairwiseTurn] | None = None
+    judge: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -179,6 +191,10 @@ class EvalReport:
             "bridge": self.bridge.to_dict() if self.bridge is not None else None,
             "promotion": self.promotion.to_dict(),
         }
+        if self.pairwise_details is not None:
+            payload["pairwise_details"] = self.pairwise_details
+        if self.judge is not None:
+            payload["judge"] = self.judge
         if self.infer_backend != "checkpoint":
             payload["inference"] = {
                 "backend": self.infer_backend,

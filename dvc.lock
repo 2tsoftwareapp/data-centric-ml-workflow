@@ -196,9 +196,9 @@ stages:
       nfiles: 3
     - path: scripts/evaluator
       hash: md5
-      md5: dbad387b775c4f55004178aea1418da6.dir
-      size: 37906
-      nfiles: 5
+      md5: ab0552b8ae4a867a72bbc76d99e01233.dir
+      size: 43395
+      nfiles: 6
     - path: scripts/scorer
       hash: md5
       md5: 5cd97280c793b8693322cb836e07c9d8.dir

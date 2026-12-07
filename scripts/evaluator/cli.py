@@ -119,6 +119,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--pairwise-details",
+        action="store_true",
+        help="Include test prompts, both replies and heuristic outcomes in the report.",
+    )
+    parser.add_argument(
+        "--judge",
+        metavar="OLLAMA_MODEL",
+        help="Audit both replies with an Ollama judge model. Requires --baseline-checkpoint.",
+    )
+    parser.add_argument(
         "--no-fail-on-discard",
         action="store_true",
         help=(
@@ -151,6 +161,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             dataset_version=args.dataset_version,
             versions_root=args.versions_root,
+            judge=args.judge,
+            pairwise_details=args.pairwise_details,
         )
         report = evaluate_checkpoint(config)
 
