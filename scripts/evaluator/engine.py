@@ -228,6 +228,12 @@ def load_checkpoint_model(checkpoint_dir: str | Path) -> Predictor:
             meta = json.load(handle)
         if isinstance(meta, dict) and meta.get("backend"):
             backend = str(meta["backend"])
+    elif (
+        ckpt_path.is_dir()
+        and (ckpt_path / "config.json").is_file()
+        and not (ckpt_path / "model.json").is_file()
+    ):
+        backend = "unsloth"
 
     if backend == "baseline":
         return BaselineModel.load(ckpt_path)

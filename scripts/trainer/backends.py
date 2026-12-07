@@ -690,8 +690,9 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             save_method="merged_16bit",
         )
         metadata = _build_meta(merged_dir=config.save_merged_dir)
-        with meta_path.open("w", encoding="utf-8") as handle:
-            json.dump(metadata.to_dict(), handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
+        for target_meta_path in (meta_path, merged_path / "checkpoint_meta.json"):
+            with target_meta_path.open("w", encoding="utf-8") as handle:
+                json.dump(metadata.to_dict(), handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
 
     return metadata

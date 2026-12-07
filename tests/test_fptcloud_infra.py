@@ -43,6 +43,7 @@ def test_env_loader_parsing_edge_cases_and_safe_errors(tmp_path: Path) -> None:
                 'QUOTED_WITH_COMMENT="hello-world" # trailing note',
                 "SINGLE_LITERAL='$HOME/keep-literal' # comment",
                 "UNQUOTED_HOME=$HOME/expanded",
+                "BLANK_WITH_COMMENT=   # optional setting left empty",
                 "key=no-shadow-key",
                 "val=no-shadow-val",
                 "line=no-shadow-line",
@@ -56,7 +57,7 @@ def test_env_loader_parsing_edge_cases_and_safe_errors(tmp_path: Path) -> None:
             "bash",
             "-c",
             f'source "{helper}" && load_env_file "{good_env}" && '
-            'printf "%s|%s|%s|%s|%s|%s" "$QUOTED_WITH_COMMENT" "$SINGLE_LITERAL" "$UNQUOTED_HOME" "$key" "$val" "$line"',
+            'printf "%s|%s|%s|%s|%s|%s|%s" "$QUOTED_WITH_COMMENT" "$SINGLE_LITERAL" "$UNQUOTED_HOME" "$BLANK_WITH_COMMENT" "$key" "$val" "$line"',
         ],
         capture_output=True,
         text=True,
@@ -65,7 +66,7 @@ def test_env_loader_parsing_edge_cases_and_safe_errors(tmp_path: Path) -> None:
     assert res.returncode == 0, res.stderr
     expected_home = os.environ["HOME"]
     assert res.stdout == (
-        f"hello-world|$HOME/keep-literal|{expected_home}/expanded|no-shadow-key|no-shadow-val|no-shadow-line"
+        f"hello-world|$HOME/keep-literal|{expected_home}/expanded||no-shadow-key|no-shadow-val|no-shadow-line"
     )
 
     bad_env = tmp_path / "bad.env"
@@ -79,6 +80,7 @@ def test_env_loader_parsing_edge_cases_and_safe_errors(tmp_path: Path) -> None:
     assert bad.returncode != 0
     assert "at line 2" in bad.stderr
     assert "supersecret123" not in bad.stderr
+    assert "supersecret123" not in bad.stdout
 
 
 def test_configure_dvc_remote_dry_run_valid_and_redacts_both_keys(tmp_path: Path) -> None:
@@ -246,6 +248,28 @@ def test_setup_cpu_host_dry_run_pins_refs_and_configures_ollama_service(tmp_path
     assert bad_ref.returncode != 0
     assert "Invalid LLAMA_CPP_REF" in bad_ref.stderr
 
+    dirty_dir = tmp_path / "existing-non-git"
+    dirty_dir.mkdir()
+    (dirty_dir / "unrelated.txt").write_text("keep me safe", encoding="utf-8")
+    non_git = subprocess.run(
+        [
+            str(_INFRA_DIR / "setup_cpu_host.sh"),
+            "--env-file",
+            str(env_file),
+            "--llama-cpp-dir",
+            str(dirty_dir),
+            "--skip-apt",
+            "--skip-python",
+            "--skip-ollama",
+            "--dry-run",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert non_git.returncode != 0
+    assert "not a Git repository" in non_git.stderr
+
 
 def test_deploy_and_benchmark_dry_run_enforces_eval_gate_and_uses_gitignored_out(
     tmp_path: Path,
@@ -355,3 +379,24 @@ def test_gitignore_covers_venv_env_and_fptcloud_out() -> None:
     gitignore = (_REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     for entry in (".venv/", "infra/fptcloud/.env", "infra/fptcloud/out/"):
         assert entry in gitignore
+
+
+def test_evaluator_detects_metadata_less_merged_hf_checkpoint_as_unsloth(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts.evaluator import engine
+
+    merged_dir = tmp_path / "v1.1.0-merged"
+    merged_dir.mkdir()
+    (merged_dir / "config.json").write_text('{"model_type": "qwen2"}', encoding="utf-8")
+
+    called_with: list[Path] = []
+
+    def _fake_load(path: Path) -> str:
+        called_with.append(Path(path))
+        return "mock-unsloth-model"
+
+    monkeypatch.setattr(engine.UnslothModel, "load", staticmethod(_fake_load))
+    loaded = engine.load_checkpoint_model(merged_dir)
+    assert loaded == "mock-unsloth-model"
+    assert called_with == [merged_dir]

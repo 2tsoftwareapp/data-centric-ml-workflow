@@ -45,6 +45,8 @@ load_env_file() {
     elif [[ "$__fpt_env_val" =~ ^\'([^\']*)\'([[:space:]]*(#.*)?)?$ ]]; then
       __fpt_env_val="${BASH_REMATCH[1]}"
       __fpt_env_quote="single"
+    elif [[ "$__fpt_env_val" == \#* ]]; then
+      __fpt_env_val=""
     else
       # Strip inline comments preceded by whitespace for unquoted values
       __fpt_env_val="${__fpt_env_val%%[[:space:]]#*}"

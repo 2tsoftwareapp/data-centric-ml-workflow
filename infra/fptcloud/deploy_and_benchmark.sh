@@ -185,7 +185,6 @@ BENCH_OUTPUT="${CLI_BENCH_OUTPUT:-${BENCH_OUTPUT:-${DEPLOY_DIR}/latency_report_o
 BENCH_LIMIT="${CLI_BENCH_LIMIT:-${BENCH_LIMIT:-50}}"
 TARGET_P95_MS="${CLI_TARGET_P95_MS:-${TARGET_P95_MS:-1500}}"
 LLAMA_CPP_DIR="${LLAMA_CPP_DIR:-$HOME/llama.cpp}"
-LLAMA_CPP_REF="${LLAMA_CPP_REF:-b5092}"
 
 if [[ ! "$BENCH_LIMIT" =~ ^[1-9][0-9]*$ ]]; then
   echo "Error: --limit must be a positive integer, got '$BENCH_LIMIT'." >&2
@@ -244,10 +243,11 @@ if [[ "$SKIP_CONVERT" == false ]]; then
     LLAMA_CPP_DIR="$LLAMA_CPP_DIR" \
     bash "$DEPLOY_DIR/convert_and_quantize.sh"
   if [[ "$DRY_RUN" == true ]]; then
-    echo "[dry-run] write $DEPLOY_DIR/build_provenance.json (llama_cpp_ref=$LLAMA_CPP_REF)"
+    echo "[dry-run] write $DEPLOY_DIR/build_provenance.json (derived from $LLAMA_CPP_DIR)"
   else
     LLAMA_CPP_COMMIT="$(git -C "$LLAMA_CPP_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
-    python3 - "$DEPLOY_DIR/build_provenance.json" "$DEPLOY_VERSION" "$MODEL_NAME" "$QUANTIZATION" "$CHECKPOINT_DIR" "$EVAL_REPORT" "$LLAMA_CPP_REF" "$LLAMA_CPP_COMMIT" <<'PY'
+    RESOLVED_LLAMA_CPP_REF="$(git -C "$LLAMA_CPP_DIR" describe --tags --exact-match 2>/dev/null || git -C "$LLAMA_CPP_DIR" symbolic-ref --short HEAD 2>/dev/null || git -C "$LLAMA_CPP_DIR" rev-parse --short HEAD 2>/dev/null || echo "${LLAMA_CPP_REF:-unknown}")"
+    python3 - "$DEPLOY_DIR/build_provenance.json" "$DEPLOY_VERSION" "$MODEL_NAME" "$QUANTIZATION" "$CHECKPOINT_DIR" "$EVAL_REPORT" "$RESOLVED_LLAMA_CPP_REF" "$LLAMA_CPP_COMMIT" <<'PY'
 import json
 import sys
 from datetime import datetime, timezone

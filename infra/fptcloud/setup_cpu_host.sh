@@ -178,6 +178,10 @@ if [[ "$SKIP_LLAMA_CPP" == true ]]; then
   echo "Skipping llama.cpp (--skip-llama-cpp)."
 else
   if [[ ! -d "$LLAMA_CPP_DIR/.git" ]]; then
+    if [[ -d "$LLAMA_CPP_DIR" && -n "$(ls -A "$LLAMA_CPP_DIR")" ]]; then
+      echo "Error: LLAMA_CPP_DIR '$LLAMA_CPP_DIR' already exists, is non-empty, and is not a Git repository." >&2
+      exit 1
+    fi
     run_cmd mkdir -p "$LLAMA_CPP_DIR"
     run_cmd git -C "$LLAMA_CPP_DIR" init
     run_cmd git -C "$LLAMA_CPP_DIR" remote add origin https://github.com/ggml-org/llama.cpp.git
