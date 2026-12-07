@@ -87,6 +87,9 @@ Measured (215 turns, 1 warm-up excluded, `num_predict`/`-n` 128, temperature 0.4
 | :--- | ---: | ---: | ---: | ---: | :--- |
 | `ollama` (`/api/chat`, model kept loaded) | 995 ms | **1505 ms** | 1036 ms | 2989 ms | fail (by 5 ms) |
 | `llama-cli` (new process + model load per request) | 2027 ms | **3173 ms** | 2297 ms | 28588 ms | fail |
+| `ollama` on Kaggle Tesla T4 (1 GPU) | 302 ms | **413 ms** | 310 ms | 658 ms | **pass** |
+
+The T4 row (`latency_report_ollama_t4.json`) is the one that meets the gate; the other two are CPU-only. Reproduce it by running `deploy/v1.1.0-unsloth/kaggle_t4_bench.py` as a cell in a Kaggle notebook with accelerator GPU T4, Internet on and the private dataset `truongdq/dcmw-v1-1-0-unsloth-gguf` attached (kernel `truongdq/dcmw-ollama-t4-bench`). If a "Save & Run All" run stays queued, run the cell in an interactive session. The cold model load took 88.6 s, longer than the benchmark's 30 s request timeout, so the script sends one unmeasured warm-up first.
 
 GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`). Manual quality sample (24 turns, 3 tones): `examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md`.
 
@@ -104,7 +107,7 @@ python3 -m scripts.evaluator \
   --no-fail-on-discard
 ```
 
-Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the same CPU host, `frozen_test_verified` against `versions/v1.1.0/manifest.json`): quality `0.9101` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3858` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1653ms` (was `1782ms` without a warm-up) vs the `1500ms` gate; quality, guardrails and win-rate all pass. A Kaggle Tesla T4 rerun of the Ollama benchmark was submitted but remained queued, so no T4 latency report is in the repo yet.
+Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the same CPU host, `frozen_test_verified` against `versions/v1.1.0/manifest.json`): quality `0.9101` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3858` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1653ms` (was `1782ms` without a warm-up) vs the `1500ms` gate; quality, guardrails and win-rate all pass. The frozen-test eval has not been re-run on T4, so this report keeps its CPU latency verdict.
 
 
 ## Backend Notes

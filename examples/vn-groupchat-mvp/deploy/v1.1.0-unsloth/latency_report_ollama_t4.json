@@ -1,0 +1,25 @@
+{
+  "backend": "ollama",
+  "model_type": "gguf-ollama",
+  "num_queries": 215,
+  "p50_ms": 302.1769,
+  "p95_ms": 413.3793,
+  "mean_ms": 310.3574,
+  "max_ms": 658.454,
+  "target_p95_ms": 1500.0,
+  "passed_gate": true,
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "hardware": {
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "cpu_count": 4,
+    "accelerator": "cuda",
+    "ram_gb": 31.35,
+    "gpu_name": "Tesla T4",
+    "gpu_count": 2,
+    "vram_gb": 15.0
+  },
+  "seed": 42,
+  "temperature": 0.4,
+  "num_predict": 128
+}
