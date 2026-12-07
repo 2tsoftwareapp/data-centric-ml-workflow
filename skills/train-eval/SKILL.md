@@ -188,3 +188,52 @@ PY
 ```
 
 Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-only and should not be used for early stopping; evaluate both checkpoints on frozen `versions/v1.1.0/test.jsonl` and record the result (plus training metadata even on `DISCARD`) in the dataset changelog. Review the before/after examples against `<project>/scored/ERROR_ANALYSIS.md` (ERROR_ANALYSIS.md) and `<project>/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json` (v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json) before promoting.
+
+## Automated Kaggle T4 train + eval loop (`scripts.kaggle_train`)
+
+Use `python3 -m scripts.kaggle_train` to run the full Unsloth train + frozen-test eval loop on Kaggle T4 without hand-editing notebooks.
+
+### 1. One-command local push, poll, and artifact download
+
+Requires `~/.kaggle/kaggle.json` (`chmod 600`) locally and `kaggle` CLI installed (`pip install kaggle`). Optional S3/FPT DVC credentials (`DVC_REMOTE_URL`, `DVC_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) must be configured as **Kaggle UserSecrets** on your Kaggle account — never committed to git. For kernels pushed via `kaggle kernels push`, attach those UserSecrets to the kernel once in the Kaggle UI (Add-ons → Secrets) so batch runs can access them.
+
+`scripts.kaggle_train` installs the framework package at `--framework-sha` (`pip install git+...@<sha>`) and clones the downstream project repository (`--project-repo-url` + `--project-sha`, using runtime Kaggle UserSecret `GITHUB_TOKEN` if the project repo is private) into `/tmp/dcmw-project`. It intentionally derives `output_dir` from `--run-id` (and omits `save_merged_dir` unless passed explicitly) so sweep/smoke runs never overwrite a promoted incumbent checkpoint. If neither `--incumbent-checkpoint` nor `previous_checkpoint` is set, evaluation runs standalone against absolute gates without bridge comparison; pass `--incumbent-checkpoint` for pairwise bridge promotion. Before deleting `/tmp/dcmw-project`, the kernel exports `<run_id>-eval.json` and `<run_id>-train-meta.json` to `/kaggle/working/`, and when `promotion.decision == "KEEP"` (or `--export-adapter` is passed), also exports the LoRA adapter directory to `/kaggle/working/<run_id>/` (stripping intermediate `checkpoint-*` / optimizer state). Downloaded outputs land in `kaggle-output/<run_id>/`: copy the two JSON files into `<project>/eval/`, and on `KEEP` move `kaggle-output/<run_id>/<run_id>/` to `<project>/models/<run_id>/` before running `dvc add` + `dvc push`.
+
+```bash
+# Full run using params.yaml [train_gpu] + overrides:
+python3 -m scripts.kaggle_train push \
+  --run-id v1.3.0-unsloth \
+  --params-section train_gpu \
+  --data-dir <project>/versions/v1.3.0 \
+  --kaggle-username "$KAGGLE_USERNAME" \
+  --kernel-slug dcmw-train-eval
+
+# Fast smoke run (1 epoch, 20 test turns; ~10-15 min on T4):
+python3 -m scripts.kaggle_train push \
+  --run-id v1.1.0-unsloth-smoke \
+  --params-section train_gpu \
+  --epochs 1 --eval-subset 20 \
+  --kaggle-username "$KAGGLE_USERNAME" \
+  --kernel-slug dcmw-train-eval-smoke
+```
+
+Or trigger via GitHub Actions **`Kaggle T4 Train & Eval`** (`workflow_dispatch` in `.github/workflows/kaggle-train.yml`, using repository secrets `KAGGLE_USERNAME` and `KAGGLE_KEY`; PR CI never blocks on Kaggle GPU).
+
+### 2. Interactive fallback when Kaggle stays `QUEUED`
+
+If `kaggle kernels status` stays `QUEUED` longer than `--queue-timeout-sec` (default `900s`), `scripts.kaggle_train push` exits with code `2` and points to `.kaggle-build/<slug>/kernel_entry.py`:
+
+1. Package locally without pushing (if needed):
+   ```bash
+   python3 -m scripts.kaggle_train package \
+     --run-id v1.1.0-unsloth-smoke --epochs 1 --eval-subset 20 \
+     --kaggle-username "$KAGGLE_USERNAME" --kernel-slug dcmw-train-eval-smoke
+   ```
+2. Open `https://www.kaggle.com/code/<username>/<slug>`, enable **Accelerator: GPU T4 x2** and **Internet ON**, and attach your DVC UserSecrets (if pulling incumbent from S3).
+3. Run `.kaggle-build/<slug>/kernel_entry.py` in a cell and wait for `KAGGLE_TRAIN_DONE`.
+4. Download `/kaggle/working/<run_id>-eval.json` and `/kaggle/working/<run_id>-train-meta.json` into `<project>/eval/`, then record the row via `python3 -m scripts.leaderboard record`.
+
+### 3. Kaggle T4 quota & limits
+- **Weekly GPU quota**: 30 hours / week across all T4 / P100 sessions (stop interactive Draft Sessions immediately after copying outputs).
+- **Single-session cap**: 12 hours max runtime; `/kaggle/working` limit is 20 GB (do not keep multiple unmerged 16-bit checkpoints on disk).
+- **Concurrency**: at most 1–2 active GPU sessions; batch commits can queue for hours during peak times (use the interactive fallback above).

@@ -1,0 +1,149 @@
+name: Kaggle T4 Train & Eval
+
+# Manual trigger only — PR CI must never block on Kaggle GPU availability.
+# Template workflow: copy into downstream project repos (e.g. vitext) or pass project_repo_url.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Unique run identifier (e.g. v1.3.0-unsloth-smoke)"
+        required: true
+        type: string
+      project_repo_url:
+        description: "Project Git repo URL containing datasets/params/DVC (e.g. https://github.com/2tsoftwareapp/vitext.git)"
+        required: false
+        default: ""
+        type: string
+      project_sha:
+        description: "Optional project Git commit SHA to pin (leave empty for HEAD)"
+        required: false
+        default: ""
+        type: string
+      params_section:
+        description: "Section in params.yaml (e.g. train_gpu)"
+        required: false
+        default: "train_gpu"
+        type: string
+      data_dir:
+        description: "Optional versioned dataset directory override (leave empty to use params.yaml)"
+        required: false
+        default: ""
+        type: string
+      epochs:
+        description: "Optional epochs override (leave empty to use params.yaml)"
+        required: false
+        default: ""
+        type: string
+      eval_subset:
+        description: "Optional test subset size for smoke runs (leave empty for full frozen test)"
+        required: false
+        default: ""
+        type: string
+      incumbent_checkpoint:
+        description: "Optional incumbent checkpoint override (defaults to script/params.yaml setting)"
+        required: false
+        default: ""
+        type: string
+      skip_dvc_pull:
+        description: "Skip dvc pull inside kernel (useful for smoke runs without S3 UserSecrets)"
+        required: false
+        default: false
+        type: boolean
+      kernel_slug:
+        description: "Kaggle kernel slug (without username, e.g. dcmw-train-eval)"
+        required: false
+        default: "dcmw-train-eval"
+        type: string
+      queue_timeout_sec:
+        description: "Seconds to wait in QUEUED state before emitting interactive fallback"
+        required: false
+        default: "900"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  kaggle-train:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI & PyYAML
+        run: python3 -m pip install --quiet kaggle pyyaml
+
+      - name: Configure Kaggle credentials from GitHub Secrets
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "Missing KAGGLE_USERNAME or KAGGLE_KEY repository secrets." >&2
+            exit 1
+          fi
+          mkdir -p ~/.kaggle
+          python3 -c 'import json, os; open(os.path.expanduser("~/.kaggle/kaggle.json"), "w").write(json.dumps({"username": os.environ["KAGGLE_USERNAME"], "key": os.environ["KAGGLE_KEY"]}))'
+          chmod 600 ~/.kaggle/kaggle.json
+
+      - name: Package, push to Kaggle T4, poll, and download outputs
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          RUN_ID: ${{ inputs.run_id }}
+          PROJECT_REPO_URL: ${{ inputs.project_repo_url }}
+          PROJECT_SHA: ${{ inputs.project_sha }}
+          PARAMS_SECTION: ${{ inputs.params_section }}
+          DATA_DIR: ${{ inputs.data_dir }}
+          EPOCHS: ${{ inputs.epochs }}
+          EVAL_SUBSET: ${{ inputs.eval_subset }}
+          INCUMBENT_CHECKPOINT: ${{ inputs.incumbent_checkpoint }}
+          SKIP_DVC_PULL: ${{ inputs.skip_dvc_pull }}
+          KERNEL_SLUG: ${{ inputs.kernel_slug }}
+          QUEUE_TIMEOUT_SEC: ${{ inputs.queue_timeout_sec }}
+        run: |
+          args=(
+            python3 -m scripts.kaggle_train push
+            --run-id "$RUN_ID"
+            --params-section "$PARAMS_SECTION"
+            --kaggle-username "$KAGGLE_USERNAME"
+            --kernel-slug "$KERNEL_SLUG"
+            --download-dir "kaggle-output/$RUN_ID"
+            --queue-timeout-sec "$QUEUE_TIMEOUT_SEC"
+          )
+          if [ -n "$PROJECT_REPO_URL" ]; then
+            args+=(--project-repo-url "$PROJECT_REPO_URL")
+          fi
+          if [ -n "$PROJECT_SHA" ]; then
+            args+=(--project-sha "$PROJECT_SHA")
+          fi
+          if [ -n "$DATA_DIR" ]; then
+            args+=(--data-dir "$DATA_DIR")
+          fi
+          if [ -n "$EPOCHS" ]; then
+            args+=(--epochs "$EPOCHS")
+          fi
+          if [ -n "$EVAL_SUBSET" ]; then
+            args+=(--eval-subset "$EVAL_SUBSET")
+          fi
+          if [ -n "$INCUMBENT_CHECKPOINT" ]; then
+            args+=(--incumbent-checkpoint "$INCUMBENT_CHECKPOINT")
+          fi
+          if [ "$SKIP_DVC_PULL" = "true" ]; then
+            args+=(--skip-dvc-pull)
+          fi
+          "${args[@]}"
+
+      - name: Upload Kaggle eval & train-meta artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaggle-train-${{ inputs.run_id }}
+          path: |
+            kaggle-output/
+            .kaggle-build/
+          if-no-files-found: warn

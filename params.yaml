@@ -17,6 +17,17 @@ train:
   max_seq_length: 512
   replay_ratio: 0.10
 
+train_gpu:
+  backend: unsloth
+  base_model: Qwen/Qwen2.5-1.5B-Instruct
+  data_dir: versions/v1.0.0
+  epochs: 3
+  learning_rate: 0.0002
+  lora_r: 16
+  max_seq_length: 512
+  replay_ratio: 0.10
+  seed: 42
+
 evaluate:
   max_dup_rate: 0.03
   min_quality_score: 0.65

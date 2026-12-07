@@ -12,8 +12,9 @@ trainer_log.jsonl
 # Local pairwise/judge audit outputs with full turn context (use `git add -f` for reviewed evidence)
 *-pairwise*.json
 *-judge*.json
+# Temporary packaged Kaggle kernel builds, downloaded outputs, and setuptools artifacts
 .kaggle-build/
+kaggle-output/
 .dvc/tmp/
-
 build/
 *.egg-info/
