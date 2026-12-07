@@ -57,7 +57,7 @@ dvc repro clean_score_grounding_v120 version_split_grounding_v120
 cmp examples/vn-groupchat-mvp/versions/v1.2.0/test.jsonl examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl
 ```
 
-All 27 turns passed cleaning and the `${data.threshold}` (`0.85`) quality threshold. The snapshot has 21 new training turns, 6 nominal validation turns (2 per tone — sanity-only, too small for meaningful validation loss or early stopping), and the unchanged 215-turn frozen test set (`test.jsonl` is byte-identical to v1.1.0).
+All 27 turns passed cleaning and the `0.85` (`data.threshold`) quality threshold. The snapshot has 21 new training turns, 6 nominal validation turns (2 per tone — sanity-only, too small for meaningful validation loss or early stopping), and the unchanged 215-turn frozen test set (`test.jsonl` is byte-identical to v1.1.0).
 
 ## Continue-training decision
 
@@ -67,15 +67,17 @@ Evaluate on the original v1.1.0 test file. Require a bridge win rate of at least
 
 ### v1.2.0-unsloth continue-training result (`DISCARD`)
 
-Ran `train_gpu_v120` on Kaggle Tesla T4 at `cfc6ddd` (`train_samples=21`, `replay_samples=21` at `replay_ratio=1.0`, `total_effective_samples=42`, `epochs=3`, `lr=2e-4`, `train_loss=0.6589`, `110.4s`, peak VRAM `3.81 GB`) and evaluated against `v1.1.0-unsloth` on frozen `versions/v1.1.0/test.jsonl` ([v1.2.0-unsloth-eval.json](../eval/v1.2.0-unsloth-eval.json)):
+Ran `train_gpu_v120` on Kaggle Tesla T4 at `cfc6ddd` ([train metadata](../eval/v1.2.0-unsloth-train-meta.json): `train_samples=21`, `replay_samples=21` at `replay_ratio=1.0`, `total_effective_samples=42`, `epochs=3`, `lr=2e-4`, `train_loss=0.6589`, `110.4s`, peak VRAM `3.81 GB`) and evaluated against `v1.1.0-unsloth` on frozen `versions/v1.1.0/test.jsonl` ([v1.2.0-unsloth-eval.json](../eval/v1.2.0-unsloth-eval.json)):
 
 | Metric | `v1.1.0-unsloth` (incumbent) | `v1.2.0-unsloth` (candidate) | Delta |
 | --- | ---: | ---: | ---: |
 | Mean quality score | `0.8978` | `0.9055` | `+0.0078` |
 | Mean token F1 | `0.4011` | `0.3758` | `-0.0253` |
 | Empty / off-topic / dup rate | `0 / 0 / 0` | `0 / 0 / 0` | `0` |
-| Latency p50 / p95 (ms) | `777.7 / 942.5` | `798.3 / 1101.9` | `+20.5 / +159.4` |
+| Latency p50 / p95 (ms)* | `777.7 / 942.5` | `798.3 / 1101.9` | `+20.5 / +159.4` |
 | Bridge win-rate vs incumbent | — | `44.42%` (`85W / 109L / 21T`) | `< 55%` → **`DISCARD`** |
+
+\* Incumbent latency (`777.7 / 942.5 ms`) was re-measured in the same Kaggle T4 session as `v1.2.0-unsloth`, so it differs slightly from the earlier `v1.1.0-unsloth-eval.json` run (`789.0 / 981.7 ms`).
 
 By tone: `formal` improved (`36W / 26L / 7T`), while `informal` (`27W / 43L / 5T`) and `teencode` (`22W / 40L / 9T`) regressed.
 
@@ -83,10 +85,10 @@ Selected before/after examples on targeted failure modes:
 
 | Turn (tone) | Targeted defect | `v1.1.0-unsloth` (before) | `v1.2.0-unsloth` (after) | Outcome |
 | --- | --- | --- | --- | --- |
-| `gc-0469` (teencode) | Missed soda question / weak teencode | Pivots to lẩu thái and skips answering the soda question directly. | Directly endorses bringing soda chanh muối using `mik`, `đc`. | Improved (`candidate` win) |
+| `gc-0469` (teencode) | False confirmation / off-topic pivot | Mentions soda but falsely claims it already bought it (`"phụ mua thêm soda chanh muối r"`) while pivoting to lẩu thái. | Directly endorses bringing soda chanh muối using `mik`, `đc` without claiming it was already bought. | Improved (`candidate` win) |
 | `gc-0643` (informal) | False confirmation | Claims `"Mình đã chuẩn bị sẵn đồ gọn nhẹ rồi"`. | Drops the false completion claim and reminds the group about the 16h00 prep deadline. | Improved (`candidate` win) |
 | `gc-1963` (informal) | False confirmation | Claims `"Mình đã kiểm tra lại dây kết nối..."`. | Still claims it checked the cable and bleeds a software bug phrase (`"trùng bản ghi khi tải lớn"`) into an office-printer prompt. | Regressed (`baseline` win) |
 | `gc-1337` (informal) | False confirmation | Notes QA updated the bug list and proposes 17h00 deploy. | Falsely claims QA confirmed auto-tests passed, then says deploy time is unclear. | Regressed (`baseline` win) |
 | `gc-1146` (informal) | Invented detail | Generic grounded comment about the vet clinic. | Invents a vet promotion and `"chiều thứ Tư"`. | Regressed (`baseline` win) |
 
-**Decision:** `DISCARD` — keep `v1.1.0-unsloth` as the promoted checkpoint and do not upload `v1.2.0-unsloth` to DVC. For `v1.3.0`, expand the targeted batch (or mix with full `v1.1.0` train) and lower the continue-training learning rate (e.g. `5e-5`) to prevent overfitting and cross-topic bleed.
+**Decision:** `DISCARD` — keep `v1.1.0-unsloth` as the promoted checkpoint and do not upload `v1.2.0-unsloth` to DVC. **Working hypothesis** (not yet verified by validation loss or ablation, and win/loss comes from the lexical heuristic): 3 epochs at `lr=2e-4` on a 42-turn batch may have overfit and introduced cross-topic phrase bleed. For `v1.3.0`, track validation loss on a large val set, expand the targeted batch (or mix with full `v1.1.0` train), and ablate learning rate / scratch vs. continue-training before locking hyperparameters.

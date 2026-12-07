@@ -447,3 +447,22 @@ def test_v120_grounding_snapshot_integrity() -> None:
         assert split_ids.isdisjoint(test_ids), f"{split_name} overlaps test IDs"
         assert split_prompts.isdisjoint(test_prompts), f"{split_name} overlaps test prompts"
     assert {rec["id"] for rec in splits["train"]}.isdisjoint({rec["id"] for rec in splits["val"]})
+
+
+def test_v120_train_gpu_params_and_discard_metadata_consistent() -> None:
+    params = load_params(_REPO_ROOT / "params.yaml")
+    gpu_v120 = params["train_gpu_v120"]
+    assert gpu_v120["replay_ratio"] == 1.0
+    assert gpu_v120["previous_checkpoint"] == "examples/vn-groupchat-mvp/models/v1.1.0-unsloth"
+
+    meta_path = _REPO_ROOT / "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-train-meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert meta["dataset_version"] == "1.2.0"
+    assert meta["code_version"] == "cfc6ddd"
+    assert meta["train_samples"] == 21
+    assert meta["replay_samples"] == 21
+    assert meta["total_effective_samples"] == 42
+    assert meta["replay_ratio"] == gpu_v120["replay_ratio"]
+    assert meta["promotion_decision"] == "DISCARD"
+    assert meta["train_loss"] > 0
+    assert meta["hardware"]["peak_vram_gb"] > 0
