@@ -121,19 +121,97 @@ def _sha_matches_manifest(manifest_path: Path, test_sha256: str) -> bool | None:
     return test_sha256 == expected_sha256.strip()
 
 
-def _canonical_frozen_test_source(test_sha256: str) -> str | None:
-    """Return the repo-relative manifest path if sha matches a committed frozen test split.
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
 
-    This is the source of truth for "is this the split the model was trained against?",
-    not a manifest copied to sit beside an arbitrary test file.
-    """
-    versions_root = Path(__file__).resolve().parents[2] / "examples/vn-groupchat-mvp/versions"
-    if not versions_root.is_dir():
+
+def _normalize_dataset_version(version: str) -> str:
+    text = version.strip()
+    if len(text) > 1 and text[0] in {"v", "V"} and text[1].isdigit():
+        return text[1:]
+    return text
+
+
+def _default_versions_root() -> Path | None:
+    from scripts.common.params import load_params
+
+    try:
+        raw = load_params().get("data", {}).get("versions_root")
+    except (OSError, ValueError):
         return None
-    for manifest_path in sorted(versions_root.glob("v*/manifest.json")):
-        if _sha_matches_manifest(manifest_path, test_sha256) is True:
-            return manifest_path.relative_to(versions_root.parents[2]).as_posix()
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    path = Path(raw.strip())
+    if not path.is_absolute():
+        path = _repo_root() / path
+    return path
+
+
+def _resolve_versions_root(versions_root: str | Path | None) -> Path | None:
+    if versions_root is None:
+        return _default_versions_root()
+    path = Path(versions_root)
+    if not path.is_absolute():
+        path = _repo_root() / path
+    return path
+
+
+def _lineage_dataset_version(checkpoint_dir: str | Path) -> str | None:
+    """Read dataset_version from a sibling or in-dir deploy_manifest.json, if present."""
+    ckpt = Path(checkpoint_dir)
+    candidates: list[Path] = []
+    if ckpt.is_file():
+        candidates.append(ckpt.parent / "deploy_manifest.json")
+    elif ckpt.is_dir():
+        candidates.append(ckpt / "deploy_manifest.json")
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        for obj in (
+            payload,
+            payload.get("evaluated_adapter_meta"),
+            payload.get("source_checkpoint_meta"),
+        ):
+            if not isinstance(obj, dict):
+                continue
+            value = obj.get("dataset_version")
+            if isinstance(value, str) and value.strip():
+                return _normalize_dataset_version(value)
     return None
+
+
+def _canonical_frozen_test_source(
+    test_sha256: str,
+    *,
+    dataset_version: str,
+    versions_root: str | Path | None = None,
+) -> str | None:
+    """Return the repo-relative manifest path if sha matches that version's committed test split.
+
+    Only ``versions/<v{dataset_version}>/manifest.json`` is consulted. A SHA that
+    belongs to a different committed version (for example evaluating a v1.1.0
+    model on v1.0.0/test.jsonl) is not verified, because that split may overlap
+    the model's train set.
+    """
+    version = _normalize_dataset_version(dataset_version)
+    if not version:
+        return None
+    root = _resolve_versions_root(versions_root)
+    if root is None or not root.is_dir():
+        return None
+    manifest_path = root / f"v{version}" / "manifest.json"
+    if _sha_matches_manifest(manifest_path, test_sha256) is not True:
+        return None
+    try:
+        return manifest_path.resolve().relative_to(_repo_root()).as_posix()
+    except ValueError:
+        return manifest_path.as_posix()
 
 
 def _verify_frozen_test(
@@ -142,14 +220,28 @@ def _verify_frozen_test(
     test_path: str | Path | None = None,
     *,
     infer_backend: str = "checkpoint",
+    dataset_version: str | None = None,
+    versions_root: str | Path | None = None,
 ) -> tuple[bool | None, str | None]:
     ckpt_path = Path(checkpoint_dir)
     meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
     if meta_path is None or not meta_path.exists():
         # Do not treat a manifest sitting next to the provided test path as proof.
-        # GGUF / served-model evals are checked against a committed version manifest.
+        # GGUF / served-model evals must match the committed test SHA of the
+        # model's own dataset version, not any committed split.
         if infer_backend in {"ollama", "llama-cli"}:
-            source = _canonical_frozen_test_source(test_sha256)
+            expected = (
+                _normalize_dataset_version(dataset_version)
+                if dataset_version is not None
+                else _lineage_dataset_version(checkpoint_dir)
+            )
+            if not expected:
+                return False, None
+            source = _canonical_frozen_test_source(
+                test_sha256,
+                dataset_version=expected,
+                versions_root=versions_root,
+            )
             if source is not None:
                 return True, source
             return False, None
@@ -471,6 +563,8 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         test_sha256,
         test_path=config.test_path,
         infer_backend=config.infer_backend,
+        dataset_version=config.dataset_version,
+        versions_root=config.versions_root,
     )
 
     candidate_model = load_eval_model(config)

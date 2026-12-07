@@ -992,20 +992,24 @@ def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pyt
 
 
 def test_gguf_eval_verifies_against_canonical_frozen_test_sha(tmp_path: Path) -> None:
-    """A GGUF eval is verified against a committed versions/*/manifest.json SHA, not a sibling file."""
+    """A GGUF eval is verified against that version's committed manifest SHA, not a sibling file."""
     import hashlib
 
     from scripts.evaluator.engine import _canonical_frozen_test_source, _verify_frozen_test
 
     real_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
     real_sha = hashlib.sha256(real_test.read_bytes()).hexdigest()
-    source = _canonical_frozen_test_source(real_sha)
+    source = _canonical_frozen_test_source(real_sha, dataset_version="1.1.0")
     assert source == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
 
     gguf = tmp_path / "model.gguf"
     gguf.write_text("stub", encoding="utf-8")
     verified, reported = _verify_frozen_test(
-        gguf, real_sha, test_path=real_test, infer_backend="ollama"
+        gguf,
+        real_sha,
+        test_path=real_test,
+        infer_backend="ollama",
+        dataset_version="1.1.0",
     )
     assert verified is True
     assert reported == source
@@ -1032,4 +1036,52 @@ def test_gguf_eval_verifies_against_canonical_frozen_test_sha(tmp_path: Path) ->
         ckpt, copied_sha, test_path=cloned / "test.jsonl", infer_backend="checkpoint"
     )
     assert verified is None
+    assert reported is None
+
+
+def test_gguf_eval_rejects_frozen_test_sha_from_another_version(tmp_path: Path) -> None:
+    """A v1.1.0 model must not verify against the committed v1.0.0 test SHA (leakage)."""
+    import hashlib
+
+    from scripts.evaluator.engine import _canonical_frozen_test_source, _verify_frozen_test
+
+    v10_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl"
+    v10_sha = hashlib.sha256(v10_test.read_bytes()).hexdigest()
+    v11_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
+    v11_sha = hashlib.sha256(v11_test.read_bytes()).hexdigest()
+    assert v10_sha != v11_sha
+
+    assert _canonical_frozen_test_source(v10_sha, dataset_version="1.1.0") is None
+    assert (
+        _canonical_frozen_test_source(v11_sha, dataset_version="1.1.0")
+        == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+    )
+
+    gguf = tmp_path / "deploy" / "model.gguf"
+    gguf.parent.mkdir()
+    gguf.write_text("stub", encoding="utf-8")
+    (gguf.parent / "deploy_manifest.json").write_text(
+        json.dumps({"evaluated_adapter_meta": {"dataset_version": "1.1.0"}}),
+        encoding="utf-8",
+    )
+
+    verified, reported = _verify_frozen_test(
+        gguf, v10_sha, test_path=v10_test, infer_backend="ollama"
+    )
+    assert verified is False
+    assert reported is None
+
+    verified, reported = _verify_frozen_test(
+        gguf, v11_sha, test_path=v11_test, infer_backend="ollama"
+    )
+    assert verified is True
+    assert reported == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+
+    # Without lineage or an explicit version, fail closed even on a real SHA.
+    bare = tmp_path / "bare.gguf"
+    bare.write_text("stub", encoding="utf-8")
+    verified, reported = _verify_frozen_test(
+        bare, v11_sha, test_path=v11_test, infer_backend="ollama"
+    )
+    assert verified is False
     assert reported is None

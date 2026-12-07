@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from scripts.deployer.models import DEFAULT_INFERENCE_SEED
+DEFAULT_INFERENCE_SEED = 42
 
 
 def _is_valid_number(value: Any) -> bool:
@@ -30,6 +30,8 @@ class EvalConfig:
     model_name: str | None = None
     gguf_path: str | None = None
     seed: int | None = DEFAULT_INFERENCE_SEED
+    dataset_version: str | None = None
+    versions_root: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.checkpoint_dir, str) or not self.checkpoint_dir.strip():
@@ -71,6 +73,14 @@ class EvalConfig:
             isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0
         ):
             raise ValueError(f"seed must be a non-negative integer or None, got {self.seed!r}")
+        if self.dataset_version is not None and (
+            not isinstance(self.dataset_version, str) or not self.dataset_version.strip()
+        ):
+            raise ValueError("dataset_version must be None or a non-empty string")
+        if self.versions_root is not None and (
+            not isinstance(self.versions_root, str) or not self.versions_root.strip()
+        ):
+            raise ValueError("versions_root must be None or a non-empty string")
 
 
 @dataclass(frozen=True)

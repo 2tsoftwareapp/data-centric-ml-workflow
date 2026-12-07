@@ -6,6 +6,7 @@ data:
   seed: 42
   threshold: 0.85
   version: "1.1.0"
+  versions_root: "examples/vn-groupchat-mvp/versions"
 
 train:
   # DVC `train` stage backend. Stays `baseline` so `dvc repro` and CI run on CPU;

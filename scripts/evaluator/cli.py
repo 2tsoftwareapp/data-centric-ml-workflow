@@ -7,9 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .engine import evaluate_checkpoint
-from scripts.deployer.models import DEFAULT_INFERENCE_SEED
-
-from .models import EvalConfig
+from .models import DEFAULT_INFERENCE_SEED, EvalConfig
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -104,6 +102,23 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Sampling seed for ollama and llama-cli (default: {DEFAULT_INFERENCE_SEED}).",
     )
     parser.add_argument(
+        "--dataset-version",
+        default=None,
+        help=(
+            "Dataset version whose committed frozen test SHA must match (e.g. 1.1.0). "
+            "For ollama/llama-cli, required unless deploy_manifest.json next to the "
+            "GGUF records dataset_version in lineage metadata."
+        ),
+    )
+    parser.add_argument(
+        "--versions-root",
+        default=None,
+        help=(
+            "Directory of committed version snapshots (default: data.versions_root "
+            "from params.yaml)."
+        ),
+    )
+    parser.add_argument(
         "--no-fail-on-discard",
         action="store_true",
         help=(
@@ -134,6 +149,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             model_name=args.model_name,
             gguf_path=args.gguf,
             seed=args.seed,
+            dataset_version=args.dataset_version,
+            versions_root=args.versions_root,
         )
         report = evaluate_checkpoint(config)
 
