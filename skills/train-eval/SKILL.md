@@ -195,7 +195,9 @@ Use `python3 -m scripts.kaggle_train` to run the full Unsloth train + frozen-tes
 
 ### 1. One-command local push, poll, and artifact download
 
-Requires `~/.kaggle/kaggle.json` (`chmod 600`) locally and `kaggle` CLI installed (`pip install kaggle`). Optional FPT S3 DVC credentials (`DVC_REMOTE_URL`, `DVC_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) must be configured as **Kaggle UserSecrets** on your Kaggle account — never committed to git.
+Requires `~/.kaggle/kaggle.json` (`chmod 600`) locally and `kaggle` CLI installed (`pip install kaggle`). Optional FPT S3 DVC credentials (`DVC_REMOTE_URL`, `DVC_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) must be configured as **Kaggle UserSecrets** on your Kaggle account — never committed to git. Note: for kernels pushed via `kaggle kernels push`, attach those UserSecrets to the kernel once in the Kaggle UI (Add-ons → Secrets) so batch runs can access them.
+
+Note: `scripts.kaggle_train` intentionally derives `output_dir` from `--run-id` (and omits `save_merged_dir` unless passed explicitly) so sweep/smoke runs never overwrite a promoted incumbent checkpoint. The kernel clones into `/tmp/dcmw-repo` and exports only `<run_id>-eval.json` and `<run_id>-train-meta.json` to `/kaggle/working/` (downloaded into `kaggle-output/<run_id>` by default; copy those two JSON files into `examples/vn-groupchat-mvp/eval/` before running `scripts.leaderboard record`).
 
 ```bash
 # Full run using params.yaml [train_gpu] + overrides:
@@ -204,8 +206,7 @@ python3 -m scripts.kaggle_train push \
   --params-section train_gpu \
   --data-dir examples/vn-groupchat-mvp/versions/v1.3.0 \
   --kaggle-username "$KAGGLE_USERNAME" \
-  --kernel-slug dcmw-train-eval \
-  --download-dir examples/vn-groupchat-mvp/eval
+  --kernel-slug dcmw-train-eval
 
 # Fast smoke run (1 epoch, 20 test turns; ~10-15 min on T4):
 python3 -m scripts.kaggle_train push \
@@ -213,8 +214,7 @@ python3 -m scripts.kaggle_train push \
   --params-section train_gpu \
   --epochs 1 --eval-subset 20 \
   --kaggle-username "$KAGGLE_USERNAME" \
-  --kernel-slug dcmw-train-eval-smoke \
-  --download-dir examples/vn-groupchat-mvp/eval
+  --kernel-slug dcmw-train-eval-smoke
 ```
 
 Or trigger via GitHub Actions **`Kaggle T4 Train & Eval`** (`workflow_dispatch` in `.github/workflows/kaggle-train.yml`, using repository secrets `KAGGLE_USERNAME` and `KAGGLE_KEY`; PR CI never blocks on Kaggle GPU).

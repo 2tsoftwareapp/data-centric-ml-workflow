@@ -10,6 +10,8 @@ from unittest.mock import patch
 import pytest
 
 from scripts.kaggle_train import (
+    _configure_and_pull_dvc,
+    _parse_kaggle_status,
     build_evaluator_command,
     build_parser,
     build_trainer_command,
@@ -43,6 +45,7 @@ def test_resolve_config_reads_params_yaml_and_applies_overrides() -> None:
     )
     cfg = resolve_config(args)
     assert cfg.run_id == "v1.2.0-smoke"
+    assert cfg.data_dir == "examples/vn-groupchat-mvp/versions/v1.2.0"
     assert cfg.epochs == 1
     assert cfg.learning_rate == 5e-5
     assert cfg.lora_r == 16
@@ -110,6 +113,8 @@ def test_package_kernel_emits_valid_metadata_and_python_without_secrets(
     entry_src = (out_dir / "kernel_entry.py").read_text(encoding="utf-8")
     ast.parse(entry_src)  # must be syntactically valid Python
     assert "deadbeef1234567890" in entry_src
+    assert 'Path("/tmp/dcmw-repo")' in entry_src
+    assert 'WORK / "repo"' not in entry_src
     assert "super-secret-kaggle-token-12345" not in entry_src
     assert "super-secret-fpt-s3-key-98765" not in entry_src
 
@@ -239,3 +244,84 @@ def test_cli_dry_run_exits_zero() -> None:
         ]
     )
     assert rc == 0
+
+
+def test_configure_and_pull_dvc_requires_remote_and_pulls_when_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dvc_file = tmp_path / "models" / "incumbent.dvc"
+    dvc_file.parent.mkdir(parents=True)
+    dvc_file.write_text("outs: []\n", encoding="utf-8")
+
+    parser = build_parser()
+    cfg = resolve_config(
+        parser.parse_args(
+            [
+                "run",
+                "--run-id",
+                "v1.3.0",
+                "--dvc-target",
+                "models/incumbent.dvc",
+            ]
+        )
+    )
+
+    monkeypatch.delenv("DVC_REMOTE_URL", raising=False)
+    with patch("scripts.kaggle_train.shutil.which", return_value="/usr/local/bin/dvc"):
+        with pytest.raises(RuntimeError, match="DVC_REMOTE_URL"):
+            _configure_and_pull_dvc(cfg, cwd=tmp_path)
+
+    monkeypatch.setenv("DVC_REMOTE_URL", "s3://bucket/dvc")
+    monkeypatch.setenv("DVC_S3_ENDPOINT_URL", "https://s3-han02.fptcloud.com")
+    ran: list[list[str]] = []
+    with (
+        patch("scripts.kaggle_train.shutil.which", return_value="/usr/local/bin/dvc"),
+        patch("scripts.kaggle_train.subprocess.run", side_effect=lambda cmd, **kw: ran.append(cmd)),
+    ):
+        _configure_and_pull_dvc(cfg, cwd=tmp_path)
+    assert any("remote" in c and "s3://bucket/dvc" in c for c in ran)
+    assert any("endpointurl" in c for c in ran)
+    assert any(c[-2:] == ["pull", "models/incumbent.dvc"] for c in ran)
+
+
+def test_parse_kaggle_status_and_error_or_unknown_failure(tmp_path: Path) -> None:
+    assert _parse_kaggle_status('truongdq/k has status "KernelWorkerStatus.COMPLETE"') == "complete"
+    assert _parse_kaggle_status('Kernel has status "running"') == "running"
+    assert _parse_kaggle_status("No error occurred, status: queued") == "queued"
+    assert _parse_kaggle_status("random unrelated output mentioning error") == "unknown"
+
+    parser = build_parser()
+    cfg = resolve_config(
+        parser.parse_args(
+            [
+                "push",
+                "--run-id",
+                "v1.1.0-err",
+                "--kaggle-username",
+                "truongdq",
+                "--kernel-slug",
+                "dcmw-train-eval",
+            ]
+        )
+    )
+
+    def fake_unknown(cmd: list[str], **kwargs):  # type: ignore[no-untyped-def]
+        if cmd[1:3] == ["kernels", "push"]:
+            return SimpleNamespace(stdout="Pushed", stderr="")
+        return SimpleNamespace(stdout="garbled output", stderr="")
+
+    with (
+        patch("scripts.kaggle_train.shutil.which", return_value="/usr/local/bin/kaggle"),
+        patch("scripts.kaggle_train.subprocess.run", side_effect=fake_unknown),
+        patch("scripts.kaggle_train.time.sleep", return_value=None),
+    ):
+        with pytest.raises(RuntimeError, match="unparseable status 3 times"):
+            push_and_collect(
+                cfg,
+                kaggle_username="truongdq",
+                kernel_slug="dcmw-train-eval",
+                build_dir=tmp_path / "b_unk",
+                download_dir=tmp_path / "o_unk",
+                repo_sha="abc1234",
+                poll_interval_sec=0,
+            )

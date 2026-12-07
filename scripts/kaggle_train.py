@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -124,8 +125,10 @@ def resolve_config(args: argparse.Namespace) -> KaggleTrainConfig:
     run_id: str = args.run_id
     data_dir = args.data_dir or cfg.get("data_dir") or DEFAULT_DATA_DIR
     val_path = args.val_path if args.val_path is not None else cfg.get("val_path")
+    # Intentionally derive output_dir from run_id (ignoring params.yaml output_dir/save_merged_dir)
+    # so sweep/smoke runs never overwrite a promoted incumbent checkpoint.
     output_dir = args.output_dir or f"examples/vn-groupchat-mvp/models/{run_id}"
-    save_merged_dir = args.save_merged_dir if args.save_merged_dir is not None else None
+    save_merged_dir = args.save_merged_dir
     previous_checkpoint = (
         args.previous_checkpoint
         if args.previous_checkpoint is not None
@@ -188,7 +191,11 @@ def resolve_config(args: argparse.Namespace) -> KaggleTrainConfig:
             else cfg.get("replay_ratio", 0.1)
         ),
         seed=int(args.seed if args.seed is not None else cfg.get("seed", 42)),
-        min_val_samples=int(args.min_val_samples),
+        min_val_samples=int(
+            args.min_val_samples
+            if args.min_val_samples is not None
+            else cfg.get("min_val_samples", 50)
+        ),
         strict_val=bool(args.strict_val),
         eval_output=str(eval_output),
         train_meta_output=str(train_meta_output),
@@ -297,13 +304,18 @@ def _configure_and_pull_dvc(cfg: KaggleTrainConfig, *, cwd: Path) -> None:
 
     remote_url = os.environ.get("DVC_REMOTE_URL", "").strip()
     endpoint_url = os.environ.get("DVC_S3_ENDPOINT_URL", "").strip()
-    if remote_url:
-        _run_cmd([dvc_exe, "remote", "add", "-d", "-f", "--local", "kaggle_s3", remote_url], cwd=cwd)
-        if endpoint_url:
-            _run_cmd(
-                [dvc_exe, "remote", "modify", "--local", "kaggle_s3", "endpointurl", endpoint_url],
-                cwd=cwd,
-            )
+    if not remote_url:
+        raise RuntimeError(
+            f"DVC targets {existing_targets} require DVC_REMOTE_URL to pull from shared storage. "
+            "Attach Kaggle UserSecret DVC_REMOTE_URL (plus DVC_S3_ENDPOINT_URL / AWS_ACCESS_KEY_ID / "
+            "AWS_SECRET_ACCESS_KEY) or pass --skip-dvc-pull when targets are already local."
+        )
+    _run_cmd([dvc_exe, "remote", "add", "-d", "-f", "--local", "kaggle_s3", remote_url], cwd=cwd)
+    if endpoint_url:
+        _run_cmd(
+            [dvc_exe, "remote", "modify", "--local", "kaggle_s3", "endpointurl", endpoint_url],
+            cwd=cwd,
+        )
 
     _run_cmd([dvc_exe, "pull", *existing_targets], cwd=cwd)
 
@@ -516,7 +528,7 @@ os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 REPO_URL = {repo_url!r}
 REPO_SHA = {repo_sha!r}
 WORK = Path("/kaggle/working")
-REPO = WORK / "repo"
+REPO = Path("/tmp/dcmw-repo")
 RUN_ARGS = {run_args!r}
 EVAL_REL = {cfg.eval_output!r}
 META_REL = {cfg.train_meta_output!r}
@@ -570,19 +582,22 @@ def main() -> None:
     ensure_deps()
 
     shutil.rmtree(REPO, ignore_errors=True)
-    sh(["git", "clone", "-q", REPO_URL, str(REPO)])
-    sh(["git", "-C", str(REPO), "checkout", "-q", REPO_SHA])
-    sh(["git", "-C", str(REPO), "rev-parse", "HEAD"])
+    try:
+        sh(["git", "clone", "-q", REPO_URL, str(REPO)])
+        sh(["git", "-C", str(REPO), "checkout", "-q", REPO_SHA])
+        sh(["git", "-C", str(REPO), "rev-parse", "HEAD"])
 
-    cmd = [sys.executable, "-m", "scripts.kaggle_train", *RUN_ARGS]
-    sh(cmd, cwd=REPO)
+        cmd = [sys.executable, "-m", "scripts.kaggle_train", *RUN_ARGS]
+        sh(cmd, cwd=REPO)
 
-    for rel, out_name in ((EVAL_REL, EVAL_OUT_NAME), (META_REL, META_OUT_NAME)):
-        src = REPO / rel
-        if src.exists():
-            dst = WORK / out_name
-            shutil.copy2(src, dst)
-            print(f"[kaggle_entry] Exported {{dst}}", flush=True)
+        for rel, out_name in ((EVAL_REL, EVAL_OUT_NAME), (META_REL, META_OUT_NAME)):
+            src = REPO / rel
+            if src.exists():
+                dst = WORK / out_name
+                shutil.copy2(src, dst)
+                print(f"[kaggle_entry] Exported {{dst}}", flush=True)
+    finally:
+        shutil.rmtree(REPO, ignore_errors=True)
 
 
 if __name__ == "__main__":
@@ -638,11 +653,26 @@ def package_kernel(
     return build_dir
 
 
+_STATUS_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"KernelWorkerStatus\.([A-Za-z_]+)"),
+    re.compile(r'\bstatus\s*[:=]\s*["\']?([A-Za-z_]+)["\']?', re.IGNORECASE),
+    re.compile(r'\bhas status\s+["\']([A-Za-z_]+)["\']', re.IGNORECASE),
+)
+
+
 def _parse_kaggle_status(output: str) -> str:
-    lowered = output.lower()
-    for state in ("complete", "error", "cancel", "running", "queued"):
-        if state in lowered:
-            return state
+    for pattern in _STATUS_PATTERNS:
+        match = pattern.search(output)
+        if match:
+            token = match.group(1).lower()
+            if token in {"complete", "completed"}:
+                return "complete"
+            if token in {"error", "failed"}:
+                return "error"
+            if token.startswith("cancel"):
+                return "cancel"
+            if token in {"running", "queued"}:
+                return token
     return "unknown"
 
 
@@ -694,6 +724,7 @@ def push_and_collect(
 
     started = time.monotonic()
     queued_since: float | None = None
+    consecutive_unknown = 0
     last_state = "unknown"
 
     while True:
@@ -712,6 +743,14 @@ def push_and_collect(
             break
         if last_state in {"error", "cancel"}:
             raise RuntimeError(f"Kaggle kernel {full_slug} ended with status={last_state}: {raw_status}")
+        if last_state == "unknown":
+            consecutive_unknown += 1
+            if consecutive_unknown >= 3:
+                raise RuntimeError(
+                    f"Kaggle kernel {full_slug} returned unparseable status 3 times in a row: {raw_status}"
+                )
+        else:
+            consecutive_unknown = 0
 
         if last_state == "queued":
             if queued_since is None:
@@ -783,7 +822,7 @@ def _add_common_run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--max-seq-length", type=int, default=None, help="Override max sequence length.")
     parser.add_argument("--replay-ratio", type=float, default=None, help="Override replay ratio.")
     parser.add_argument("--seed", type=int, default=None, help="Override random seed.")
-    parser.add_argument("--min-val-samples", type=int, default=50, help="Min val samples warning threshold.")
+    parser.add_argument("--min-val-samples", type=int, default=None, help="Min val samples warning threshold.")
     parser.add_argument("--strict-val", action="store_true", help="Fail if val samples < min-val-samples.")
     parser.add_argument("--eval-output", default=None, help="Path to write eval report JSON.")
     parser.add_argument("--train-meta-output", default=None, help="Path to write wrapped train-meta JSON.")
@@ -832,8 +871,8 @@ def build_parser() -> argparse.ArgumentParser:
     push_p.add_argument("--build-dir", default=None, help="Directory for packaged kernel files.")
     push_p.add_argument(
         "--download-dir",
-        default="examples/vn-groupchat-mvp/eval",
-        help="Directory to download Kaggle kernel output artifacts into.",
+        default=None,
+        help="Directory to download Kaggle kernel output artifacts into (default: kaggle-output/<run_id>).",
     )
     push_p.add_argument("--repo-url", default=DEFAULT_REPO_URL, help="Git repository URL.")
     push_p.add_argument("--repo-sha", default=None, help="Git commit SHA to pin (default: HEAD).")
@@ -876,12 +915,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Packaged Kaggle kernel in {out}")
             return 0
 
+        download_dir = Path(args.download_dir) if args.download_dir else (Path("kaggle-output") / cfg.run_id)
         result = push_and_collect(
             cfg,
             kaggle_username=username,
             kernel_slug=args.kernel_slug,
             build_dir=build_dir,
-            download_dir=Path(args.download_dir),
+            download_dir=download_dir,
             repo_url=args.repo_url,
             repo_sha=args.repo_sha,
             dataset_sources=args.dataset_source,

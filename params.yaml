@@ -26,6 +26,7 @@ train:
 train_gpu:
   backend: unsloth
   base_model: Qwen/Qwen2.5-1.5B-Instruct
+  data_dir: examples/vn-groupchat-mvp/versions/v1.1.0
   epochs: 3
   learning_rate: 0.0002
   lora_r: 16
@@ -45,6 +46,7 @@ train_gpu:
 train_gpu_v120:
   backend: unsloth
   base_model: Qwen/Qwen2.5-1.5B-Instruct
+  data_dir: examples/vn-groupchat-mvp/versions/v1.2.0
   epochs: 3
   learning_rate: 0.0002
   lora_r: 16
