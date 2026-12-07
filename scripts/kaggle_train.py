@@ -102,9 +102,12 @@ def _repo_root() -> Path:
 
 
 def _normalize_git_https_url(url: str) -> str:
-    """Convert common SSH Git URLs (e.g. git@github.com:owner/repo.git) to HTTPS for Kaggle."""
+    """Convert common SSH Git URLs (git@host:path or ssh://git@host/path) to HTTPS for Kaggle."""
     text = url.strip()
-    ssh_match = re.match(r"^git@([^:]+):(.+)$", text)
+    scp_match = re.match(r"^git@([^:]+):(.+)$", text)
+    if scp_match:
+        return f"https://{scp_match.group(1)}/{scp_match.group(2)}"
+    ssh_match = re.match(r"^ssh://(?:[^@]+@)?([^/]+)/(.+)$", text)
     if ssh_match:
         return f"https://{ssh_match.group(1)}/{ssh_match.group(2)}"
     return text
@@ -621,14 +624,18 @@ def sh(cmd: list[str] | str, **kw) -> None:
 
 def _git_clone_project(url: str, dest: Path) -> None:
     token = os.environ.get("GITHUB_TOKEN", "").strip()
-    cmd = ["git"]
+    env = dict(os.environ)
     if token and url.startswith("https://"):
         basic = base64.b64encode(f"x-access-token:{{token}}".encode("utf-8")).decode("ascii")
-        cmd.extend(["-c", f"http.extraHeader=Authorization: Basic {{basic}}"])
-    cmd.extend(["clone", "-q", url, str(dest)])
-    # Never print cmd because http.extraHeader may contain GITHUB_TOKEN.
+        env["GIT_CONFIG_COUNT"] = "1"
+        env["GIT_CONFIG_KEY_0"] = "http.extraHeader"
+        env["GIT_CONFIG_VALUE_0"] = f"Authorization: Basic {{basic}}"
+    cmd = ["git", "clone", "-q", url, str(dest)]
     print(f"+ git clone -q {{url}} {{dest}}", flush=True)
-    subprocess.run(cmd, check=True)
+    try:
+        subprocess.run(cmd, check=True, env=env)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"git clone {{url}} failed (exit {{exc.returncode}})") from None
 
 
 def load_kaggle_secrets() -> None:
@@ -734,8 +741,8 @@ def package_kernel(
     full_slug = kernel_slug if "/" in kernel_slug else f"{kaggle_username}/{kernel_slug}"
     short_slug = full_slug.split("/", 1)[1]
     proj_url = _normalize_git_https_url(repo_url) if repo_url else (_git_origin_url(_repo_root()) or "")
-    fw_url_norm = _normalize_git_https_url(framework_repo_url).rstrip("/").removesuffix(".git")
-    proj_url_norm = proj_url.rstrip("/").removesuffix(".git")
+    fw_url_norm = _normalize_git_https_url(framework_repo_url).rstrip("/").removesuffix(".git").lower()
+    proj_url_norm = proj_url.rstrip("/").removesuffix(".git").lower()
     if not proj_url or (proj_url_norm == fw_url_norm and not (_repo_root() / cfg.data_dir / "train.jsonl").is_file()):
         raise ValueError(
             "Project repo URL resolves to the framework repository (which contains no dataset). "

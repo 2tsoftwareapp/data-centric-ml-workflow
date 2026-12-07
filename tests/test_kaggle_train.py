@@ -311,6 +311,10 @@ def test_resolve_framework_sha_from_direct_url_and_ssh_url_normalization(
         == "https://github.com/2tsoftwareapp/vitext.git"
     )
     assert (
+        _normalize_git_https_url("ssh://git@github.com/2tsoftwareapp/vitext.git")
+        == "https://github.com/2tsoftwareapp/vitext.git"
+    )
+    assert (
         _normalize_git_https_url("https://github.com/2tsoftwareapp/vitext.git")
         == "https://github.com/2tsoftwareapp/vitext.git"
     )
@@ -388,6 +392,68 @@ def test_eval_subset_slices_after_dvc_pull(tmp_path: Path) -> None:
 
     assert events == ["dvc_pull", "scripts.trainer", "scripts.evaluator"]
     assert res["promotion_decision"] == "DISCARD"
+
+
+def test_kernel_entry_clone_redacts_token_on_error_and_rejects_case_insensitive_framework_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import base64
+
+    parser = build_parser()
+    cfg = resolve_config(
+        parser.parse_args(
+            [
+                "package",
+                "--run-id",
+                "v1.3.0-sec",
+                "--kaggle-username",
+                "truongdq",
+                "--kernel-slug",
+                "dcmw-train-eval",
+            ]
+        )
+    )
+
+    with pytest.raises(ValueError, match="framework repository"):
+        package_kernel(
+            cfg,
+            kaggle_username="truongdq",
+            kernel_slug="dcmw-train-eval",
+            build_dir=tmp_path / "bad_pkg",
+            repo_url="https://github.com/2tsoftwareapp/Data-Centric-ML-Workflow",
+            repo_sha="abc1234",
+            framework_sha="fw1234",
+        )
+
+    out_dir = package_kernel(
+        cfg,
+        kaggle_username="truongdq",
+        kernel_slug="dcmw-train-eval",
+        build_dir=tmp_path / "sec_pkg",
+        repo_url="ssh://git@github.com/2tsoftwareapp/vitext.git",
+        repo_sha="abc1234",
+        framework_sha="fw1234",
+    )
+    entry_src = (out_dir / "kernel_entry.py").read_text(encoding="utf-8")
+    ns: dict[str, object] = {}
+    exec(compile(entry_src, str(out_dir / "kernel_entry.py"), "exec"), ns)
+
+    token = "ghp_very_secret_clone_token_12345"
+    basic = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+    monkeypatch.setenv("GITHUB_TOKEN", token)
+
+    def failing_run(cmd, check=False, env=None, **kw):  # type: ignore[no-untyped-def]
+        assert token not in " ".join(cmd)
+        assert basic not in " ".join(cmd)
+        assert env is not None and env.get("GIT_CONFIG_KEY_0") == "http.extraHeader"
+        raise subprocess.CalledProcessError(128, cmd)
+
+    with patch.object(ns["subprocess"], "run", side_effect=failing_run):
+        with pytest.raises(RuntimeError, match="git clone .* failed") as exc_info:
+            ns["_git_clone_project"]("https://github.com/2tsoftwareapp/vitext.git", tmp_path / "dst")
+    err_msg = str(exc_info.value)
+    assert token not in err_msg
+    assert basic not in err_msg
 
 
 def test_configure_and_pull_dvc_requires_remote_and_pulls_when_set(
