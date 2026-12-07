@@ -57,3 +57,4 @@ At the end of a turn, report:
 - What was run and verified (measured metrics)
 - Promotion decision (`KEEP` / `DISCARD` / `N/A`)
 - Next recommended action or blocker
+- Updated run registry (`examples/<project>/eval/runs.jsonl` and `examples/<project>/eval/LEADERBOARD.md` via `python3 -m scripts.leaderboard record`) for every train+eval PR, including `DISCARD` runs

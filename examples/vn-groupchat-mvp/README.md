@@ -151,7 +151,13 @@ Frozen-test evaluation of the `Q4_K_M` GGUF itself, via Ollama `/api/chat` (seed
 | GGUF `Q4_K_M` on CPU Ollama | **0.9101** | 0.3858 | 0 / 0 / 0 | 71.63% (143W / 50L / 22T) | 1653 ms (1 warm-up excluded; was 1782 ms cold) |
 | TF-IDF baseline | 0.8632 | 0.3236 | 0 / 0 / 0.0372 | — | ~2 ms |
 
-The evaluator records `promotion: DISCARD` for the GGUF solely because `latency_p95_ms` (1653 ms) >= 1500 ms. Quality (0.9101 >= 0.65), guardrails, and win-rate (71.63% >= 55%) all pass. How to re-run:
+The evaluator records `promotion: DISCARD` for the GGUF solely because `latency_p95_ms` (1653 ms) >= 1500 ms. Quality (0.9101 >= 0.65), guardrails, and win-rate (71.63% >= 55%) all pass.
+
+## Run leaderboard
+
+All published and discarded train+eval runs are tracked in [eval/LEADERBOARD.md](eval/LEADERBOARD.md) (generated from [eval/runs.jsonl](eval/runs.jsonl) via `python3 -m scripts.leaderboard record`). Every training PR must add a row (including `DISCARD` runs, without pushing discarded weights to DVC).
+
+How to re-run:
 
 ```bash
 python3 -m scripts.evaluator \

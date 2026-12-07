@@ -133,6 +133,7 @@ Before promoting a checkpoint, sort frozen rows by ID within each tone and selec
 ## Output
 - Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`)
 - Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `frozen_test_source`, `metrics`, optional `bridge`, and `promotion` decision)
+- Run leaderboard entry in `examples/<project>/eval/runs.jsonl` and `examples/<project>/eval/LEADERBOARD.md` updated via `python3 -m scripts.leaderboard record` (mandatory for every training PR, including `DISCARD` runs; never push `DISCARD` weights to DVC)
 
 ## Continue-training the curated v1.2.0 batch
 
