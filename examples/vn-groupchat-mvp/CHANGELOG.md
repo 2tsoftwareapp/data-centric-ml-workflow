@@ -33,3 +33,4 @@
   - `val`: formal=69, informal=76, teencode=71
   - `test`: formal=69, informal=75, teencode=71
 - **Promotion (`v1.1.0-baseline`)**: `DISCARD` (`eval/v1.1.0-eval.json`: `mean_quality=0.8632`, `dup_rate=0.0372 > 0.0300`)
+- **Promotion (`v1.1.0-unsloth`)**: `KEEP` (`eval/v1.1.0-unsloth-eval.json`: Qwen2.5-1.5B-Instruct QLoRA on Kaggle Tesla T4, `epochs=3`, `lora_r=16`, `lr=2e-4`, `seed=42`, `421.0s`, peak VRAM `5.49 GB`; `mean_quality=0.8985` vs `0.8632`, `mean_token_f1=0.3961` vs `0.3236`, `dup_rate=0.0000`, `latency_p50=762.0ms`, `latency_p95=950.2ms`, pairwise bridge win-rate `74.19%` (`149W / 45L / 21T`) >= `55%`)

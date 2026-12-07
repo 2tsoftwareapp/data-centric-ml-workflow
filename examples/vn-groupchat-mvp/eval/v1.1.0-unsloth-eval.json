@@ -1,0 +1,55 @@
+{
+  "checkpoint_dir": "examples/vn-groupchat-mvp/models/v1.1.0-unsloth",
+  "test_path": "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl",
+  "test_sha256": "95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a",
+  "frozen_test_verified": true,
+  "metrics": {
+    "num_samples": 215,
+    "mean_quality_score": 0.8985,
+    "mean_token_f1": 0.3961,
+    "dimension_means": {
+      "relevance": 0.7979,
+      "completeness": 1.0,
+      "uniqueness": 0.8464,
+      "style": 1.0
+    },
+    "empty_rate": 0.0,
+    "off_topic_rate": 0.0,
+    "dup_rate": 0.0,
+    "latency_p50_ms": 762.0357,
+    "latency_p95_ms": 950.1734
+  },
+  "bridge": {
+    "baseline_checkpoint_dir": "examples/vn-groupchat-mvp/models/v1.1.0-baseline",
+    "baseline_metrics": {
+      "num_samples": 215,
+      "mean_quality_score": 0.8632,
+      "mean_token_f1": 0.3236,
+      "dimension_means": {
+        "relevance": 0.7463,
+        "completeness": 1.0,
+        "uniqueness": 0.7597,
+        "style": 1.0
+      },
+      "empty_rate": 0.0,
+      "off_topic_rate": 0.0,
+      "dup_rate": 0.0372,
+      "latency_p50_ms": 4.6205,
+      "latency_p95_ms": 5.5679
+    },
+    "candidate_wins": 149,
+    "baseline_wins": 45,
+    "ties": 21,
+    "candidate_win_rate": 0.7419,
+    "baseline_win_rate": 0.2581,
+    "tie_rate": 0.0977,
+    "quality_delta": 0.0354,
+    "token_f1_delta": 0.0725
+  },
+  "promotion": {
+    "decision": "KEEP",
+    "reasons": [
+      "Passed latency (950.17ms < 1500.00ms), guardrails, quality floor (0.8985 >= 0.6500), and bridge win-rate (0.7419 >= 0.5500)"
+    ]
+  }
+}

@@ -812,3 +812,103 @@ def test_save_merged_dir_validation_and_requirements_train(tmp_path: Path) -> No
         "bitsandbytes",
         "unsloth",
     }
+
+
+@pytest.mark.parametrize(
+    ("bf16_supported", "expected_fp16", "expected_bf16"),
+    [
+        (False, True, False),  # Turing / Tesla T4
+        (True, False, True),   # Ampere+ (L4 / A100)
+    ],
+)
+def test_train_unsloth_selects_precision_and_imports_unsloth_first(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bf16_supported: bool,
+    expected_fp16: bool,
+    expected_bf16: bool,
+) -> None:
+    import sys
+    import types
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+    out_dir = tmp_path / "unsloth_out"
+
+    captured_sft_kwargs: dict[str, object] = {}
+
+    class FakeModel:
+        def save_pretrained(self, path: str) -> None:
+            Path(path).mkdir(parents=True, exist_ok=True)
+            (Path(path) / "adapter_config.json").write_text("{}", encoding="utf-8")
+
+    class FakeTokenizer:
+        def apply_chat_template(
+            self, messages: list[dict[str, str]], tokenize: bool = False, add_generation_prompt: bool = False
+        ) -> str:
+            return " ".join(m["content"] for m in messages)
+
+        def save_pretrained(self, path: str) -> None:
+            Path(path).mkdir(parents=True, exist_ok=True)
+            (Path(path) / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+
+    class FakeFastLanguageModel:
+        @staticmethod
+        def from_pretrained(**_kwargs: object) -> tuple[FakeModel, FakeTokenizer]:
+            return FakeModel(), FakeTokenizer()
+
+        @staticmethod
+        def get_peft_model(model: FakeModel, **_kwargs: object) -> FakeModel:
+            return model
+
+    class FakeDataset:
+        @staticmethod
+        def from_list(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+            return rows
+
+    class FakeSFTConfig:
+        def __init__(self, **kwargs: object) -> None:
+            captured_sft_kwargs.update(kwargs)
+
+    class FakeSFTTrainer:
+        def __init__(self, **_kwargs: object) -> None:
+            pass
+
+        def train(self) -> None:
+            pass
+
+    fake_unsloth = types.SimpleNamespace(
+        FastLanguageModel=FakeFastLanguageModel,
+        is_bfloat16_supported=lambda: bf16_supported,
+    )
+    fake_datasets = types.SimpleNamespace(Dataset=FakeDataset)
+    fake_trl = types.SimpleNamespace(SFTConfig=FakeSFTConfig, SFTTrainer=FakeSFTTrainer)
+    fake_peft = types.SimpleNamespace()
+
+    monkeypatch.setitem(sys.modules, "unsloth", fake_unsloth)
+    monkeypatch.setitem(sys.modules, "datasets", fake_datasets)
+    monkeypatch.setitem(sys.modules, "trl", fake_trl)
+    monkeypatch.setitem(sys.modules, "peft", fake_peft)
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: object() if name in {"unsloth", "trl", "peft", "datasets"} else None)
+
+    train_model(
+        TrainConfig(
+            data_dir=str(data_dir),
+            output_dir=str(out_dir),
+            backend="unsloth",
+            epochs=1,
+        )
+    )
+
+    assert captured_sft_kwargs["fp16"] is expected_fp16
+    assert captured_sft_kwargs["bf16"] is expected_bf16
+    assert captured_sft_kwargs["max_length"] == 512
+
+    # Static check: unsloth must be imported before datasets/trl inside _train_unsloth.
+    backends_src = (
+        Path(__file__).resolve().parents[1] / "scripts" / "trainer" / "backends.py"
+    ).read_text(encoding="utf-8")
+    unsloth_pos = backends_src.index("from unsloth import FastLanguageModel")
+    trl_pos = backends_src.index("from trl import SFTConfig")
+    assert unsloth_pos < trl_pos

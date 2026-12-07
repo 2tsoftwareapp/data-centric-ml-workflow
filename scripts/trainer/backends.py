@@ -503,9 +503,9 @@ def _train_unsloth(
             "Install them with: pip install -r requirements-train.txt"
         )
 
+    from unsloth import FastLanguageModel, is_bfloat16_supported  # type: ignore[import-not-found]
     from datasets import Dataset  # type: ignore[import-not-found]
     from trl import SFTConfig, SFTTrainer  # type: ignore[import-not-found]
-    from unsloth import FastLanguageModel  # type: ignore[import-not-found]
 
     selected_replay = _select_replay_records(
         train_records=train_records,
@@ -557,6 +557,7 @@ def _train_unsloth(
     out_path = Path(config.output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
+    use_bf16 = bool(is_bfloat16_supported())
     sft_args = SFTConfig(
         output_dir=str(out_path),
         num_train_epochs=config.epochs,
@@ -567,6 +568,8 @@ def _train_unsloth(
         per_device_train_batch_size=2,
         gradient_accumulation_steps=4,
         logging_steps=10,
+        fp16=not use_bf16,
+        bf16=use_bf16,
         save_strategy="no",
         report_to="none",
     )
