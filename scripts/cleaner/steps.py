@@ -8,16 +8,39 @@ from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD, shingles, tokenize
 # Strip C0 control chars (except standard whitespace) and invisible zero-width chars.
 _CONTROL_AND_ZERO_WIDTH_RE = re.compile(r"[\x00-\x08\x0e-\x1f\x7f\u00ad\u200b-\u200d\u2060\ufeff]")
 _WHITESPACE_RE = re.compile(r"\s+")
-_NUM_TIME_RE = re.compile(r"\b\d+[hHgG:]?\d*\b")
-_PROPER_ENTITY_RE = re.compile(r"(?<!^)\b[A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+)*\b")
+_NUM_TIME_RE = re.compile(r"^\d+(?:[hHgG:.,/-]\d*)*$")
+_SENTENCE_END_RE = re.compile(r"[.!?…]+$")
 
 
 def reply_skeleton(text: str) -> str:
-    """Collapse numeric/time tokens and mid-sentence proper nouns to detect slot-swapped template clones."""
-    masked = _NUM_TIME_RE.sub("<slot>", text.strip())
-    masked = _PROPER_ENTITY_RE.sub("<slot>", masked)
-    masked = re.sub(r"<slot>(?:\s+<slot>)+", "<slot>", masked)
-    return _WHITESPACE_RE.sub(" ", masked.lower()).strip()
+    """Collapse numeric/time tokens and mid-sentence capitalized entities to detect slot-swapped template clones."""
+    tokens = _WHITESPACE_RE.split(text.strip())
+    out: list[str] = []
+    at_sentence_start = True
+
+    for raw_tok in tokens:
+        if not raw_tok:
+            continue
+        # Separate leading/trailing punctuation while preserving inner dots (e.g. TP.HCM, 19h00).
+        lead_match = re.match(r"^([^\w]*)(.*?)([^\w]*)$", raw_tok)
+        assert lead_match is not None
+        lead, core, trail = lead_match.groups()
+
+        if core and _NUM_TIME_RE.match(core):
+            mapped = f"{lead}<slot>{trail}"
+        elif core and not at_sentence_start and core[0].isupper():
+            mapped = f"{lead}<slot>{trail}"
+        else:
+            mapped = raw_tok.lower()
+
+        if mapped == "<slot>" and out and out[-1] == "<slot>":
+            pass
+        else:
+            out.append(mapped)
+
+        at_sentence_start = bool(_SENTENCE_END_RE.search(trail or raw_tok))
+
+    return " ".join(out)
 
 # Order matters: labeled id_number runs before phone so `STK 0912345678` masks as `[ID]` not `[PHONE]`.
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (

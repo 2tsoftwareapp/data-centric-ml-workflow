@@ -94,6 +94,7 @@ class ProcessingReport:
             "exact_duplicates_removed": self.exact_duplicates_removed,
             "near_duplicates_removed": self.near_duplicates_removed,
         }
+        # Omit template_duplicates_removed when 0 so locked v1.1.0 processing_report.json stays byte-identical.
         if self.template_duplicates_removed:
             payload["template_duplicates_removed"] = self.template_duplicates_removed
         return payload

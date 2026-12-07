@@ -428,6 +428,12 @@ def test_dedup_skeleton_drops_slot_swapped_template_clones() -> None:
     assert reply_skeleton(r1) == reply_skeleton(r2)
     assert reply_skeleton(r1) != reply_skeleton(r3)
 
+    # Negative cases: lowercase Vietnamese words with diacritics and sentence-initial words must NOT be masked.
+    assert reply_skeleton("Chiều nay ổn không anh em") != reply_skeleton("Chiều nay đẹp không anh em")
+    assert reply_skeleton("Mình đi ăn trưa nhé") == "mình đi ăn trưa nhé"
+    assert reply_skeleton("Ok. Mình chốt vậy nhé") != reply_skeleton("Ok. Bạn chốt vậy nhé")
+    assert "<slot>" in reply_skeleton("Nhóm ôn IELTS ở TP.HCM tối nay nha")
+
     records = [
         {"id": "t1", "context": "Nhóm hẹn ăn tối.", "question": "Mấy giờ?", "reply": r1, "tone": "informal"},
         {"id": "t2", "context": "Nhóm hẹn ăn tối.", "question": "Ở đâu?", "reply": r2, "tone": "informal"},
