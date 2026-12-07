@@ -49,14 +49,20 @@ def standalone_output_paths(repo_root: Path, dvc_files: list[str] | None = None)
     import yaml
 
     if dvc_files is None:
-        listed = subprocess.run(
+        proc = subprocess.run(
             ["git", "ls-files", "-z", "--", "*.dvc"],
             cwd=repo_root,
             capture_output=True,
             text=True,
-            check=True,
-        ).stdout
-        dvc_files = [name for name in listed.split("\0") if name]
+            check=False,
+        )
+        if proc.returncode != 0:
+            print(
+                f"Warning: `git ls-files` failed ({proc.stderr.strip()}); "
+                "standalone .dvc outputs are not exempted.",
+                file=sys.stderr,
+            )
+        dvc_files = [name for name in proc.stdout.split("\0") if name] if proc.returncode == 0 else []
 
     cached: set[str] = set()
     for name in dvc_files:

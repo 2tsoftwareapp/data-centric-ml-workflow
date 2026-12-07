@@ -2,18 +2,18 @@
   "backend": "local",
   "model_type": "baseline-tfidf-lookup",
   "num_queries": 50,
-  "p50_ms": 2.1772,
-  "p95_ms": 3.9091,
-  "mean_ms": 2.3983,
-  "max_ms": 4.3394,
+  "p50_ms": 6.148,
+  "p95_ms": 7.3457,
+  "mean_ms": 5.1276,
+  "max_ms": 10.959,
   "target_p95_ms": 1500.0,
   "passed_gate": true,
-  "platform": "macOS-26.7.3-arm64-arm-64bit",
+  "platform": "Linux-6.12.113+-x86_64-with-glibc2.41",
   "hardware": {
-    "machine": "arm64",
-    "cpu": "arm",
+    "machine": "x86_64",
+    "cpu": "x86_64",
     "cpu_count": 8,
-    "accelerator": "apple-silicon",
-    "ram_gb": 16.0
+    "accelerator": "cpu",
+    "ram_gb": 15.63
   }
 }

@@ -24,6 +24,8 @@ python3 -m scripts.trainer \
   --seed 42
 ```
 
+Run from the repo root and pass `--output-dir` / `--save-merged-dir` as repo-relative paths (as above, not `/kaggle/working/...`): `checkpoint_meta.json` records `merged_checkpoint_dir` verbatim, and `scripts.deployer package` uses it to accept the adapter's eval report as the KEEP gate for the merged checkpoint.
+
 For GPU QLoRA fine-tuning on an NVIDIA CUDA host (Colab, Kaggle, RunPod, or local CUDA GPU):
 
 ```bash

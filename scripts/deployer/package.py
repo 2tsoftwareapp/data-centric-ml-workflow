@@ -195,6 +195,7 @@ def package_model(config: PackageConfig) -> PackageArtifact:
     checkpoint_mismatched = False
     discard_overridden = False
     evaluated_adapter: str | None = None
+    evaluated_adapter_meta: dict[str, Any] | None = None
     if config.eval_report_path is None:
         if not config.force:
             raise ValueError(
@@ -216,7 +217,7 @@ def package_model(config: PackageConfig) -> PackageArtifact:
                 # The report evaluated the LoRA adapter whose checkpoint_meta.json
                 # records this directory as its merged 16-bit export.
                 evaluated_adapter = str(report_ckpt_path)
-                checkpoint_meta = _read_checkpoint_meta(report_ckpt_path)
+                evaluated_adapter_meta = _read_checkpoint_meta(report_ckpt_path)
             elif report_ckpt_path.resolve() != ckpt_dir:
                 checkpoint_mismatched = True
                 if not config.force:
@@ -233,13 +234,13 @@ def package_model(config: PackageConfig) -> PackageArtifact:
                 or config.on_discard == "force"
                 or (
                     config.on_discard == "allow-baseline"
-                    and checkpoint_meta.get("backend") == "baseline"
+                    and (evaluated_adapter_meta or checkpoint_meta).get("backend") == "baseline"
                 )
             )
             if not allow_by_policy:
                 raise ValueError(
                     f"Refusing to package checkpoint with promotion decision {promotion_decision!r} "
-                    f"(from {eval_path}, backend={checkpoint_meta.get('backend')!r}); "
+                    f"(from {eval_path}, backend={(evaluated_adapter_meta or checkpoint_meta).get('backend')!r}); "
                     "pass --force to override."
                 )
             discard_overridden = True
@@ -272,7 +273,10 @@ def package_model(config: PackageConfig) -> PackageArtifact:
         "source_checkpoint_files": source_files,
         "source_checkpoint_meta": checkpoint_meta,
         "eval_report_path": config.eval_report_path,
+        # Set when the eval report covers the LoRA adapter this merged checkpoint was
+        # exported from (lineage via the adapter's checkpoint_meta.json).
         "evaluated_adapter": evaluated_adapter,
+        "evaluated_adapter_meta": evaluated_adapter_meta,
         "promotion_decision": promotion_decision,
         "forced": bool(
             discard_overridden

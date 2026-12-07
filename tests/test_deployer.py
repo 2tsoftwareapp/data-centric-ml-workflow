@@ -749,6 +749,33 @@ def test_benchmark_latency_records_hardware_metadata() -> None:
         assert hw["ram_gb"] > 0
 
 
+def test_package_lineage_accepts_relative_merged_checkpoint_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "models" / "v9-unsloth").mkdir(parents=True)
+    (tmp_path / "models" / "v9-unsloth-merged").mkdir()
+    (tmp_path / "models" / "v9-unsloth" / "checkpoint_meta.json").write_text(
+        json.dumps({"backend": "unsloth", "merged_checkpoint_dir": "models/v9-unsloth-merged"}),
+        encoding="utf-8",
+    )
+    report = tmp_path / "eval.json"
+    report.write_text(
+        json.dumps({"checkpoint_dir": "models/v9-unsloth", "promotion": {"decision": "KEEP"}}),
+        encoding="utf-8",
+    )
+    art = package_model(
+        PackageConfig(
+            checkpoint_dir="models/v9-unsloth-merged",
+            output_dir="out",
+            eval_report_path=str(report),
+        )
+    )
+    manifest = json.loads(Path(art.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["evaluated_adapter"] == "models/v9-unsloth"
+    assert manifest["forced"] is False
+
+
 def test_package_accepts_merged_checkpoint_of_evaluated_adapter(tmp_path: Path) -> None:
     adapter = tmp_path / "v9-unsloth"
     merged = tmp_path / "v9-unsloth-merged"
@@ -780,7 +807,8 @@ def test_package_accepts_merged_checkpoint_of_evaluated_adapter(tmp_path: Path) 
     manifest = json.loads(Path(art.manifest_path).read_text(encoding="utf-8"))
     assert manifest["promotion_decision"] == "KEEP"
     assert manifest["evaluated_adapter"] == str(adapter)
-    assert manifest["source_checkpoint_meta"]["backend"] == "unsloth"
+    assert manifest["source_checkpoint_meta"] == {}
+    assert manifest["evaluated_adapter_meta"]["backend"] == "unsloth"
     assert manifest["forced"] is False
 
     # A merged dir the adapter does not point to is still a mismatch.

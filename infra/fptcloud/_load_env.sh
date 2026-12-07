@@ -53,6 +53,8 @@ load_env_file() {
     fi
 
     # Safely expand leading $HOME or ${HOME} only for unquoted values
+    # The single-quoted patterns match the literal text `$HOME` on purpose.
+    # shellcheck disable=SC2016
     if [[ "$__fpt_env_quote" == "none" ]]; then
       if [[ "$__fpt_env_val" == '$HOME' || "$__fpt_env_val" == '${HOME}' ]]; then
         __fpt_env_val="$HOME"
@@ -69,6 +71,8 @@ load_env_file() {
     fi
 
     printf -v "$__fpt_env_key" '%s' "$__fpt_env_val"
+    # Exporting the variable *named by* the key is intended.
+    # shellcheck disable=SC2163
     export "$__fpt_env_key"
   done < "$__fpt_env_file"
 }
