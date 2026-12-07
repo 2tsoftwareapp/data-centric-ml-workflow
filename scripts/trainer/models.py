@@ -35,6 +35,7 @@ class TrainConfig:
     val_path: str | None = None
     min_val_samples: int = 50
     strict_val: bool = False
+    early_stopping_patience: int | None = None
 
     @property
     def effective_lora_alpha(self) -> int:
@@ -87,6 +88,13 @@ class TrainConfig:
             )
         if not isinstance(self.strict_val, bool):
             raise ValueError(f"strict_val must be a bool, got {self.strict_val!r}")
+        if self.early_stopping_patience is not None and (
+            not _is_valid_int(self.early_stopping_patience) or self.early_stopping_patience < 1
+        ):
+            raise ValueError(
+                "early_stopping_patience must be None or an integer >= 1, "
+                f"got {self.early_stopping_patience!r}"
+            )
         if self.save_merged_dir is not None:
             if not isinstance(self.save_merged_dir, str) or not self.save_merged_dir.strip():
                 raise ValueError("save_merged_dir must be None or a non-empty string")
@@ -138,6 +146,8 @@ class TrainMetadata:
     train_loss_history: tuple[dict[str, Any], ...] = ()
     val_loss: float | None = None
     val_loss_history: tuple[dict[str, Any], ...] = ()
+    early_stopping_patience: int | None = None
+    best_epoch: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -175,4 +185,8 @@ class TrainMetadata:
             payload["hardware"] = self.hardware
         if self.merged_checkpoint_dir is not None:
             payload["merged_checkpoint_dir"] = self.merged_checkpoint_dir
+        if self.early_stopping_patience is not None:
+            payload["early_stopping_patience"] = self.early_stopping_patience
+        if self.best_epoch is not None:
+            payload["best_epoch"] = round(self.best_epoch, 4)
         return payload

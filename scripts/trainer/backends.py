@@ -7,6 +7,7 @@ import math
 import platform
 import random
 import re
+import shutil
 import subprocess
 import time
 import warnings
@@ -592,6 +593,21 @@ def _read_adapter_lora_config(adapter_dir: Path) -> tuple[int | None, int | None
     return parsed_r, parsed_alpha
 
 
+def _best_epoch_from_val_history(val_history: Sequence[dict[str, Any]]) -> float | None:
+    """Return the epoch with minimum eval_loss (matching load_best_model_at_end=True)."""
+    best_loss: float | None = None
+    best_epoch: float | None = None
+    for row in val_history:
+        loss = row.get("eval_loss")
+        epoch = row.get("epoch")
+        if isinstance(loss, (int, float)) and not isinstance(loss, bool):
+            if best_loss is None or float(loss) < best_loss:
+                best_loss = float(loss)
+                if isinstance(epoch, (int, float)) and not isinstance(epoch, bool):
+                    best_epoch = float(epoch)
+    return best_epoch
+
+
 def _write_trainer_log(out_path: Path, log_history: Sequence[dict[str, Any]]) -> Path | None:
     if not log_history:
         return None
@@ -711,6 +727,16 @@ def _train_unsloth(
     }
     if val_ds is not None:
         sft_kwargs["eval_strategy"] = "epoch"
+    callbacks: list[Any] = []
+    if config.early_stopping_patience is not None and val_ds is not None:
+        from transformers import EarlyStoppingCallback  # type: ignore[import-not-found]
+
+        sft_kwargs["save_strategy"] = "epoch"
+        sft_kwargs["save_total_limit"] = 1
+        sft_kwargs["load_best_model_at_end"] = True
+        sft_kwargs["metric_for_best_model"] = "eval_loss"
+        sft_kwargs["greater_is_better"] = False
+        callbacks.append(EarlyStoppingCallback(early_stopping_patience=config.early_stopping_patience))
     sft_args = SFTConfig(**sft_kwargs)
     trainer_kwargs: dict[str, Any] = {
         "model": model,
@@ -720,15 +746,23 @@ def _train_unsloth(
     }
     if val_ds is not None:
         trainer_kwargs["eval_dataset"] = val_ds
+    if callbacks:
+        trainer_kwargs["callbacks"] = callbacks
     trainer = SFTTrainer(**trainer_kwargs)
     train_result = trainer.train()
     log_history = list(getattr(getattr(trainer, "state", None), "log_history", []) or [])
     train_metrics = _extract_trainer_metrics(train_result, log_history)
     train_metrics["lora_r"] = actual_lora_r
     train_metrics["lora_alpha"] = actual_lora_alpha
+    train_metrics["best_epoch"] = _best_epoch_from_val_history(train_metrics.get("val_loss_history", ()))
 
     model.save_pretrained(str(out_path))
     tokenizer.save_pretrained(str(out_path))
+
+    # Remove intermediate HuggingFace checkpoint-* directories once the best adapter is saved.
+    for ckpt_sub in out_path.glob("checkpoint-*"):
+        if ckpt_sub.is_dir():
+            shutil.rmtree(ckpt_sub, ignore_errors=True)
 
     _write_trainer_log(out_path, log_history)
 
@@ -761,6 +795,10 @@ def train_model(config: TrainConfig) -> TrainMetadata:
 
     val_records = _load_jsonl(val_path) if val_path.exists() else []
     _check_val_train_disjoint(train_records, val_records, val_path)
+    if config.early_stopping_patience is not None and not val_records:
+        raise ValueError(
+            "early_stopping_patience requires a non-empty validation split (pass --val)."
+        )
     if config.min_val_samples > 0 and len(val_records) < config.min_val_samples:
         msg = (
             f"Validation split ({val_path}) has only {len(val_records)} sample(s), "
@@ -768,7 +806,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             "large validation set (e.g. versions/v1.1.0/val.jsonl) "
             "before using validation loss or early stopping."
         )
-        if config.strict_val:
+        if config.strict_val or config.early_stopping_patience is not None:
             raise ValueError(msg)
         if config.backend == "unsloth" or config.val_path is not None:
             warnings.warn(msg, RuntimeWarning, stacklevel=2)
@@ -857,6 +895,8 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             train_loss_history=train_metrics["train_loss_history"],
             val_loss=train_metrics["val_loss"],
             val_loss_history=train_metrics["val_loss_history"],
+            early_stopping_patience=config.early_stopping_patience,
+            best_epoch=train_metrics.get("best_epoch"),
         )
 
     def _write_meta(meta: TrainMetadata) -> None:

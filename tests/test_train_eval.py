@@ -1570,3 +1570,55 @@ def test_unsloth_records_val_loss_history_and_epoch_eval_strategy(
     assert saved["val_loss"] == pytest.approx(0.9876)
     assert len(saved["val_loss_history"]) == 2
     assert meta.val_loss == pytest.approx(0.9876)
+
+
+def test_early_stopping_patience_validation_cli_and_best_epoch(tmp_path: Path) -> None:
+    from scripts.trainer.backends import _best_epoch_from_val_history
+    from scripts.trainer.cli import build_parser as build_train_parser
+
+    parsed = build_train_parser().parse_args([
+        "--data-dir", str(tmp_path / "d"),
+        "--output-dir", str(tmp_path / "o"),
+        "--lora-r", "16",
+        "--lora-alpha", "32",
+        "--early-stopping-patience", "2",
+    ])
+    assert parsed.lora_r == 16
+    assert parsed.lora_alpha == 32
+    assert parsed.early_stopping_patience == 2
+
+    with pytest.raises(ValueError, match="early_stopping_patience"):
+        TrainConfig(data_dir=str(tmp_path / "d"), output_dir=str(tmp_path / "o"), early_stopping_patience=0)
+
+    assert _best_epoch_from_val_history([]) is None
+    assert _best_epoch_from_val_history([
+        {"eval_loss": 2.1, "epoch": 1.0, "step": 10},
+        {"eval_loss": 1.85, "epoch": 2.0, "step": 20},
+        {"eval_loss": 1.92, "epoch": 3.0, "step": 30},
+    ]) == 2.0
+
+    # Early stopping fails closed when validation split is below min_val_samples.
+    data_dir = tmp_path / "v_tiny"
+    data_dir.mkdir()
+    sample = {
+        "id": "s-1",
+        "context": "Lan: Trưa nay ăn bún chả không?",
+        "question": "Mấy giờ đi?",
+        "reply": "12h đi nha mọi người.",
+        "tone": "informal",
+    }
+    (data_dir / "train.jsonl").write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
+    (data_dir / "val.jsonl").write_text(
+        json.dumps({**sample, "id": "v-1", "question": "Quán nào ngon?"}, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="below min_val_samples"):
+        train_model(
+            TrainConfig(
+                data_dir=str(data_dir),
+                output_dir=str(tmp_path / "out_tiny"),
+                backend="baseline",
+                min_val_samples=50,
+                early_stopping_patience=1,
+            )
+        )

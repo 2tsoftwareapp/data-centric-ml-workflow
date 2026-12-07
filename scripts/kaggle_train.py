@@ -82,6 +82,7 @@ class KaggleTrainConfig:
     seed: int = 42
     min_val_samples: int = 50
     strict_val: bool = False
+    early_stopping_patience: int | None = None
     eval_output: str = ""
     train_meta_output: str = ""
     eval_subset: int | None = None
@@ -256,6 +257,15 @@ def resolve_config(args: argparse.Namespace) -> KaggleTrainConfig:
             else cfg.get("min_val_samples", 50)
         ),
         strict_val=bool(args.strict_val),
+        early_stopping_patience=(
+            int(args.early_stopping_patience)
+            if args.early_stopping_patience is not None
+            else (
+                int(cfg["early_stopping_patience"])
+                if cfg.get("early_stopping_patience") is not None
+                else None
+            )
+        ),
         eval_output=str(eval_output),
         train_meta_output=str(train_meta_output),
         eval_subset=int(args.eval_subset) if args.eval_subset is not None else None,
@@ -303,6 +313,8 @@ def build_trainer_command(cfg: KaggleTrainConfig, *, python_exe: str = sys.execu
         cmd.extend(["--val", cfg.val_path])
     if cfg.strict_val:
         cmd.append("--strict-val")
+    if cfg.early_stopping_patience is not None:
+        cmd.extend(["--early-stopping-patience", str(cfg.early_stopping_patience)])
     if cfg.previous_checkpoint:
         cmd.extend(["--previous-checkpoint", cfg.previous_checkpoint])
     if cfg.save_merged_dir:
@@ -557,6 +569,8 @@ def _render_kernel_entry(
         run_args.extend(["--val-path", cfg.val_path])
     if cfg.strict_val:
         run_args.append("--strict-val")
+    if cfg.early_stopping_patience is not None:
+        run_args.extend(["--early-stopping-patience", str(cfg.early_stopping_patience)])
     if cfg.previous_checkpoint:
         run_args.extend(["--previous-checkpoint", cfg.previous_checkpoint])
     if cfg.save_merged_dir:
@@ -963,6 +977,12 @@ def _add_common_run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--seed", type=int, default=None, help="Override random seed.")
     parser.add_argument("--min-val-samples", type=int, default=None, help="Min val samples warning threshold.")
     parser.add_argument("--strict-val", action="store_true", help="Fail if val samples < min-val-samples.")
+    parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=None,
+        help="Optional val_loss early-stopping patience in epochs (forwards to scripts.trainer).",
+    )
     parser.add_argument("--eval-output", default=None, help="Path to write eval report JSON.")
     parser.add_argument("--train-meta-output", default=None, help="Path to write wrapped train-meta JSON.")
     parser.add_argument(
