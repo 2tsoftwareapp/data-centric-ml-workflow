@@ -14,3 +14,6 @@ trainer_log.jsonl
 *-judge*.json
 .kaggle-build/
 .dvc/tmp/
+
+build/
+*.egg-info/
