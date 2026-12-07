@@ -1202,3 +1202,70 @@ def test_inference_seed_is_shared() -> None:
     assert deploy_seed is common_seed
     assert eval_seed is common_seed
     assert common_seed == 42
+
+
+def test_bootstrap_bridge_ci_reproducible_and_by_tone_recorded(tmp_path: Path, monkeypatch) -> None:
+    from scripts.evaluator.engine import bootstrap_bridge_ci
+
+    # 215-turn deterministic bootstrap check matching historical v1.1.0 counts (152W/48L/15T).
+    win_scores = [1.0] * 152 + [0.0] * 48 + [0.5] * 15
+    q_diffs = [0.04] * 152 + [-0.01] * 48 + [0.0] * 15
+    f_diffs = [0.10] * 152 + [-0.03] * 48 + [0.0] * 15
+    ci_a = bootstrap_bridge_ci(win_scores, q_diffs, f_diffs, n_resamples=1000, seed=42)
+    ci_b = bootstrap_bridge_ci(win_scores, q_diffs, f_diffs, n_resamples=1000, seed=42)
+    assert ci_a == ci_b
+    lo, hi = ci_a["win_rate_ci95"]
+    point = sum(win_scores) / len(win_scores)
+    assert 0.0 <= lo < point < hi <= 1.0
+    assert lo > 0.65
+
+    # Verify evaluate_checkpoint populates bootstrap CIs and by_tone on bridge runs.
+    test_path = tmp_path / "test.jsonl"
+    records = [
+        {
+            "id": f"t-{i}",
+            "context": "Lan: Tối nay nhóm đi ăn bún chả nhé.",
+            "question": "Mấy giờ tập trung được?",
+            "reply": "Tầm 19h tập trung ở quán bún chả nha mọi người.",
+            "tone": ("formal", "informal", "teencode")[i % 3],
+        }
+        for i in range(6)
+    ]
+    test_path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n",
+        encoding="utf-8",
+    )
+
+    class _Pred:
+        def __init__(self, reply: str) -> None:
+            self.reply = reply
+
+        def predict(self, context: str, question: str, tone: str | None) -> str:
+            return self.reply
+
+    monkeypatch.setattr(
+        "scripts.evaluator.engine.load_eval_model",
+        lambda cfg: _Pred("Tầm 19h tập trung ở quán bún chả nha mọi người."),
+    )
+    monkeypatch.setattr(
+        "scripts.evaluator.engine.load_checkpoint_model",
+        lambda path: _Pred("Mình đi sau."),
+    )
+    report = evaluate_checkpoint(
+        EvalConfig(
+            checkpoint_dir=str(tmp_path / "cand"),
+            baseline_checkpoint_dir=str(tmp_path / "base"),
+            test_path=str(test_path),
+            allow_unverified_test=True,
+        )
+    ).to_dict()
+    bridge = report["bridge"]
+    assert bridge["bootstrap_resamples"] == 1000
+    assert bridge["bootstrap_seed"] == 42
+    assert len(bridge["win_rate_ci95"]) == 2
+    assert len(bridge["quality_delta_ci95"]) == 2
+    assert len(bridge["token_f1_delta_ci95"]) == 2
+    by_tone = bridge["by_tone"]
+    assert set(by_tone.keys()) == {"formal", "informal", "teencode"}
+    assert sum(b["count"] for b in by_tone.values()) == 6
+    assert sum(b["candidate_wins"] for b in by_tone.values()) == bridge["candidate_wins"]
