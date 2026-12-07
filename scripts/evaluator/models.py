@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-DEFAULT_INFERENCE_SEED = 42
+from scripts.common.params import DEFAULT_INFERENCE_SEED
 
 
 def _is_valid_number(value: Any) -> bool:

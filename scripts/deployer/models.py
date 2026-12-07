@@ -4,9 +4,10 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from scripts.common.params import DEFAULT_INFERENCE_SEED
+
 VALID_QUANTIZATIONS: tuple[str, ...] = ("Q4_K_M", "Q5_K_M", "Q8_0", "F16")
 VALID_BACKENDS: tuple[str, ...] = ("local", "ollama", "llama-cli")
-DEFAULT_INFERENCE_SEED = 42
 DEFAULT_TEMPERATURE = 0.4
 DEFAULT_NUM_PREDICT = 128
 VALID_ON_DISCARD_POLICIES: tuple[str, ...] = ("fail", "allow-baseline", "force")

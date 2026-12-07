@@ -977,8 +977,8 @@ def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pyt
             seed=42,
         )
     )
-    # A self-consistent sibling manifest is not enough; this is not a committed split.
-    assert report.frozen_test_verified is False
+    # A self-consistent sibling manifest is not enough; provenance is unknown.
+    assert report.frozen_test_verified is None
     assert report.frozen_test_source is None
     assert report.infer_backend == "ollama"
     assert report.seed == 42
@@ -1026,7 +1026,7 @@ def test_gguf_eval_verifies_against_canonical_frozen_test_sha(tmp_path: Path) ->
     verified, reported = _verify_frozen_test(
         gguf, copied_sha, test_path=cloned / "test.jsonl", infer_backend="ollama"
     )
-    assert verified is False
+    assert verified is None
     assert reported is None
 
     # Checkpoint backend without meta still returns None (no sibling fallback).
@@ -1077,11 +1077,78 @@ def test_gguf_eval_rejects_frozen_test_sha_from_another_version(tmp_path: Path) 
     assert verified is True
     assert reported == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
 
-    # Without lineage or an explicit version, fail closed even on a real SHA.
+    # Without lineage or an explicit version, provenance is unknown (None),
+    # so --allow-unverified-test can still be used.
     bare = tmp_path / "bare.gguf"
     bare.write_text("stub", encoding="utf-8")
     verified, reported = _verify_frozen_test(
         bare, v11_sha, test_path=v11_test, infer_backend="ollama"
     )
+    assert verified is None
+    assert reported is None
+
+def test_ollama_backend_respects_dataset_version_when_checkpoint_has_meta(tmp_path: Path) -> None:
+    """Served backends must not fall through to checkpoint_meta.data_dir."""
+    import hashlib
+
+    import pytest
+
+    from scripts.evaluator.engine import _verify_frozen_test
+
+    v10_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl"
+    v11_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
+    v10_sha = hashlib.sha256(v10_test.read_bytes()).hexdigest()
+    v11_sha = hashlib.sha256(v11_test.read_bytes()).hexdigest()
+
+    ckpt = tmp_path / "merged"
+    ckpt.mkdir()
+    # Trap: data_dir points at v1.0.0, but the model version is 1.1.0.
+    (ckpt / "checkpoint_meta.json").write_text(
+        json.dumps(
+            {
+                "dataset_version": "1.1.0",
+                "data_dir": str(REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.0.0"),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    verified, reported = _verify_frozen_test(
+        ckpt, v11_sha, test_path=v11_test, infer_backend="ollama"
+    )
+    assert verified is True
+    assert reported == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+
+    verified, reported = _verify_frozen_test(
+        ckpt, v10_sha, test_path=v10_test, infer_backend="ollama"
+    )
     assert verified is False
     assert reported is None
+
+    verified, reported = _verify_frozen_test(
+        ckpt,
+        v11_sha,
+        test_path=v11_test,
+        infer_backend="ollama",
+        dataset_version="1.1.0",
+    )
+    assert verified is True
+
+    with pytest.raises(ValueError, match="Conflicting dataset versions"):
+        _verify_frozen_test(
+            ckpt,
+            v11_sha,
+            test_path=v11_test,
+            infer_backend="ollama",
+            dataset_version="1.0.0",
+        )
+
+
+def test_inference_seed_is_shared() -> None:
+    from scripts.common.params import DEFAULT_INFERENCE_SEED as common_seed
+    from scripts.deployer.models import DEFAULT_INFERENCE_SEED as deploy_seed
+    from scripts.evaluator.models import DEFAULT_INFERENCE_SEED as eval_seed
+
+    assert deploy_seed is common_seed
+    assert eval_seed is common_seed
+    assert common_seed == 42

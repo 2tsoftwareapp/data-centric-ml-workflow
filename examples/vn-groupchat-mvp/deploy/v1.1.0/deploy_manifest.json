@@ -48,5 +48,5 @@
     "quantize_script": "examples/vn-groupchat-mvp/deploy/v1.1.0/convert_and_quantize.sh",
     "manifest": "examples/vn-groupchat-mvp/deploy/v1.1.0/deploy_manifest.json"
   },
-  "created_at": "2026-12-07T06:06:19.003374+00:00"
+  "created_at": "2026-12-07T06:13:23.032692+00:00"
 }

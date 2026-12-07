@@ -186,6 +186,53 @@ def _lineage_dataset_version(checkpoint_dir: str | Path) -> str | None:
     return None
 
 
+def _checkpoint_meta_dataset_version(checkpoint_dir: str | Path) -> str | None:
+    ckpt = Path(checkpoint_dir)
+    if not ckpt.is_dir():
+        return None
+    meta_path = ckpt / "checkpoint_meta.json"
+    if not meta_path.is_file():
+        return None
+    try:
+        payload = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("dataset_version")
+    if isinstance(value, str) and value.strip():
+        return _normalize_dataset_version(value)
+    return None
+
+
+def _resolve_served_dataset_version(
+    checkpoint_dir: str | Path,
+    explicit: str | None,
+) -> str | None:
+    """Resolve the dataset version for ollama/llama-cli frozen-test checks.
+
+    An explicit ``--dataset-version`` must agree with lineage or checkpoint
+    metadata when those are present; conflicting values raise ValueError.
+    """
+    found: list[tuple[str, str]] = []
+    if explicit is not None:
+        found.append(("--dataset-version", _normalize_dataset_version(explicit)))
+    lineage = _lineage_dataset_version(checkpoint_dir)
+    if lineage:
+        found.append(("deploy_manifest", lineage))
+    meta_version = _checkpoint_meta_dataset_version(checkpoint_dir)
+    if meta_version:
+        found.append(("checkpoint_meta", meta_version))
+    versions = {version for _, version in found if version}
+    if len(versions) > 1:
+        detail = ", ".join(f"{name}={version}" for name, version in found)
+        raise ValueError(
+            "Conflicting dataset versions for frozen-test check "
+            f"({detail}). Pass a matching --dataset-version or fix the lineage metadata."
+        )
+    return next(iter(versions), None)
+
+
 def _canonical_frozen_test_source(
     test_sha256: str,
     *,
@@ -223,28 +270,26 @@ def _verify_frozen_test(
     dataset_version: str | None = None,
     versions_root: str | Path | None = None,
 ) -> tuple[bool | None, str | None]:
+    # Served GGUF backends always use the committed versions_root manifest for
+    # the model's dataset version, even if --checkpoint is a directory that
+    # happens to contain checkpoint_meta.json.
+    if infer_backend in {"ollama", "llama-cli"}:
+        expected = _resolve_served_dataset_version(checkpoint_dir, dataset_version)
+        if not expected:
+            return None, None
+        source = _canonical_frozen_test_source(
+            test_sha256,
+            dataset_version=expected,
+            versions_root=versions_root,
+        )
+        if source is not None:
+            return True, source
+        return False, None
+
     ckpt_path = Path(checkpoint_dir)
     meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
     if meta_path is None or not meta_path.exists():
         # Do not treat a manifest sitting next to the provided test path as proof.
-        # GGUF / served-model evals must match the committed test SHA of the
-        # model's own dataset version, not any committed split.
-        if infer_backend in {"ollama", "llama-cli"}:
-            expected = (
-                _normalize_dataset_version(dataset_version)
-                if dataset_version is not None
-                else _lineage_dataset_version(checkpoint_dir)
-            )
-            if not expected:
-                return False, None
-            source = _canonical_frozen_test_source(
-                test_sha256,
-                dataset_version=expected,
-                versions_root=versions_root,
-            )
-            if source is not None:
-                return True, source
-            return False, None
         return None, None
     try:
         with meta_path.open("r", encoding="utf-8") as handle:
