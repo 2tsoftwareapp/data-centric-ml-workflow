@@ -305,6 +305,7 @@ class TestTrainer:
                     output_dir=str(ckpt_v2),
                     backend="unsloth",
                     previous_checkpoint=str(ckpt_v1),
+                    min_val_samples=0,
                 )
             )
 
@@ -323,6 +324,7 @@ class TestTrainer:
                     data_dir=str(data_dir),
                     output_dir=str(ckpt_dir),
                     backend="unsloth",
+                    min_val_samples=0,
                 )
             )
         msg = str(exc_info.value)
@@ -911,12 +913,14 @@ def test_train_unsloth_selects_precision_and_imports_unsloth_first(
             output_dir=str(out_dir),
             backend="unsloth",
             epochs=1,
+            min_val_samples=0,
         )
     )
 
     assert captured_sft_kwargs["fp16"] is expected_fp16
     assert captured_sft_kwargs["bf16"] is expected_bf16
     assert captured_sft_kwargs["max_length"] == 512
+    assert "eval_strategy" not in captured_sft_kwargs
 
     # Static check: unsloth must be imported before datasets/trl inside _train_unsloth.
     backends_src = (
@@ -1309,7 +1313,20 @@ def test_val_split_policy_non_overlapping_and_small_val_warning(tmp_path: Path) 
     }
     (data_dir / "train.jsonl").write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
     tiny_val = tmp_path / "tiny_val.jsonl"
-    tiny_val.write_text(json.dumps({**sample, "id": "v-1"}, ensure_ascii=False) + "\n", encoding="utf-8")
+    tiny_val.write_text(
+        json.dumps(
+            {
+                "id": "v-1",
+                "context": "Minh: Cuối tuần đi cà phê không?",
+                "question": "Quán nào ngon?",
+                "reply": "Ra quán quen gần công ty nhé.",
+                "tone": "informal",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
     with pytest.warns(RuntimeWarning, match="below min_val_samples=50"):
         meta = train_model(
@@ -1322,6 +1339,22 @@ def test_val_split_policy_non_overlapping_and_small_val_warning(tmp_path: Path) 
             )
         )
     assert meta.val_samples == 1
+    assert meta.val_path == str(tiny_val)
+    assert meta.val_sha256 is not None and len(meta.val_sha256) == 64
+
+    # Overlapping ID or prompt between val and train raises ValueError.
+    leaking_val = tmp_path / "leaking_val.jsonl"
+    leaking_val.write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="shares 1 ID"):
+        train_model(
+            TrainConfig(
+                data_dir=str(data_dir),
+                output_dir=str(tmp_path / "ckpt_leak"),
+                backend="baseline",
+                val_path=str(leaking_val),
+                min_val_samples=0,
+            )
+        )
 
     with pytest.raises(ValueError, match="below min_val_samples=50"):
         train_model(
@@ -1334,3 +1367,97 @@ def test_val_split_policy_non_overlapping_and_small_val_warning(tmp_path: Path) 
                 strict_val=True,
             )
         )
+
+
+def test_unsloth_records_val_loss_history_and_epoch_eval_strategy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import types
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    _write_jsonl(data_dir / "train.jsonl", _sample_train_records())
+    val_file = tmp_path / "external_val.jsonl"
+    _write_jsonl(
+        val_file,
+        [
+            {
+                "id": "ext-val-1",
+                "context": "Hùng: Thứ Sáu họp nhóm nhé.",
+                "question": "Họp ở phòng nào?",
+                "reply": "Họp ở phòng 302 lúc 10h sáng nhé.",
+                "tone": "informal",
+            }
+        ],
+    )
+
+    captured_sft: dict[str, Any] = {}
+    captured_trainer: dict[str, Any] = {}
+
+    class _Tok:
+        def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=False):
+            return "chat"
+
+        def save_pretrained(self, out_dir):
+            (Path(out_dir) / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+
+    class _Model:
+        def save_pretrained(self, out_dir):
+            (Path(out_dir) / "adapter_config.json").write_text("{}", encoding="utf-8")
+
+    class _FLM:
+        @staticmethod
+        def from_pretrained(**kwargs):
+            return _Model(), _Tok()
+
+        @staticmethod
+        def get_peft_model(model, **kwargs):
+            return model
+
+    class _DS:
+        @staticmethod
+        def from_list(items):
+            return items
+
+    class _SFTConfig:
+        def __init__(self, **kwargs):
+            captured_sft.update(kwargs)
+
+    class _SFTTrainer:
+        def __init__(self, **kwargs):
+            captured_trainer.update(kwargs)
+            self.state = types.SimpleNamespace(
+                log_history=[
+                    {"epoch": 1.0, "step": 2, "eval_loss": 1.1234},
+                    {"epoch": 2.0, "step": 4, "eval_loss": 0.9876},
+                ]
+            )
+
+        def train(self):
+            return None
+
+    monkeypatch.setitem(sys.modules, "unsloth", types.SimpleNamespace(FastLanguageModel=_FLM, is_bfloat16_supported=lambda: False))
+    monkeypatch.setitem(sys.modules, "datasets", types.SimpleNamespace(Dataset=_DS))
+    monkeypatch.setitem(sys.modules, "trl", types.SimpleNamespace(SFTConfig=_SFTConfig, SFTTrainer=_SFTTrainer))
+    monkeypatch.setitem(sys.modules, "peft", types.SimpleNamespace())
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: object() if name in {"unsloth", "trl", "peft", "datasets"} else None)
+
+    out_dir = tmp_path / "ckpt_u"
+    meta = train_model(
+        TrainConfig(
+            data_dir=str(data_dir),
+            output_dir=str(out_dir),
+            backend="unsloth",
+            val_path=str(val_file),
+            min_val_samples=0,
+            epochs=2,
+        )
+    )
+    assert captured_sft["eval_strategy"] == "epoch"
+    assert "eval_dataset" in captured_trainer
+    saved = json.loads((out_dir / "checkpoint_meta.json").read_text(encoding="utf-8"))
+    assert saved["val_path"] == str(val_file)
+    assert len(saved["val_sha256"]) == 64
+    assert saved["val_loss"] == pytest.approx(0.9876)
+    assert len(saved["val_loss_history"]) == 2
+    assert meta.val_loss == pytest.approx(0.9876)

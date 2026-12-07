@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hashlib
 import importlib.util
 import json
 import math
@@ -483,13 +484,73 @@ def _collect_hardware_info(*, include_gpu: bool = False) -> dict[str, Any]:
     return info
 
 
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _check_val_train_disjoint(
+    train_records: Sequence[dict[str, Any]],
+    val_records: Sequence[dict[str, Any]],
+    val_path: Path,
+) -> None:
+    if not val_records:
+        return
+    train_ids = {_extract_id(r) for r in train_records if _extract_id(r)}
+    val_ids = {_extract_id(r) for r in val_records if _extract_id(r)}
+    overlap_ids = sorted(train_ids & val_ids)
+    if overlap_ids:
+        raise ValueError(
+            f"Validation split ({val_path}) shares {len(overlap_ids)} ID(s) with train.jsonl "
+            f"(e.g. {overlap_ids[:3]}). Refusing to train with leaking validation data."
+        )
+    train_prompts = {
+        (_extract_field(r, ("context",)), _extract_field(r, ("question", "input", "prompt")))
+        for r in train_records
+    }
+    val_prompts = {
+        (_extract_field(r, ("context",)), _extract_field(r, ("question", "input", "prompt")))
+        for r in val_records
+    }
+    overlap_prompts = [p for p in (train_prompts & val_prompts) if p[0] or p[1]]
+    if overlap_prompts:
+        raise ValueError(
+            f"Validation split ({val_path}) shares {len(overlap_prompts)} (context, question) "
+            "prompt(s) with train.jsonl. Refusing to train with leaking validation data."
+        )
+
+
+def _extract_val_loss_history(
+    log_history: Sequence[dict[str, Any]],
+) -> tuple[float | None, tuple[dict[str, Any], ...]]:
+    rows: list[dict[str, Any]] = []
+    for entry in log_history:
+        if not isinstance(entry, dict):
+            continue
+        loss = entry.get("eval_loss")
+        if isinstance(loss, (int, float)) and not isinstance(loss, bool) and math.isfinite(loss):
+            row: dict[str, Any] = {"eval_loss": round(float(loss), 6)}
+            ep = entry.get("epoch")
+            if isinstance(ep, (int, float)) and not isinstance(ep, bool) and math.isfinite(ep):
+                row["epoch"] = round(float(ep), 4)
+            step = entry.get("step")
+            if isinstance(step, (int, float)) and not isinstance(step, bool) and math.isfinite(step):
+                row["step"] = int(step)
+            rows.append(row)
+    final_val = float(rows[-1]["eval_loss"]) if rows else None
+    return final_val, tuple(rows)
+
+
 def _train_unsloth(
     config: TrainConfig,
     train_records: list[dict[str, Any]],
     val_records: list[dict[str, Any]],
     replay_records: list[dict[str, Any]],
     excluded_records: Sequence[dict[str, Any]] | None = None,
-) -> tuple[int, list[str], Any, Any]:
+) -> tuple[int, list[str], Any, Any, float | None, tuple[dict[str, Any], ...]]:
     has_existing_adapter = False
     if config.previous_checkpoint is not None:
         prev_dir = Path(config.previous_checkpoint)
@@ -595,6 +656,8 @@ def _train_unsloth(
         trainer_kwargs["eval_dataset"] = val_ds
     trainer = SFTTrainer(**trainer_kwargs)
     trainer.train()
+    log_history = list(getattr(getattr(trainer, "state", None), "log_history", []) or [])
+    val_loss, val_loss_history = _extract_val_loss_history(log_history)
 
     model.save_pretrained(str(out_path))
     tokenizer.save_pretrained(str(out_path))
@@ -606,7 +669,7 @@ def _train_unsloth(
             handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     artifacts = sorted(p.name for p in out_path.iterdir() if p.is_file())
-    return len(selected_replay), artifacts, model, tokenizer
+    return len(selected_replay), artifacts, model, tokenizer, val_loss, val_loss_history
 
 
 def train_model(config: TrainConfig) -> TrainMetadata:
@@ -627,6 +690,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         raise ValueError(f"Training split is empty: {train_path}")
 
     val_records = _load_jsonl(val_path) if val_path.exists() else []
+    _check_val_train_disjoint(train_records, val_records, val_path)
     if config.min_val_samples > 0 and len(val_records) < config.min_val_samples:
         msg = (
             f"Validation split ({val_path}) has only {len(val_records)} sample(s), "
@@ -638,8 +702,16 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             raise ValueError(msg)
         if config.backend == "unsloth" or config.val_path is not None:
             warnings.warn(msg, RuntimeWarning, stacklevel=2)
+    default_val_path = data_dir / "val.jsonl"
+    default_val_records = (
+        _load_jsonl(default_val_path)
+        if default_val_path.exists() and default_val_path.resolve() != val_path.resolve()
+        else []
+    )
     test_records = _load_jsonl(test_path) if test_path.exists() else []
-    excluded_records = val_records + test_records
+    excluded_records = val_records + default_val_records + test_records
+    recorded_val_path = str(val_path) if val_path.exists() else None
+    recorded_val_sha256 = _sha256_file(val_path) if val_path.exists() else None
     dataset_version = _load_dataset_version(data_dir)
     replay_records = _load_previous_replay_records(config.previous_checkpoint)
 
@@ -647,6 +719,8 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     unsloth_pair: tuple[Any, Any] | None = None
+    val_loss: float | None = None
+    val_loss_history: tuple[dict[str, Any], ...] = ()
     if config.backend == "baseline":
         model = BaselineModel().fit(
             train_records=train_records,
@@ -659,7 +733,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         replay_used = model.replay_count
         artifacts = ["model.json", "checkpoint_meta.json"]
     elif config.backend == "unsloth":
-        replay_used, unsloth_artifacts, u_model, u_tokenizer = _train_unsloth(
+        replay_used, unsloth_artifacts, u_model, u_tokenizer, val_loss, val_loss_history = _train_unsloth(
             config=config,
             train_records=train_records,
             val_records=val_records,
@@ -698,6 +772,10 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             code_version=code_version,
             hardware=_collect_hardware_info(include_gpu=(config.backend == "unsloth")),
             merged_checkpoint_dir=merged_dir,
+            val_path=recorded_val_path,
+            val_sha256=recorded_val_sha256,
+            val_loss=val_loss,
+            val_loss_history=val_loss_history,
         )
 
     # Write checkpoint_meta.json before optional merged-16bit export so an OOM/disk
