@@ -13,35 +13,59 @@ The [seeded GGUF evaluation](../eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json
 | Context copying | The reply echoes a context line without resolving the prompt. | `gc-0891` nearly repeats the reminder to keep the surprise secret and skips the request for help. |
 | Other | The reply has a separate defect, or the reference is weak and the bridge loss needs adjudication. | For `gc-0469`, the reference also skips the soda question. Evaluate both replies against the actual request. |
 
-Apply every matching label. After the seeded rerun, review all baseline wins and a deterministic sample of ties across all three tones. Keep the sample and rerun cohorts separate. Save the turn ID, both replies, heuristic outcome, labels, and a short reason. Use the observed counts to decide whether the candidate batch needs more examples.
+## Seeded loss and tie review
+
+Reran the published GGUF on an Apple Silicon host with Ollama 0.40.21, temperature 0.4, num_predict 128, and seed 42 against a TF-IDF baseline regenerated from v1.1.0. The GGUF MD5 matched DVC (`e1be072ff9b6447c39aa8e2874350e7b`) and the served blob SHA-256 matched the local file. The frozen test matched `95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a`. This host produced 144 wins, 52 losses and 19 ties (71.40%). The historical FPT CPU report gives 143/50/22 and does not contain turn IDs, so the labels below apply to the reproduced Mac cohort.
+
+One primary label per heuristic loss is listed below. Word overlap can favor the baseline even when it answers a different question. For example, `gc-0179` answers the request to help with drinks and fruit, while the higher-scoring baseline offers to write a card. Keep these cases separate from grounded defects when curating data.
+
+| Primary label | Count | Frozen turn IDs |
+| --- | ---: | --- |
+| Missed request | 23 | `gc-0599`, `gc-1901`, `gc-1717`, `gc-0522`, `gc-0573`, `gc-0770`, `gc-0876`, `gc-1138`, `gc-0101`, `gc-0713`, `gc-1296`, `gc-1713`, `gc-0948`, `gc-0827`, `gc-0184`, `gc-1252`, `gc-1151`, `gc-0363`, `gc-1324`, `gc-1557`, `gc-0493`, `gc-1358`, `gc-0969` |
+| Invented detail | 9 | `gc-0491`, `gc-0021`, `gc-0202`, `gc-1721`, `gc-1146`, `gc-0028`, `gc-1590`, `gc-0539`, `gc-0907` |
+| Unsupported confirmation | 6 | `gc-0643`, `gc-0060`, `gc-2013`, `gc-0851`, `gc-1680`, `gc-0417` |
+| Weak teencode | 5 | `gc-0469`, `gc-0470`, `gc-2055`, `gc-0052`, `gc-1238` |
+| Context or question echo | 2 | `gc-2084`, `gc-2028` |
+| Other or no clear defect | 7 | `gc-0209`, `gc-0505`, `gc-0179`, `gc-0364`, `gc-1981`, `gc-1638`, `gc-0315` |
+
+The primary missed-request label covers replies that omit what was asked, from an unanswered timing question to a completely unrelated travel answer in `gc-1324`. In `gc-2013`, the model says QA is complete while the context says it is still checking. `gc-1146` invents a discount unrelated to the pet-care question. `gc-2084` repeats the schedule instead of giving a short confirmation. These cases support collecting examples with direct answers, explicit uncertainty, and grounded facts.
+
+For ties, selected the first three IDs per tone in lexical order.
+
+| Tone | Turn | Review of the GGUF reply |
+| --- | --- | --- |
+| Formal | `gc-0175` | Chooses the drink and adds a promise to contact reception. |
+| Formal | `gc-0237` | Direct RSVP in the requested tone. |
+| Formal | `gc-0427` | Gives criteria and a budget opinion, with no specific model. |
+| Informal | `gc-0547` | Answers with the drink choice but repeats the sugar and ice request. |
+| Informal | `gc-0606` | Grounded practical reply using the known warranty. |
+| Informal | `gc-1033` | Repeats the clinic review and skips the wait-time question. |
+| Teencode | `gc-0260` | Supports the gift idea and echoes the secrecy reminder. |
+| Teencode | `gc-0787` | Uses the right tone and time, with no answer about the seats. |
+| Teencode | `gc-1389` | Answers about drinks and leaving early in the requested tone. |
+
+In the older 24-turn sample, `gc-0469` invents a street address. The seeded reply mentions the soda and no street, while still losing the heuristic comparison. The seeded `gc-1963` suggests checking the printer cable instead of claiming the issue was fixed. `gc-0891` still echoes the secrecy reminder, and `gc-0303` still speaks on behalf of a participant. Sample-level differences are evidence of output variation at inference time. They cannot establish a before/after training improvement.
 
 ## Candidate data
 
 The [curated batch](../raw/curated_grounding_v1.2.0.jsonl) contains 27 synthetic turns across three tones. The replies address the request, preserve unknown details, and tie confirmations to facts in the context. Teencode examples use common abbreviations in otherwise legible replies. The batch uses new scenarios and IDs. The frozen-set prompts and replies remain evaluation material.
 
-Run the candidate pipeline from the repository root.
+Build the scored batch and versioned snapshot from the repository root.
 
 ```bash
 mvp=examples/vn-groupchat-mvp
 work=$(mktemp -d)
-cp "$mvp/CHANGELOG.md" "$work/CHANGELOG.md"
-python3 -m scripts.cleaner \
-  --input "$mvp/raw/curated_grounding_v1.2.0.jsonl" \
-  --output "$work/cleaned.jsonl" --report "$work/processing.json"
-python3 -m scripts.scorer \
-  --input "$work/cleaned.jsonl" --output "$work/kept.jsonl" \
-  --report "$work/quality.json" --threshold 0.85
-python3 -m scripts.versioner \
-  --input "$work/kept.jsonl" --output-dir "$work/v1.2.0" --version 1.2.0 \
-  --frozen-test "$mvp/versions/v1.1.0/test.jsonl" --seed 42 \
-  --changelog "$work/CHANGELOG.md" --note "Candidate grounding batch"
-cmp "$work/v1.2.0/test.jsonl" "$mvp/versions/v1.1.0/test.jsonl"
+python3 -m scripts.cleaner   --input "$mvp/raw/curated_grounding_v1.2.0.jsonl"   --output "$work/cleaned.jsonl" --report "$work/processing.json"
+python3 -m scripts.scorer   --input "$work/cleaned.jsonl" --output "$work/kept.jsonl"   --report "$work/quality.json" --threshold 0.85
+cmp "$work/kept.jsonl" "$mvp/scored/curated_grounding_v1.2.0.jsonl"
+dvc repro version_split_grounding_v120
+cmp "$mvp/versions/v1.2.0/test.jsonl" "$mvp/versions/v1.1.0/test.jsonl"
 ```
 
-All 27 turns passed cleaning and the 0.85 quality threshold. The candidate split has 21 training turns, 6 validation turns, and the unchanged 215-turn test set. Its test SHA-256 is `95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a`.
+All 27 turns passed cleaning and the 0.85 quality threshold. The snapshot has 21 new training turns, 6 validation turns and the unchanged 215-turn test set. Older training records enter through replay. The snapshot's `test.jsonl` is byte-identical to v1.1.0.
 
 ## Continue-training decision
 
-The working split is provisional until loss review confirms the data priorities. On a CUDA host, pull the `v1.1.0-unsloth` adapter from DVC and use it as both the trainer's `--previous-checkpoint` and evaluator's `--baseline-checkpoint`. Read `train_gpu.replay_ratio` from `params.yaml`. Check that the previous checkpoint provides its replay buffer and the new training metadata reports a nonzero replay count.
+On a CUDA host, pull the `v1.1.0-unsloth` adapter from DVC and use it as both the trainer's `--previous-checkpoint` and evaluator's `--baseline-checkpoint`. Read `train_gpu.replay_ratio` from `params.yaml`. Check that the previous checkpoint provides its replay buffer and the new training metadata reports a nonzero replay count.
 
 Evaluate on the original v1.1.0 test file. Require a bridge win rate of at least 55%, passing evaluator guardrails, and a before/after review of false confirmations and teencode. Record the result and its evidence in the dataset changelog. Upload the adapter and merged checkpoint to the shared DVC remote only after KEEP.
