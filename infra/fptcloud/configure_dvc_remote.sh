@@ -2,10 +2,12 @@
 set -euo pipefail
 
 # Configure local (git-ignored) DVC remote to use FPT Object Storage (S3-compatible).
-# Writes ONLY to `.dvc/config.local` via `dvc remote modify --local`, never `.dvc/config`.
+# Writes ONLY to `.dvc/config.local`, never committed `.dvc/config`.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=infra/fptcloud/_load_env.sh
+source "$SCRIPT_DIR/_load_env.sh"
 
 REMOTE_NAME="localstore"
 ENV_FILE=""
@@ -20,8 +22,8 @@ Configure DVC's local (git-ignored) remote for FPT Object Storage (S3-compatible
 
 Options:
   --remote <name>       DVC remote name to modify locally (default: localstore)
-  --env-file <path>     Load environment variables from a .env file
-  --persist-creds       Also store AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY in .dvc/config.local
+  --env-file <path>     Load environment variables from a .env file (data-only parser)
+  --persist-creds       Also store AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY in .dvc/config.local (chmod 600)
   --dry-run             Validate inputs and print commands without modifying DVC config
   -h, --help            Show this help message
 
@@ -31,7 +33,7 @@ Required environment variables (or in --env-file):
 
 Optional environment variables:
   FPT_S3_PREFIX         Key prefix inside the bucket (default: data-centric-ml-workflow/dvc)
-  FPT_S3_REGION         Optional S3 region
+  FPT_S3_REGION         Optional S3 region (empty unsets any stale local region)
   AWS_ACCESS_KEY_ID     Required with --persist-creds (or exported in shell for dvc push/pull)
   AWS_SECRET_ACCESS_KEY Required with --persist-creds (or exported in shell for dvc push/pull)
 EOF
@@ -70,19 +72,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$ENV_FILE" ]]; then
-  if [[ ! -f "$ENV_FILE" ]]; then
-    echo "Error: env file not found: $ENV_FILE" >&2
-    exit 1
-  fi
-  set -a
-  # shellcheck disable=SC1090
-  source "$ENV_FILE"
-  set +a
+  load_env_file "$ENV_FILE"
 elif [[ -f "$SCRIPT_DIR/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$SCRIPT_DIR/.env"
-  set +a
+  load_env_file "$SCRIPT_DIR/.env"
 fi
 
 FPT_S3_BUCKET="${FPT_S3_BUCKET:-}"
@@ -111,9 +103,13 @@ if [[ ! "$REMOTE_NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then
   exit 1
 fi
 
-# Strip leading/trailing slashes from prefix
-FPT_S3_PREFIX="${FPT_S3_PREFIX#/}"
-FPT_S3_PREFIX="${FPT_S3_PREFIX%/}"
+# Strip all leading and trailing slashes from prefix
+while [[ "$FPT_S3_PREFIX" == /* ]]; do
+  FPT_S3_PREFIX="${FPT_S3_PREFIX#/}"
+done
+while [[ "$FPT_S3_PREFIX" == */ ]]; do
+  FPT_S3_PREFIX="${FPT_S3_PREFIX%/}"
+done
 
 if [[ -n "$FPT_S3_PREFIX" ]]; then
   REMOTE_URL="s3://${FPT_S3_BUCKET}/${FPT_S3_PREFIX}"
@@ -148,15 +144,53 @@ run_cmd dvc remote modify --local "$REMOTE_NAME" endpointurl "$FPT_S3_ENDPOINT_U
 
 if [[ -n "$FPT_S3_REGION" ]]; then
   run_cmd dvc remote modify --local "$REMOTE_NAME" region "$FPT_S3_REGION"
+else
+  if [[ "$DRY_RUN" == true ]]; then
+    echo "[dry-run] dvc remote modify --local --unset $REMOTE_NAME region"
+  elif [[ -f "$REPO_ROOT/.dvc/config.local" ]] && grep -qE '^[[:space:]]*region[[:space:]]*=' "$REPO_ROOT/.dvc/config.local"; then
+    dvc remote modify --local --unset "$REMOTE_NAME" region
+  fi
 fi
 
 if [[ "$PERSIST_CREDS" == true ]]; then
   if [[ "$DRY_RUN" == true ]]; then
-    echo "[dry-run] dvc remote modify --local $REMOTE_NAME access_key_id <redacted>"
-    echo "[dry-run] dvc remote modify --local $REMOTE_NAME secret_access_key <redacted>"
+    echo "[dry-run] write access_key_id and secret_access_key from env into .dvc/config.local (chmod 600; not passed via CLI args)"
   else
-    dvc remote modify --local "$REMOTE_NAME" access_key_id "$AWS_ACCESS_KEY_ID"
-    dvc remote modify --local "$REMOTE_NAME" secret_access_key "$AWS_SECRET_ACCESS_KEY"
+    # Write credentials directly from environment into .dvc/config.local (chmod 600)
+    # so secrets never appear in `ps` or `/proc/<pid>/cmdline`.
+    REMOTE_NAME="$REMOTE_NAME" python3 - "$REPO_ROOT/.dvc/config.local" <<'PY'
+import configparser
+import os
+import sys
+from pathlib import Path
+
+config_path = Path(sys.argv[1])
+remote_name = os.environ["REMOTE_NAME"]
+section = f'\'remote "{remote_name}"\''
+
+config_path.parent.mkdir(parents=True, exist_ok=True)
+parser = configparser.RawConfigParser()
+if config_path.exists():
+    parser.read(config_path, encoding="utf-8")
+
+# Match DVC's existing section header if already present with or without quotes
+target_section = None
+for existing in parser.sections():
+    if existing == section or existing == f'remote "{remote_name}"':
+        target_section = existing
+        break
+if target_section is None:
+    target_section = section
+    parser.add_section(target_section)
+
+parser.set(target_section, "access_key_id", os.environ["AWS_ACCESS_KEY_ID"])
+parser.set(target_section, "secret_access_key", os.environ["AWS_SECRET_ACCESS_KEY"])
+
+fd = os.open(config_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w", encoding="utf-8") as handle:
+    parser.write(handle)
+os.chmod(config_path, 0o600)
+PY
   fi
 fi
 
@@ -165,6 +199,8 @@ echo "  url         = $REMOTE_URL"
 echo "  endpointurl = $FPT_S3_ENDPOINT_URL"
 if [[ -n "$FPT_S3_REGION" ]]; then
   echo "  region      = $FPT_S3_REGION"
+else
+  echo "  region      = (unset)"
 fi
 echo ""
 echo "Next steps:"

@@ -3,9 +3,15 @@ set -euo pipefail
 
 # End-to-end GGUF packaging + Ollama registration + latency benchmark runner
 # for an FPT Cloud CPU Instance.
+#
+# Writes generated GGUF, Modelfile, and benchmark reports into a dedicated
+# git-ignored output directory (`infra/fptcloud/out/<version>` by default) so
+# committed DVC stage outputs under `examples/vn-groupchat-mvp/deploy/` stay clean.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=infra/fptcloud/_load_env.sh
+source "$SCRIPT_DIR/_load_env.sh"
 
 ENV_FILE=""
 DEPLOY_VERSION="${DEPLOY_VERSION:-v1.1.0}"
@@ -13,6 +19,8 @@ MODEL_NAME="${MODEL_NAME:-vn-groupchat-mvp}"
 QUANTIZATION="${QUANTIZATION:-Q4_K_M}"
 CHECKPOINT_DIR="${CHECKPOINT_DIR:-}"
 DEPLOY_DIR="${DEPLOY_DIR:-}"
+EVAL_REPORT="${EVAL_REPORT:-}"
+ON_DISCARD="${ON_DISCARD:-fail}"
 BENCH_INPUT="${BENCH_INPUT:-}"
 BENCH_OUTPUT="${BENCH_OUTPUT:-}"
 BENCH_LIMIT="${BENCH_LIMIT:-50}"
@@ -28,14 +36,20 @@ usage() {
   cat <<'EOF'
 Usage: deploy_and_benchmark.sh [OPTIONS]
 
-Pull checkpoint (optional), convert & quantize to GGUF + register with Ollama,
-then run scripts.deployer benchmark and demo on a CPU host.
+Pull checkpoint (optional), run promotion-gated packaging (`scripts.deployer package`),
+convert & quantize to GGUF + register with Ollama, then run `scripts.deployer benchmark`
+(enforcing `passed_gate == true`) and `demo` on a CPU host.
 
 Options:
-  --env-file <path>         Load environment variables from a .env file
+  --env-file <path>         Load environment variables from a .env file (data-only parser)
   --version <ver>           Dataset/deploy version (default: v1.1.0)
   --checkpoint <dir>        Path to merged HF checkpoint directory
-  --deploy-dir <dir>        Output dir containing Modelfile & convert_and_quantize.sh
+  --deploy-dir <dir>        Git-ignored output dir for GGUF/Modelfile/reports
+                            (default: infra/fptcloud/out/<version>)
+  --eval-report <path>      Evaluator report JSON enforcing KEEP gate
+                            (default: examples/vn-groupchat-mvp/eval/<version>-eval.json)
+  --on-discard <policy>     Policy when eval decision is DISCARD: fail|allow-baseline|force
+                            (default: fail)
   --model-name <name>       Ollama model name (default: vn-groupchat-mvp)
   --quantization <quant>    GGUF quantization level (default: Q4_K_M)
   --input <jsonl>           Benchmark JSONL dataset (default: frozen test.jsonl for --version)
@@ -43,7 +57,7 @@ Options:
   --limit <n>               Number of benchmark queries (default: 50)
   --target-p95-ms <ms>      p95 latency gate in ms (default: 1500)
   --pull                    Run `dvc pull` before packaging
-  --skip-convert            Skip convert_and_quantize.sh (model already registered in Ollama)
+  --skip-convert            Skip package + convert_and_quantize.sh (model already in Ollama)
   --skip-demo               Skip single-turn demo check after benchmark
   --dry-run                 Validate arguments and print commands without executing
   -h, --help                Show this help message
@@ -56,6 +70,8 @@ CLI_MODEL_NAME=""
 CLI_QUANTIZATION=""
 CLI_CHECKPOINT_DIR=""
 CLI_DEPLOY_DIR=""
+CLI_EVAL_REPORT=""
+CLI_ON_DISCARD=""
 CLI_BENCH_INPUT=""
 CLI_BENCH_OUTPUT=""
 CLI_BENCH_LIMIT=""
@@ -81,6 +97,16 @@ while [[ $# -gt 0 ]]; do
     --deploy-dir)
       [[ $# -ge 2 ]] || { echo "Error: --deploy-dir requires a path." >&2; exit 2; }
       CLI_DEPLOY_DIR="$2"
+      shift 2
+      ;;
+    --eval-report)
+      [[ $# -ge 2 ]] || { echo "Error: --eval-report requires a path." >&2; exit 2; }
+      CLI_EVAL_REPORT="$2"
+      shift 2
+      ;;
+    --on-discard)
+      [[ $# -ge 2 ]] || { echo "Error: --on-discard requires a value." >&2; exit 2; }
+      CLI_ON_DISCARD="$2"
       shift 2
       ;;
     --model-name)
@@ -142,26 +168,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$ENV_FILE" ]]; then
-  if [[ ! -f "$ENV_FILE" ]]; then
-    echo "Error: env file not found: $ENV_FILE" >&2
-    exit 1
-  fi
-  set -a
-  # shellcheck disable=SC1090
-  source "$ENV_FILE"
-  set +a
+  load_env_file "$ENV_FILE"
 elif [[ -f "$SCRIPT_DIR/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$SCRIPT_DIR/.env"
-  set +a
+  load_env_file "$SCRIPT_DIR/.env"
 fi
 
 DEPLOY_VERSION="${CLI_DEPLOY_VERSION:-${DEPLOY_VERSION:-v1.1.0}}"
 MODEL_NAME="${CLI_MODEL_NAME:-${MODEL_NAME:-vn-groupchat-mvp}}"
 QUANTIZATION="${CLI_QUANTIZATION:-${QUANTIZATION:-Q4_K_M}}"
 CHECKPOINT_DIR="${CLI_CHECKPOINT_DIR:-${CHECKPOINT_DIR:-$REPO_ROOT/examples/vn-groupchat-mvp/models/${DEPLOY_VERSION}-merged}}"
-DEPLOY_DIR="${CLI_DEPLOY_DIR:-${DEPLOY_DIR:-$REPO_ROOT/examples/vn-groupchat-mvp/deploy/${DEPLOY_VERSION}}}"
+DEPLOY_DIR="${CLI_DEPLOY_DIR:-${DEPLOY_DIR:-$REPO_ROOT/infra/fptcloud/out/${DEPLOY_VERSION}}}"
+EVAL_REPORT="${CLI_EVAL_REPORT:-${EVAL_REPORT:-$REPO_ROOT/examples/vn-groupchat-mvp/eval/${DEPLOY_VERSION}-eval.json}}"
+ON_DISCARD="${CLI_ON_DISCARD:-${ON_DISCARD:-fail}}"
 BENCH_INPUT="${CLI_BENCH_INPUT:-${BENCH_INPUT:-$REPO_ROOT/examples/vn-groupchat-mvp/versions/${DEPLOY_VERSION}/test.jsonl}}"
 BENCH_OUTPUT="${CLI_BENCH_OUTPUT:-${BENCH_OUTPUT:-${DEPLOY_DIR}/latency_report_ollama_cpu.json}}"
 BENCH_LIMIT="${CLI_BENCH_LIMIT:-${BENCH_LIMIT:-50}}"
@@ -172,6 +190,13 @@ if [[ ! "$BENCH_LIMIT" =~ ^[1-9][0-9]*$ ]]; then
   echo "Error: --limit must be a positive integer, got '$BENCH_LIMIT'." >&2
   exit 1
 fi
+case "$ON_DISCARD" in
+  fail|allow-baseline|force) ;;
+  *)
+    echo "Error: --on-discard must be one of fail|allow-baseline|force, got '$ON_DISCARD'." >&2
+    exit 1
+    ;;
+esac
 
 run_cmd() {
   if [[ "$DRY_RUN" == true ]]; then
@@ -191,19 +216,25 @@ else
 fi
 
 if [[ "$SKIP_CONVERT" == false ]]; then
-  echo "==> [2/4] Packaging, converting to GGUF ($QUANTIZATION), and registering in Ollama"
+  echo "==> [2/4] Promotion-gated packaging, GGUF conversion ($QUANTIZATION), and Ollama registration"
   if [[ "$DRY_RUN" == false && ! -d "$CHECKPOINT_DIR" ]]; then
     echo "Error: Checkpoint directory not found: $CHECKPOINT_DIR" >&2
-    echo "Export a merged Hugging Face checkpoint from GPU training (--backend unsloth) and pull it via DVC first." >&2
+    echo "Export a merged Hugging Face checkpoint from GPU training (--backend unsloth), track it with DVC (dvc add + dvc push), and pull it first." >&2
     exit 1
   fi
-  if [[ ! -x "$DEPLOY_DIR/convert_and_quantize.sh" ]]; then
-    run_cmd python3 -m scripts.deployer package \
-      --checkpoint "$CHECKPOINT_DIR" \
-      --output-dir "$DEPLOY_DIR" \
-      --model-name "$MODEL_NAME" \
-      --quantization "$QUANTIZATION"
+  if [[ "$DRY_RUN" == false && ! -f "$EVAL_REPORT" ]]; then
+    echo "Error: Eval report not found: $EVAL_REPORT" >&2
+    echo "Pass --eval-report <path> pointing to the KEEP-gated evaluator report JSON." >&2
+    exit 1
   fi
+  run_cmd mkdir -p "$DEPLOY_DIR"
+  run_cmd python3 -m scripts.deployer package \
+    --checkpoint "$CHECKPOINT_DIR" \
+    --output-dir "$DEPLOY_DIR" \
+    --eval-report "$EVAL_REPORT" \
+    --on-discard "$ON_DISCARD" \
+    --model-name "$MODEL_NAME" \
+    --quantization "$QUANTIZATION"
   run_cmd env \
     CHECKPOINT_DIR="$CHECKPOINT_DIR" \
     OUTPUT_DIR="$DEPLOY_DIR" \
@@ -215,11 +246,12 @@ else
   echo "==> [2/4] Skipping GGUF conversion (--skip-convert)"
 fi
 
-echo "==> [3/4] Benchmarking Ollama model '$MODEL_NAME' on CPU host"
+echo "==> [3/4] Benchmarking Ollama model '$MODEL_NAME' on CPU host (gate: p95 <= ${TARGET_P95_MS}ms)"
 if [[ "$DRY_RUN" == false && ! -f "$BENCH_INPUT" ]]; then
   echo "Error: Benchmark input file not found: $BENCH_INPUT" >&2
   exit 1
 fi
+run_cmd mkdir -p "$(dirname "$BENCH_OUTPUT")"
 run_cmd python3 -m scripts.deployer benchmark \
   --backend ollama \
   --model-name "$MODEL_NAME" \
@@ -227,6 +259,29 @@ run_cmd python3 -m scripts.deployer benchmark \
   --output "$BENCH_OUTPUT" \
   --limit "$BENCH_LIMIT" \
   --target-p95-ms "$TARGET_P95_MS"
+
+if [[ "$DRY_RUN" == true ]]; then
+  echo "[dry-run] verify passed_gate == true in $BENCH_OUTPUT"
+else
+  python3 - "$BENCH_OUTPUT" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+report_path = Path(sys.argv[1])
+report = json.loads(report_path.read_text(encoding="utf-8"))
+passed = report.get("passed_gate") is True
+p95 = report.get("p95_ms")
+target = report.get("target_p95_ms")
+if not passed:
+    print(
+        f"Error: Latency gate FAILED (p95_ms={p95} > target_p95_ms={target}, report={report_path}).",
+        file=sys.stderr,
+    )
+    raise SystemExit(2)
+print(f"Latency gate PASSED (p95_ms={p95} <= target_p95_ms={target}).")
+PY
+fi
 
 if [[ "$SKIP_DEMO" == false ]]; then
   echo "==> [4/4] Running single-turn demo check"
