@@ -135,9 +135,15 @@ class BridgeComparison:
     tie_rate: float
     quality_delta: float
     token_f1_delta: float
+    win_rate_ci95: tuple[float, float] | None = None
+    quality_delta_ci95: tuple[float, float] | None = None
+    token_f1_delta_ci95: tuple[float, float] | None = None
+    bootstrap_resamples: int | None = None
+    bootstrap_seed: int | None = None
+    by_tone: dict[str, dict[str, Any]] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "baseline_checkpoint_dir": self.baseline_checkpoint_dir,
             "baseline_metrics": self.baseline_metrics.to_dict(),
             "candidate_wins": self.candidate_wins,
@@ -149,6 +155,25 @@ class BridgeComparison:
             "quality_delta": round(self.quality_delta, 4),
             "token_f1_delta": round(self.token_f1_delta, 4),
         }
+        if self.win_rate_ci95 is not None:
+            payload["win_rate_ci95"] = [round(self.win_rate_ci95[0], 4), round(self.win_rate_ci95[1], 4)]
+        if self.quality_delta_ci95 is not None:
+            payload["quality_delta_ci95"] = [
+                round(self.quality_delta_ci95[0], 4),
+                round(self.quality_delta_ci95[1], 4),
+            ]
+        if self.token_f1_delta_ci95 is not None:
+            payload["token_f1_delta_ci95"] = [
+                round(self.token_f1_delta_ci95[0], 4),
+                round(self.token_f1_delta_ci95[1], 4),
+            ]
+        if self.bootstrap_resamples is not None:
+            payload["bootstrap_resamples"] = self.bootstrap_resamples
+        if self.bootstrap_seed is not None:
+            payload["bootstrap_seed"] = self.bootstrap_seed
+        if self.by_tone is not None:
+            payload["by_tone"] = self.by_tone
+        return payload
 
 
 @dataclass(frozen=True)
