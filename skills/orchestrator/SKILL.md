@@ -31,19 +31,19 @@ Or reproduce the full committed MVP pipeline (`generate` → `clean` → `score`
 dvc repro
 ```
 
-> Note: `dvc repro` exiting `0` does **not** imply `KEEP`. The `evaluate` stage passes `--no-fail-on-discard` so DVC records `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json`, and `deploy` uses `deploy.on_discard: allow-baseline` to benchmark the committed TF-IDF baseline (while still failing on any non-baseline `DISCARD` model). Always inspect `promotion.decision` in `eval/v<version>-eval.json` before promoting.
+> Note: `dvc repro` exiting `0` does **not** imply `KEEP`. The `evaluate` stage passes `--no-fail-on-discard` so DVC records `<project>/eval/v1.0.0-eval.json`, and `deploy` uses `deploy.on_discard: allow-baseline` to benchmark the committed TF-IDF baseline (while still failing on any non-baseline `DISCARD` model). Always inspect `promotion.decision` in `eval/v<version>-eval.json` before promoting.
 
 ## Stage-by-stage flow (follow in order, stop when blocked)
 
 | Stage | Skill | Concrete command | Gate / Decision |
 | :--- | :--- | :--- | :--- |
-| 1. Define | `skills/define/SKILL.md` | Lock `examples/vn-groupchat-mvp/README.md` | Schema, primary metric, and latency gate are explicit |
-| 2. Collect | `skills/data-collection/SKILL.md` | `python3 -m scripts.generator --count 750 --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/raw/collection_report.json` | Valid schema, zero real PII, high diversity |
-| 3. Process | `skills/data-process/SKILL.md` | `python3 -m scripts.cleaner --input examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --output examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/processed/processing_report.json` | NFC normalized, PII masked, exact + near-dups removed |
-| 4. Quality-score | `skills/quality-score/SKILL.md` | `python3 -m scripts.scorer --input examples/vn-groupchat-mvp/processed/cleaned_vn_groupchat.jsonl --output examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/scored/quality_report.json --threshold 0.85` | Keep rate is balanced; low-score tail rejected |
-| 5. Version & Split | `skills/version-split/SKILL.md` | `python3 -m scripts.versioner --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl --output-dir examples/vn-groupchat-mvp/versions/v1.0.0 --version 1.0.0 --changelog examples/vn-groupchat-mvp/CHANGELOG.md --idempotent` | Immutable SHA-256 manifest, zero leakage, frozen `test.jsonl` |
-| 6. Train & Eval | `skills/train-eval/SKILL.md` | `python3 -m scripts.trainer --data-dir examples/vn-groupchat-mvp/versions/v1.0.0 --output-dir examples/vn-groupchat-mvp/models/v1.0.0-baseline --backend baseline` then `python3 -m scripts.evaluator --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline --test examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl --output examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` | Promote **only** on `promotion.decision == "KEEP"` (exit `0`; `DISCARD` exits `2`) |
-| 7. Deploy & Infer | `skills/deploy-infer/SKILL.md` | `python3 -m scripts.deployer package --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline --output-dir examples/vn-groupchat-mvp/deploy/v1.0.0 --eval-report examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` (pass `--force` only when intentionally packaging a `DISCARD` baseline for local inspection) then `python3 -m scripts.deployer benchmark --backend local --checkpoint examples/vn-groupchat-mvp/models/v1.0.0-baseline --input examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl --output examples/vn-groupchat-mvp/deploy/v1.0.0/latency_report.json` | Real hardware p95 latency `< 1500ms`; original checkpoint untouched |
+| 1. Define | `skills/define/SKILL.md` | Lock `<project>/README.md` | Schema, primary metric, and latency gate are explicit |
+| 2. Collect | `skills/data-collection/SKILL.md` | `python3 -m scripts.generator --count 750 --output <project>/raw/synthetic_vn_groupchat.jsonl --report <project>/raw/collection_report.json` | Valid schema, zero real PII, high diversity |
+| 3. Process | `skills/data-process/SKILL.md` | `python3 -m scripts.cleaner --input <project>/raw/synthetic_vn_groupchat.jsonl --output <project>/processed/cleaned_vn_groupchat.jsonl --report <project>/processed/processing_report.json` | NFC normalized, PII masked, exact + near-dups removed |
+| 4. Quality-score | `skills/quality-score/SKILL.md` | `python3 -m scripts.scorer --input <project>/processed/cleaned_vn_groupchat.jsonl --output <project>/scored/scored_vn_groupchat.jsonl --report <project>/scored/quality_report.json --threshold 0.85` | Keep rate is balanced; low-score tail rejected |
+| 5. Version & Split | `skills/version-split/SKILL.md` | `python3 -m scripts.versioner --input <project>/scored/scored_vn_groupchat.jsonl --output-dir <project>/versions/v1.0.0 --version 1.0.0 --changelog <project>/CHANGELOG.md --idempotent` | Immutable SHA-256 manifest, zero leakage, frozen `test.jsonl` |
+| 6. Train & Eval | `skills/train-eval/SKILL.md` | `python3 -m scripts.trainer --data-dir <project>/versions/v1.0.0 --output-dir <project>/models/v1.0.0-baseline --backend baseline` then `python3 -m scripts.evaluator --checkpoint <project>/models/v1.0.0-baseline --test <project>/versions/v1.0.0/test.jsonl --output <project>/eval/v1.0.0-eval.json` | Promote **only** on `promotion.decision == "KEEP"` (exit `0`; `DISCARD` exits `2`) |
+| 7. Deploy & Infer | `skills/deploy-infer/SKILL.md` | `python3 -m scripts.deployer package --checkpoint <project>/models/v1.0.0-baseline --output-dir <project>/deploy/v1.0.0 --eval-report <project>/eval/v1.0.0-eval.json` (pass `--force` only when intentionally packaging a `DISCARD` baseline for local inspection) then `python3 -m scripts.deployer benchmark --backend local --checkpoint <project>/models/v1.0.0-baseline --input <project>/versions/v1.0.0/test.jsonl --output <project>/deploy/v1.0.0/latency_report.json` | Real hardware p95 latency `< 1500ms`; original checkpoint untouched |
 
 ## Rules
 - Never skip a failing gate. If `scripts.evaluator` returns `DISCARD`, diagnose the failing metric and iterate on data quality before retraining.
@@ -57,4 +57,4 @@ At the end of a turn, report:
 - What was run and verified (measured metrics)
 - Promotion decision (`KEEP` / `DISCARD` / `N/A`)
 - Next recommended action or blocker
-- Updated run registry (`examples/<project>/eval/runs.jsonl` and `examples/<project>/eval/LEADERBOARD.md` via `python3 -m scripts.leaderboard record`) for every train+eval PR, including `DISCARD` runs
+- Updated run registry (`<project>/eval/runs.jsonl` and `<project>/eval/LEADERBOARD.md` via `python3 -m scripts.leaderboard record`) for every train+eval PR, including `DISCARD` runs

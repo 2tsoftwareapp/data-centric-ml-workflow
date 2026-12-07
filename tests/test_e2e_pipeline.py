@@ -184,7 +184,9 @@ def test_bridge_e2e_keep_preserves_frozen_test_uses_replay_and_deploys(tmp_path:
     summary = json.loads((work_dir / "e2e_summary.json").read_text(encoding="utf-8"))
     assert summary["mode"] == "bridge"
     assert summary["baseline_version"] == str(params["data"]["version"])
-    assert summary["version"] == "1.2.0"
+    major, minor, _ = (int(p) for p in str(params["data"]["version"]).split("."))
+    expected_next = f"{major}.{minor + 1}.0"
+    assert summary["version"] == expected_next
 
     base_manifest = summary["baseline_run"]["manifest"]
     cand_manifest = summary["candidate_run"]["manifest"]
@@ -208,12 +210,12 @@ def test_bridge_e2e_keep_preserves_frozen_test_uses_replay_and_deploys(tmp_path:
     assert "quality_delta" in bridge and "token_f1_delta" in bridge
     assert summary["evaluation"]["promotion"]["decision"] == "KEEP"
     assert summary["deployed"] is True
-    assert (work_dir / "deploy" / "v1.2.0" / "Modelfile").is_file()
+    assert (work_dir / "deploy" / f"v{expected_next}" / "Modelfile").is_file()
 
     changelog_text = (work_dir / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "**Promotion (`v1.1.0`)**" in changelog_text
-    assert "**Promotion (`v1.2.0`)**: `KEEP`" in changelog_text
-    assert "**Bridge vs baseline (`v1.2.0`)**" in changelog_text
+    assert f"**Promotion (`v{summary['baseline_version']}`)**" in changelog_text
+    assert f"**Promotion (`v{expected_next}`)**: `KEEP`" in changelog_text
+    assert f"**Bridge vs baseline (`v{expected_next}`)**" in changelog_text
 
 
 def test_bridge_e2e_discard_on_unmet_win_rate_skips_deploy(tmp_path: Path) -> None:
@@ -250,7 +252,7 @@ def test_bridge_e2e_discard_on_unmet_win_rate_skips_deploy(tmp_path: Path) -> No
     assert not (work_dir / "deploy").exists()
 
     changelog_text = (work_dir / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "**Promotion (`v1.2.0`)**: `DISCARD`" in changelog_text
+    assert f"**Promotion (`v{summary['version']}`)**: `DISCARD`" in changelog_text
 
 
 def test_bridge_e2e_rejects_non_minor_bridge_version(tmp_path: Path) -> None:
@@ -274,85 +276,3 @@ def test_bridge_e2e_rejects_non_minor_bridge_version(tmp_path: Path) -> None:
     )
     assert proc.returncode == 1
     assert "next minor" in proc.stderr
-
-
-def test_bridge_keep_and_discard_on_committed_v1_1_0_frozen_test(tmp_path: Path) -> None:
-    """Prove real KEEP (disjoint new batch + replay) and DISCARD (forgetting) on v1.1.0/test.jsonl."""
-    import hashlib
-
-    def _write_version_dir(dest: Path, version: str, train_l: list[str], val_l: list[str], test_b: bytes) -> None:
-        dest.mkdir(parents=True, exist_ok=True)
-        (dest / "train.jsonl").write_text("\n".join(train_l) + "\n", encoding="utf-8")
-        (dest / "val.jsonl").write_text("\n".join(val_l) + "\n", encoding="utf-8")
-        (dest / "test.jsonl").write_bytes(test_b)
-        manifest = {
-            "version": version,
-            "frozen_test_preserved": True,
-            "counts": {
-                "train": len(train_l),
-                "val": len(val_l),
-                "test": len(test_b.decode("utf-8").splitlines()),
-                "total": len(train_l) + len(val_l) + len(test_b.decode("utf-8").splitlines()),
-            },
-            "split_sha256": {
-                name: hashlib.sha256((dest / f"{name}.jsonl").read_bytes()).hexdigest()
-                for name in ("train", "val", "test")
-            },
-        }
-        (dest / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
-    v110 = _REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.1.0"
-    train_lines = (v110 / "train.jsonl").read_text(encoding="utf-8").splitlines()
-    val_lines = (v110 / "val.jsonl").read_text(encoding="utf-8").splitlines()
-    test_bytes = (v110 / "test.jsonl").read_bytes()
-
-    # Disjoint batches sharing the exact committed v1.1.0 frozen test set.
-    v_base_dir = tmp_path / "v_base"
-    v_new_dir = tmp_path / "v_new"
-    v_forget_dir = tmp_path / "v_forget"
-    _write_version_dir(v_base_dir, "1.1.0", train_lines[:200], val_lines, test_bytes)
-    _write_version_dir(v_new_dir, "1.2.0", train_lines[200:], val_lines, test_bytes)
-    # Catastrophic-forgetting batch: only 60 single-tone samples with replay_ratio=0.0.
-    formal_only = [l for l in train_lines[200:] if '"tone": "formal"' in l][:60]
-    _write_version_dir(v_forget_dir, "1.2.0", formal_only, val_lines, test_bytes)
-
-    m_base = tmp_path / "m_base"
-    m_new = tmp_path / "m_new"
-    m_forget = tmp_path / "m_forget"
-    subprocess.run(
-        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(v_base_dir), "--output-dir", str(m_base), "--backend", "baseline", "--seed", "42"],
-        cwd=_REPO_ROOT, check=True, capture_output=True, text=True,
-    )
-    subprocess.run(
-        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(v_new_dir), "--output-dir", str(m_new), "--backend", "baseline", "--previous-checkpoint", str(m_base), "--replay-ratio", "0.10", "--seed", "42"],
-        cwd=_REPO_ROOT, check=True, capture_output=True, text=True,
-    )
-    new_meta = json.loads((m_new / "checkpoint_meta.json").read_text(encoding="utf-8"))
-    assert new_meta["replay_samples"] > 0
-
-    subprocess.run(
-        [sys.executable, "-m", "scripts.trainer", "--data-dir", str(v_forget_dir), "--output-dir", str(m_forget), "--backend", "baseline", "--previous-checkpoint", str(m_base), "--replay-ratio", "0.0", "--seed", "42"],
-        cwd=_REPO_ROOT, check=True, capture_output=True, text=True,
-    )
-
-    keep_out = tmp_path / "keep_eval.json"
-    keep_proc = subprocess.run(
-        [sys.executable, "-m", "scripts.evaluator", "--checkpoint", str(m_new), "--baseline-checkpoint", str(m_base), "--test", str(v110 / "test.jsonl"), "--output", str(keep_out), "--max-dup-rate", "0.10", "--min-win-rate", "0.55"],
-        cwd=_REPO_ROOT, capture_output=True, text=True, check=False,
-    )
-    assert keep_proc.returncode == 0, keep_proc.stderr
-    keep_data = json.loads(keep_out.read_text(encoding="utf-8"))
-    assert keep_data["promotion"]["decision"] == "KEEP"
-    assert keep_data["bridge"]["candidate_win_rate"] >= 0.55
-    assert keep_data["bridge"]["quality_delta"] > 0
-
-    disc_out = tmp_path / "discard_eval.json"
-    disc_proc = subprocess.run(
-        [sys.executable, "-m", "scripts.evaluator", "--checkpoint", str(m_forget), "--baseline-checkpoint", str(m_new), "--test", str(v110 / "test.jsonl"), "--output", str(disc_out), "--max-dup-rate", "0.10", "--min-win-rate", "0.55"],
-        cwd=_REPO_ROOT, capture_output=True, text=True, check=False,
-    )
-    assert disc_proc.returncode == 2, disc_proc.stderr
-    disc_data = json.loads(disc_out.read_text(encoding="utf-8"))
-    assert disc_data["promotion"]["decision"] == "DISCARD"
-    assert disc_data["bridge"]["candidate_win_rate"] < 0.55
-    assert disc_data["bridge"]["quality_delta"] < 0

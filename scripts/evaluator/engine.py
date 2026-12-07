@@ -125,7 +125,9 @@ def _sha_matches_manifest(manifest_path: Path, test_sha256: str) -> bool | None:
 
 
 def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[2]
+    from scripts.common.paths import find_project_root
+
+    return find_project_root(fallback=Path(__file__).resolve().parents[2])
 
 
 def _normalize_dataset_version(version: str) -> str:
@@ -306,14 +308,14 @@ def _verify_frozen_test(
         return None, None
     data_path = Path(data_dir)
     if not data_path.is_absolute() and not data_path.exists():
-        repo_candidate = Path(__file__).resolve().parents[2] / data_path
+        repo_candidate = _repo_root() / data_path
         if repo_candidate.exists():
             data_path = repo_candidate
     manifest_path = data_path / "manifest.json"
     matched = _sha_matches_manifest(manifest_path, test_sha256)
     if matched is None:
         return None, None
-    repo_root = Path(__file__).resolve().parents[2]
+    repo_root = _repo_root()
     try:
         source = manifest_path.resolve().relative_to(repo_root).as_posix()
     except ValueError:

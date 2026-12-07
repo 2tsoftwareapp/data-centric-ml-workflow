@@ -24,13 +24,41 @@ from scripts.deployer import (
 from scripts.deployer.cli import main as deployer_main
 from scripts.trainer.backends import DEFAULT_SYSTEM_PROMPT, build_system_prompt
 
+import atexit
+import shutil
+import tempfile
+
+from scripts.generator.cli import main as generator_main
+from scripts.trainer import TrainConfig, train_model
+from scripts.versioner.cli import main as versioner_main
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
-BASELINE_CHECKPOINT = (
-    REPO_ROOT / "examples" / "vn-groupchat-mvp" / "models" / "v1.0.0-baseline"
-)
-TEST_DATASET = (
-    REPO_ROOT / "examples" / "vn-groupchat-mvp" / "versions" / "v1.0.0" / "test.jsonl"
-)
+
+
+def _build_deployer_fixtures() -> tuple[Path, Path]:
+    base = Path(tempfile.mkdtemp(prefix="dcmw_deployer_fixtures_"))
+    atexit.register(shutil.rmtree, base, True)
+    raw = base / "raw.jsonl"
+    assert generator_main(
+        ["--count", "200", "--seed", "42", "--output", str(raw), "--report", str(base / "gen_report.json")]
+    ) == 0
+    ver_dir = base / "versions" / "v1.0.0"
+    assert versioner_main(
+        ["--input", str(raw), "--output-dir", str(ver_dir), "--version", "1.0.0", "--seed", "42"]
+    ) == 0
+    ckpt_dir = base / "models" / "v1.0.0-baseline"
+    train_model(
+        TrainConfig(
+            data_dir=str(ver_dir),
+            output_dir=str(ckpt_dir),
+            backend="baseline",
+            seed=42,
+        )
+    )
+    return ckpt_dir, ver_dir / "test.jsonl"
+
+
+BASELINE_CHECKPOINT, TEST_DATASET = _build_deployer_fixtures()
 
 
 def _snapshot_dir_hashes(directory: Path) -> dict[str, str]:

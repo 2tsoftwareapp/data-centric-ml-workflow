@@ -12,63 +12,18 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      DVC_REMOTE_URL: ${{ secrets.DVC_REMOTE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-      - name: Install dev dependencies
-        run: python3 -m pip install -r requirements-dev.txt
-      - name: Run test suite
+      - name: Install framework & dev dependencies
+        run: python3 -m pip install -e ".[dev]"
+      - name: Run framework test suite
         run: python3 -m pytest -v
-      - name: Verify committed synthetic dataset reproducibility
+      - name: Smoke-test non-editable wheel install from outside repo
         run: |
-          COUNT=$(python3 -c "from scripts.common.params import load_params; print(load_params()['data']['count'])")
-          SEED=$(python3 -c "from scripts.common.params import load_params; print(load_params()['data']['seed'])")
-          python3 -m scripts.generator --count "$COUNT" --seed "$SEED" --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl --report examples/vn-groupchat-mvp/raw/collection_report.json
-          git diff --exit-code examples/vn-groupchat-mvp/raw/
-      - name: Install DVC
-        run: python3 -m pip install "dvc[s3,gs,ssh]>=3.0,<4"
-      - name: Configure the DVC remote
-        if: ${{ env.DVC_REMOTE_URL != '' }}
-        env:
-          DVC_REMOTE_ENDPOINT_URL: ${{ secrets.DVC_REMOTE_ENDPOINT_URL }}
-          DVC_REMOTE_REGION: ${{ secrets.DVC_REMOTE_REGION }}
-        run: |
-          dvc remote modify --local localstore url "$DVC_REMOTE_URL"
-          if [ -n "${DVC_REMOTE_ENDPOINT_URL:-}" ]; then
-            dvc remote modify --local localstore endpointurl "$DVC_REMOTE_ENDPOINT_URL"
-          fi
-          if [ -n "${DVC_REMOTE_REGION:-}" ]; then
-            dvc remote modify --local localstore region "$DVC_REMOTE_REGION"
-          fi
-      - name: Pull DVC-tracked baseline artifacts
-        if: ${{ env.DVC_REMOTE_URL != '' }}
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        run: |
-          dvc pull --allow-missing dvc.yaml
-      - name: Pull and verify the published GGUF
-        if: ${{ env.DVC_REMOTE_URL != '' && github.ref == 'refs/heads/main' }}
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        run: |
-          GGUF=examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf
-          dvc pull "$GGUF.dvc"
-          python3 -m scripts.check_gguf_checksum "$GGUF.dvc"
-      - name: Report skipped GGUF download
-        if: ${{ env.DVC_REMOTE_URL == '' || github.ref != 'refs/heads/main' }}
-        run: |
-          if [ -z "$DVC_REMOTE_URL" ]; then
-            echo "::notice::Skipped GGUF download and checksum because DVC_REMOTE_URL is unset."
-          else
-            echo "::notice::The authenticated GGUF download only runs on main."
-          fi
-      - name: Verify dvc.lock is not stale
-        run: dvc status --json | python3 -m scripts.check_dvc_lock
+          python3 -m venv /tmp/dcmw-wheel-venv
+          /tmp/dcmw-wheel-venv/bin/pip install --quiet .
+          (cd /tmp && /tmp/dcmw-wheel-venv/bin/python -c "from scripts.common.params import load_params; p = load_params(); assert p['data']['seed'] == 42")
+          (cd /tmp && /tmp/dcmw-wheel-venv/bin/python -m scripts.leaderboard --help > /dev/null)

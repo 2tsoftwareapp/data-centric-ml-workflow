@@ -27,10 +27,10 @@ Create an initial semantic version (`v1.0.0`) with stratified `train`/`val`/`tes
 
 ```bash
 python3 -m scripts.versioner \
-  --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat.jsonl \
-  --output-dir examples/vn-groupchat-mvp/versions/v1.0.0 \
+  --input <project>/scored/scored_vn_groupchat.jsonl \
+  --output-dir <project>/versions/v1.0.0 \
   --version 1.0.0 \
-  --changelog examples/vn-groupchat-mvp/CHANGELOG.md \
+  --changelog <project>/CHANGELOG.md \
   --note "Initial MVP dataset (611 scored Vietnamese group-chat samples, threshold 0.85)" \
   --seed 42
 ```
@@ -39,11 +39,11 @@ Create a follow-up `MINOR` version (`v1.1.0`) while preserving the frozen test s
 
 ```bash
 python3 -m scripts.versioner \
-  --input examples/vn-groupchat-mvp/scored/scored_vn_groupchat_v1_1.jsonl \
-  --output-dir examples/vn-groupchat-mvp/versions/v1.1.0 \
+  --input <project>/scored/scored_vn_groupchat_v1_1.jsonl \
+  --output-dir <project>/versions/v1.1.0 \
   --version 1.1.0 \
-  --frozen-test examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl \
-  --changelog examples/vn-groupchat-mvp/CHANGELOG.md \
+  --frozen-test <project>/versions/v1.0.0/test.jsonl \
+  --changelog <project>/CHANGELOG.md \
   --note "Added new high-quality batch"
 ```
 

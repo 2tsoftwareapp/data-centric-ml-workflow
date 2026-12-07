@@ -6,7 +6,7 @@ description: Collect or generate raw data for the defined task. Supports real so
 # Data Collection Skill
 
 ## When to use
-After the task, schema, and metrics are locked in `define` (for example, `examples/vn-groupchat-mvp/README.md`).
+After the task, schema, and metrics are locked in `define` (for example, `<project>/README.md`).
 
 ## Implementation
 Synthetic generator package: `scripts/generator/` (pure Python stdlib, runnable as `python3 -m scripts.generator`).
@@ -27,8 +27,8 @@ With the default `--max-similarity 0.50`, practical single-seed capacity is ~1,5
 ```bash
 python3 -m scripts.generator \
   --count 750 \
-  --output examples/vn-groupchat-mvp/raw/synthetic_vn_groupchat.jsonl \
-  --report examples/vn-groupchat-mvp/raw/collection_report.json \
+  --output <project>/raw/synthetic_vn_groupchat.jsonl \
+  --report <project>/raw/collection_report.json \
   --seed 42
 ```
 
@@ -37,9 +37,9 @@ python3 -m scripts.generator \
 2. Choose or combine sources (real anonymized logs, synthetic generator, or public datasets).
 3. Run `python3 -m scripts.generator` (or custom collector) to produce raw JSONL and a collection report.
 4. Confirm every record passes `validate_record` (non-empty required fields, allowed `tone`, reply length `4` to `300` chars).
-5. Save raw data under `examples/<project>/raw/` with provenance metadata and pass it to `skills/data-process`.
+5. Save raw data under `<project>/raw/` with provenance metadata and pass it to `skills/data-process`.
 
-For the MVP grounding batch, read the [error analysis](../../examples/vn-groupchat-mvp/scored/ERROR_ANALYSIS.md) before curating examples. Use the held-out cases to identify error patterns, then write new scenarios with distinct prompts and IDs. Run the cleaner and scorer before versioning, and leave the frozen test unchanged.
+For the MVP grounding batch, read the `<project>/scored/ERROR_ANALYSIS.md` (error analysis) before curating examples. Use the held-out cases to identify error patterns, then write new scenarios with distinct prompts and IDs. Run the cleaner and scorer before versioning, and leave the frozen test unchanged.
 
 ## Rules
 - Never include real PII without explicit anonymization.
