@@ -11,3 +11,6 @@ __pycache__/
 infra/fptcloud/.env
 infra/fptcloud/out/
 trainer_log.jsonl
+# Local pairwise/judge audit outputs with full turn context (use `git add -f` for reviewed evidence)
+*-pairwise*.json
+*-judge*.json

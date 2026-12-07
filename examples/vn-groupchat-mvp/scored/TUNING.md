@@ -88,3 +88,17 @@ We expanded `scripts/generator/templates.py` from `10` → `20` Vietnamese group
 Even after doubling scenario diversity to 20 topics, a stateless retrieval model over `train.jsonl` faces a high reference collision expectation on a `70 / 15 / 15` split (`N_test / N_train ≈ 0.214`): under uniform random retrieval with replacement, the expected duplicate rate is `N_test / (2 * N_train) ≈ 10.7%` (deterministic TF-IDF still remains above `3%`; see `examples/vn-groupchat-mvp/eval/v1.1.0-eval.json` for the exact measured `dup_rate`).
 
 Accordingly, we **do not loosen** `max_dup_rate = 0.03` or `threshold = 0.85`: the `v1.1.0` TF-IDF baseline remains `DISCARD`, preserving a strict metric gate that requires sufficiently diverse replies (for example, a generative fine-tuned model in #22).
+
+### 4. Quantitative duplication audit on `v1.1.0` & template-skeleton filter for `v1.3.0+` (#60)
+
+Measuring duplication directly across `v1.1.0` splits (`train=1,008`, `val=216`, `train+val=1,224`) shows **zero** internal duplicates at every level:
+
+| Split | Rows | Exact reply dups | 3-gram Jaccard `>= 0.70` | 3-gram Jaccard `>= 0.50` | Skeleton dups (numbers/times/proper nouns masked) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `v1.1.0/train.jsonl` | `1,008` | `0` | `0` | `0` | `0` |
+| `v1.1.0/val.jsonl` | `216` | `0` | `0` | `0` | `0` |
+| `train + val` | `1,224` | `0` | `0` | `0` | `0` |
+
+Why `v1.1.0-baseline` still records `dup_rate = 0.0372` (`8 / 215` duplicate prediction turns, `207` unique replies out of `215` frozen test turns): `BaselineModel` is a 1-NN TF-IDF retriever over `train.jsonl`. Across 20 topics × 3 tones (`60` buckets, ~`3.6` test turns/bucket), 8 pairs of test queries share high topical overlap (e.g., Nha Trang weekend trip, IELTS 7.0 study group) and retrieve the same training reply. Generative Unsloth models (`v1.1.0-unsloth`, `v1.2.0-unsloth`, GGUF `Q4_K_M`) all achieve `dup_rate = 0.0000` on the exact same frozen test set.
+
+To prevent slot-swapped template clones from entering larger `v1.3.0+` batches, `scripts.cleaner` now supports `--dedup-skeleton` (masking numbers/times and mid-sentence proper nouns via `reply_skeleton` and dropping `template_duplicate` rows). Existing locked `v1.1.0` DVC stages keep default `--dedup-skeleton` off to preserve byte-identical reproducibility; all `v1.3.0+` data batches must pass `python3 -m scripts.cleaner --dedup-skeleton --near-dedup-threshold 0.50` before scoring and versioning.

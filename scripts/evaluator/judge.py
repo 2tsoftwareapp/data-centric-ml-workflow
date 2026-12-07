@@ -103,7 +103,13 @@ def judge_pairs(
         })
 
     outcomes = (*_OUTCOMES, "order_sensitive", "invalid", "not_judged")
+    judged_turns = sum(
+        agreement[heuristic][outcome]
+        for heuristic in _OUTCOMES
+        for outcome in (*_OUTCOMES, "order_sensitive")
+    )
     matches = sum(agreement[outcome][outcome] for outcome in _OUTCOMES)
+    agreement_rate = round(matches / judged_turns, 4) if judged_turns else None
     return {
         "model": model,
         **metadata,
@@ -112,7 +118,8 @@ def judge_pairs(
         "num_predict": 16,
         "prompt_sha256": hashlib.sha256(_SYSTEM_PROMPT.encode()).hexdigest(),
         "error": error,
-        "agreement_rate": round(matches / len(turns), 4),
+        "judged_turns": judged_turns,
+        "agreement_rate": agreement_rate,
         "agreement_by_heuristic": {
             heuristic: {outcome: counts[outcome] for outcome in outcomes}
             for heuristic, counts in agreement.items()

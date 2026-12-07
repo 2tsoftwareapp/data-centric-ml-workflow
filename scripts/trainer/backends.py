@@ -9,6 +9,7 @@ import random
 import re
 import subprocess
 import time
+import warnings
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timezone
@@ -486,6 +487,45 @@ def _is_finite_number(val: Any) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
 
 
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _check_val_train_disjoint(
+    train_records: Sequence[dict[str, Any]],
+    val_records: Sequence[dict[str, Any]],
+    val_path: Path,
+) -> None:
+    if not val_records:
+        return
+    train_ids = {_extract_id(r) for r in train_records if _extract_id(r)}
+    val_ids = {_extract_id(r) for r in val_records if _extract_id(r)}
+    overlap_ids = sorted(train_ids & val_ids)
+    if overlap_ids:
+        raise ValueError(
+            f"Validation split ({val_path}) shares {len(overlap_ids)} ID(s) with train.jsonl "
+            f"(e.g. {overlap_ids[:3]}). Refusing to train with leaking validation data."
+        )
+    train_prompts = {
+        (_extract_field(r, ("context",)), _extract_field(r, ("question", "input", "prompt")))
+        for r in train_records
+    }
+    val_prompts = {
+        (_extract_field(r, ("context",)), _extract_field(r, ("question", "input", "prompt")))
+        for r in val_records
+    }
+    overlap_prompts = [p for p in (train_prompts & val_prompts) if p[0] or p[1]]
+    if overlap_prompts:
+        raise ValueError(
+            f"Validation split ({val_path}) shares {len(overlap_prompts)} (context, question) "
+            "prompt(s) with train.jsonl. Refusing to train with leaking validation data."
+        )
+
+
 def _extract_trainer_metrics(
     train_result: Any,
     log_history: Sequence[dict[str, Any]],
@@ -707,19 +747,41 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     start_time = time.perf_counter()
     data_dir = Path(config.data_dir)
     train_path = data_dir / "train.jsonl"
-    val_path = data_dir / "val.jsonl"
+    val_path = Path(config.val_path) if config.val_path is not None else (data_dir / "val.jsonl")
     test_path = data_dir / "test.jsonl"
 
     if not train_path.exists():
         raise FileNotFoundError(f"Training split not found: {train_path}")
+    if config.val_path is not None and not val_path.exists():
+        raise FileNotFoundError(f"Validation split not found: {val_path}")
 
     train_records = _load_jsonl(train_path)
     if not train_records:
         raise ValueError(f"Training split is empty: {train_path}")
 
     val_records = _load_jsonl(val_path) if val_path.exists() else []
+    _check_val_train_disjoint(train_records, val_records, val_path)
+    if config.min_val_samples > 0 and len(val_records) < config.min_val_samples:
+        msg = (
+            f"Validation split ({val_path}) has only {len(val_records)} sample(s), "
+            f"below min_val_samples={config.min_val_samples}. Pass --val pointing to a "
+            "large validation set (e.g. examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl) "
+            "before using validation loss or early stopping."
+        )
+        if config.strict_val:
+            raise ValueError(msg)
+        if config.backend == "unsloth" or config.val_path is not None:
+            warnings.warn(msg, RuntimeWarning, stacklevel=2)
+    default_val_path = data_dir / "val.jsonl"
+    default_val_records = (
+        _load_jsonl(default_val_path)
+        if default_val_path.exists() and default_val_path.resolve() != val_path.resolve()
+        else []
+    )
     test_records = _load_jsonl(test_path) if test_path.exists() else []
-    excluded_records = val_records + test_records
+    excluded_records = val_records + default_val_records + test_records
+    recorded_val_path = str(val_path) if val_path.exists() else None
+    recorded_val_sha256 = _sha256_file(val_path) if val_path.exists() else None
     dataset_version = _load_dataset_version(data_dir)
     replay_records = _load_previous_replay_records(config.previous_checkpoint)
 
@@ -789,6 +851,8 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             code_version=code_version,
             hardware=train_hardware,
             merged_checkpoint_dir=merged_dir,
+            val_path=recorded_val_path,
+            val_sha256=recorded_val_sha256,
             train_loss=train_metrics["train_loss"],
             train_loss_history=train_metrics["train_loss_history"],
             val_loss=train_metrics["val_loss"],

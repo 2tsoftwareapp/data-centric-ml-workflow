@@ -417,3 +417,38 @@ def test_cli_handles_deeply_nested_json_without_traceback(tmp_path: Path) -> Non
     assert proc.returncode == 1
     assert "Error:" in proc.stderr
     assert "Traceback" not in proc.stderr
+
+
+def test_dedup_skeleton_drops_slot_swapped_template_clones() -> None:
+    from scripts.cleaner.steps import reply_skeleton
+
+    r1 = "Tối lúc 19h00 ghé quán ở Quận 1 nha mọi người."
+    r2 = "Tối lúc 20h30 ghé quán ở Bình Thạnh nha mọi người."
+    r3 = "Mình sẽ báo lại lịch sau khi hỏi lễ tân nhé."
+    assert reply_skeleton(r1) == reply_skeleton(r2)
+    assert reply_skeleton(r1) != reply_skeleton(r3)
+
+    # Negative cases: lowercase Vietnamese words with diacritics and sentence-initial words must NOT be masked.
+    assert reply_skeleton("Chiều nay ổn không anh em") != reply_skeleton("Chiều nay đẹp không anh em")
+    assert reply_skeleton("Mình đi ăn trưa nhé") == "mình đi ăn trưa nhé"
+    assert reply_skeleton("Ok. Mình chốt vậy nhé") != reply_skeleton("Ok. Bạn chốt vậy nhé")
+    assert "<slot>" in reply_skeleton("Nhóm ôn IELTS ở TP.HCM tối nay nha")
+
+    records = [
+        {"id": "t1", "context": "Nhóm hẹn ăn tối.", "question": "Mấy giờ?", "reply": r1, "tone": "informal"},
+        {"id": "t2", "context": "Nhóm hẹn ăn tối.", "question": "Ở đâu?", "reply": r2, "tone": "informal"},
+        {"id": "t3", "context": "Nhóm hỏi lịch.", "question": "Khi nào?", "reply": r3, "tone": "informal"},
+    ]
+    # Default (dedup_skeleton=False) keeps both if shingle similarity <= threshold (0.85).
+    kept_default, rep_default = clean_records(records, CleanerConfig(near_dedup_threshold=0.85))
+    assert len(kept_default) == 3
+    assert rep_default.template_duplicates_removed == 0
+
+    # With dedup_skeleton=True, the slot-swapped clone is dropped as template_duplicate.
+    kept_strict, rep_strict = clean_records(
+        records, CleanerConfig(near_dedup_threshold=0.85, dedup_skeleton=True)
+    )
+    assert [r["id"] for r in kept_strict] == ["t1", "t3"]
+    assert rep_strict.template_duplicates_removed == 1
+    assert rep_strict.dropped_reasons == {"template_duplicate": 1}
+    assert rep_strict.to_dict()["template_duplicates_removed"] == 1

@@ -32,6 +32,9 @@ class TrainConfig:
     seed: int = 42
     save_merged_dir: str | None = None
     meta_output: str | None = None
+    val_path: str | None = None
+    min_val_samples: int = 50
+    strict_val: bool = False
 
     @property
     def effective_lora_alpha(self) -> int:
@@ -74,6 +77,16 @@ class TrainConfig:
             raise ValueError("previous_checkpoint must be None or a non-empty string")
         if not _is_valid_int(self.seed):
             raise ValueError(f"seed must be an integer, got {self.seed!r}")
+        if self.val_path is not None and (
+            not isinstance(self.val_path, str) or not self.val_path.strip()
+        ):
+            raise ValueError("val_path must be None or a non-empty string")
+        if not _is_valid_int(self.min_val_samples) or self.min_val_samples < 0:
+            raise ValueError(
+                f"min_val_samples must be an integer >= 0, got {self.min_val_samples!r}"
+            )
+        if not isinstance(self.strict_val, bool):
+            raise ValueError(f"strict_val must be a bool, got {self.strict_val!r}")
         if self.save_merged_dir is not None:
             if not isinstance(self.save_merged_dir, str) or not self.save_merged_dir.strip():
                 raise ValueError("save_merged_dir must be None or a non-empty string")
@@ -119,10 +132,12 @@ class TrainMetadata:
     hardware: dict[str, Any] | None = None
     merged_checkpoint_dir: str | None = None
     lora_alpha: int | None = None
+    val_path: str | None = None
+    val_sha256: str | None = None
     train_loss: float | None = None
-    train_loss_history: tuple[dict[str, float], ...] = ()
+    train_loss_history: tuple[dict[str, Any], ...] = ()
     val_loss: float | None = None
-    val_loss_history: tuple[dict[str, float], ...] = ()
+    val_loss_history: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -152,6 +167,10 @@ class TrainMetadata:
             "created_at": self.created_at,
             "artifact_files": list(self.artifact_files),
         }
+        if self.val_path is not None:
+            payload["val_path"] = self.val_path
+        if self.val_sha256 is not None:
+            payload["val_sha256"] = self.val_sha256
         if self.hardware is not None:
             payload["hardware"] = self.hardware
         if self.merged_checkpoint_dir is not None:
