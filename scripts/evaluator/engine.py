@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import random
 import re
 import time
 import warnings
@@ -640,6 +641,67 @@ def _ollama_eval_metadata(
     }
 
 
+_DEFAULT_BOOTSTRAP_RESAMPLES = 1000
+_DEFAULT_BOOTSTRAP_SEED = 42
+
+
+def _quantile(sorted_vals: Sequence[float], q: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    if len(sorted_vals) == 1:
+        return float(sorted_vals[0])
+    pos = q * (len(sorted_vals) - 1)
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    if lo == hi:
+        return float(sorted_vals[lo])
+    frac = pos - lo
+    return float(sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac)
+
+
+def bootstrap_bridge_ci(
+    win_scores: Sequence[float],
+    quality_diffs: Sequence[float],
+    f1_diffs: Sequence[float],
+    *,
+    n_resamples: int = _DEFAULT_BOOTSTRAP_RESAMPLES,
+    seed: int = _DEFAULT_BOOTSTRAP_SEED,
+) -> dict[str, tuple[float, float]]:
+    """Compute deterministic paired bootstrap 95% CIs for bridge win-rate and metric deltas."""
+    n = len(win_scores)
+    if n == 0 or len(quality_diffs) != n or len(f1_diffs) != n:
+        raise ValueError("win_scores, quality_diffs, and f1_diffs must be non-empty and equal length")
+    if n_resamples < 1:
+        raise ValueError(f"n_resamples must be >= 1, got {n_resamples!r}")
+
+    rng = random.Random(seed)
+    boot_win: list[float] = []
+    boot_q: list[float] = []
+    boot_f1: list[float] = []
+    inv_n = 1.0 / n
+    for _ in range(n_resamples):
+        w_sum = 0.0
+        q_sum = 0.0
+        f_sum = 0.0
+        for _ in range(n):
+            idx = rng.randrange(n)
+            w_sum += win_scores[idx]
+            q_sum += quality_diffs[idx]
+            f_sum += f1_diffs[idx]
+        boot_win.append(w_sum * inv_n)
+        boot_q.append(q_sum * inv_n)
+        boot_f1.append(f_sum * inv_n)
+
+    boot_win.sort()
+    boot_q.sort()
+    boot_f1.sort()
+    return {
+        "win_rate_ci95": (_quantile(boot_win, 0.025), _quantile(boot_win, 0.975)),
+        "quality_delta_ci95": (_quantile(boot_q, 0.025), _quantile(boot_q, 0.975)),
+        "token_f1_delta_ci95": (_quantile(boot_f1, 0.025), _quantile(boot_f1, 0.975)),
+    }
+
+
 def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
     """Evaluate a checkpoint (and optional baseline bridge run) on a frozen test set."""
     test_records = _load_jsonl(config.test_path)
@@ -678,17 +740,39 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
 
         counts: Counter[Outcome] = Counter()
         total = len(test_records)
+        win_scores: list[float] = []
+        quality_diffs: list[float] = []
+        f1_diffs: list[float] = []
+        tone_buckets: dict[str, dict[str, Any]] = {}
 
         for idx in range(total):
             cand_combined = 0.6 * cand_quality[idx] + 0.4 * cand_f1[idx]
             base_combined = 0.6 * base_quality[idx] + 0.4 * base_f1[idx]
             diff = cand_combined - base_combined
             outcome: Outcome = "tie"
+            win_score = 0.5
             if diff > _BRIDGE_MARGIN:
                 outcome = "candidate"
+                win_score = 1.0
             elif diff < -_BRIDGE_MARGIN:
                 outcome = "baseline"
+                win_score = 0.0
             counts[outcome] += 1
+            q_diff = cand_quality[idx] - base_quality[idx]
+            f_diff = cand_f1[idx] - base_f1[idx]
+            win_scores.append(win_score)
+            quality_diffs.append(q_diff)
+            f1_diffs.append(f_diff)
+
+            tone_key = str(cand_samples[idx].tone or "unknown")
+            bucket = tone_buckets.setdefault(
+                tone_key,
+                {"candidate": 0, "baseline": 0, "tie": 0, "q_diffs": [], "f_diffs": []},
+            )
+            bucket[outcome] += 1
+            bucket["q_diffs"].append(q_diff)
+            bucket["f_diffs"].append(f_diff)
+
             if config.pairwise_details or config.judge is not None:
                 candidate = cand_samples[idx]
                 turns.append({
@@ -702,6 +786,28 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
                     "heuristic": outcome,
                 })
 
+        bootstrap_seed = config.seed if config.seed is not None else _DEFAULT_BOOTSTRAP_SEED
+        ci = bootstrap_bridge_ci(
+            win_scores,
+            quality_diffs,
+            f1_diffs,
+            n_resamples=_DEFAULT_BOOTSTRAP_RESAMPLES,
+            seed=bootstrap_seed,
+        )
+        by_tone: dict[str, dict[str, Any]] = {}
+        for tone_key in sorted(tone_buckets):
+            b = tone_buckets[tone_key]
+            n_tone = b["candidate"] + b["baseline"] + b["tie"]
+            by_tone[tone_key] = {
+                "count": n_tone,
+                "candidate_wins": b["candidate"],
+                "baseline_wins": b["baseline"],
+                "ties": b["tie"],
+                "candidate_win_rate": round((b["candidate"] + 0.5 * b["tie"]) / n_tone, 4),
+                "quality_delta": round(sum(b["q_diffs"]) / n_tone, 4),
+                "token_f1_delta": round(sum(b["f_diffs"]) / n_tone, 4),
+            }
+
         cand_wins, base_wins, ties = counts["candidate"], counts["baseline"], counts["tie"]
         bridge = BridgeComparison(
             baseline_checkpoint_dir=config.baseline_checkpoint_dir,
@@ -714,6 +820,12 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
             tie_rate=ties / total,
             quality_delta=cand_metrics.mean_quality_score - base_metrics.mean_quality_score,
             token_f1_delta=cand_metrics.mean_token_f1 - base_metrics.mean_token_f1,
+            win_rate_ci95=ci["win_rate_ci95"],
+            quality_delta_ci95=ci["quality_delta_ci95"],
+            token_f1_delta_ci95=ci["token_f1_delta_ci95"],
+            bootstrap_resamples=_DEFAULT_BOOTSTRAP_RESAMPLES,
+            bootstrap_seed=bootstrap_seed,
+            by_tone=by_tone,
         )
 
     promotion = decide_promotion(
