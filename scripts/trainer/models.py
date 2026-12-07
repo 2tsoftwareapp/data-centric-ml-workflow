@@ -68,9 +68,9 @@ class TrainConfig:
             raise ValueError(
                 f"max_seq_length must be an integer >= 64, got {self.max_seq_length!r}"
             )
-        if not _is_valid_number(self.replay_ratio) or not (0.0 <= self.replay_ratio <= 1.0):
+        if not _is_valid_number(self.replay_ratio) or self.replay_ratio < 0.0:
             raise ValueError(
-                f"replay_ratio must be between 0.0 and 1.0, got {self.replay_ratio!r}"
+                f"replay_ratio must be a finite number >= 0.0, got {self.replay_ratio!r}"
             )
         if self.previous_checkpoint is not None and (
             not isinstance(self.previous_checkpoint, str) or not self.previous_checkpoint.strip()

@@ -120,7 +120,10 @@ class TestConfigsAndFormatting:
         with pytest.raises(ValueError, match="epochs"):
             TrainConfig(data_dir="d", output_dir="o", epochs=0)
         with pytest.raises(ValueError, match="replay_ratio"):
-            TrainConfig(data_dir="d", output_dir="o", replay_ratio=1.5)
+            TrainConfig(data_dir="d", output_dir="o", replay_ratio=-0.1)
+        with pytest.raises(ValueError, match="replay_ratio"):
+            TrainConfig(data_dir="d", output_dir="o", replay_ratio=float("inf"))
+        assert TrainConfig(data_dir="d", output_dir="o", replay_ratio=2.0).replay_ratio == 2.0
         with pytest.raises(ValueError, match="learning_rate"):
             TrainConfig(data_dir="d", output_dir="o", learning_rate=0.0)
         with pytest.raises(ValueError, match="lora_r"):
@@ -1672,3 +1675,32 @@ def test_early_stopping_patience_validation_cli_and_best_epoch(tmp_path: Path) -
     assert k_cfg.early_stopping_patience == 2
     t_cmd = build_trainer_command(k_cfg, python_exe="python3")
     assert "--early-stopping-patience" in t_cmd and "2" in t_cmd
+
+
+@pytest.mark.parametrize(
+    ("train_n", "buffer_n", "ratio", "expected_count"),
+    [
+        (21, 100, 0.0, 0),
+        (21, 100, 0.25, 5),
+        (21, 100, 0.5, 10),
+        (21, 100, 1.0, 21),
+        (21, 100, 2.0, 42),
+        (21, 30, 2.0, 30),   # capped by buffer size
+        (40, 50, 2.0, 50),   # capped by buffer size
+    ],
+)
+def test_select_replay_records_grid_and_buffer_cap(
+    train_n: int, buffer_n: int, ratio: float, expected_count: int
+) -> None:
+    from scripts.trainer.backends import _select_replay_records
+
+    train_records = [{"id": f"new-{i}", "reply": f"New reply {i}"} for i in range(train_n)]
+    replay_records = [{"id": f"old-{i}", "reply": f"Old reply {i}"} for i in range(buffer_n)]
+    selected = _select_replay_records(
+        train_records=train_records,
+        replay_records=replay_records,
+        replay_ratio=ratio,
+        seed=42,
+    )
+    assert len(selected) == expected_count
+    assert len({r["id"] for r in selected}) == expected_count

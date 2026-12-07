@@ -212,6 +212,18 @@ PY
 
 Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-only and should not be used for early stopping; evaluate both checkpoints on frozen `versions/v1.1.0/test.jsonl` and record the result (plus training metadata even on `DISCARD`) in the dataset changelog. Review the before/after examples against `<project>/scored/ERROR_ANALYSIS.md` (ERROR_ANALYSIS.md) and `<project>/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json` (v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json) before promoting.
 
+### Replay ratio sizing (`target_count` & buffer cap)
+
+`_select_replay_records` draws `min(round(N * replay_ratio), len(candidates))` replay rows (and `0` when `replay_ratio == 0.0`), where `N` is the current training split size and `candidates` are the previous checkpoint's `replay_buffer.jsonl` rows after excluding overlapping IDs/replies. Ratios `> 1.0` (e.g. `2.0`) are supported for small delta batches and automatically cap at the available buffer size:
+
+| `replay_ratio` | Delta batch `N = 21` (buffer `1008`) | Full batch `N = 1000` (buffer `1008`) |
+| ---: | ---: | ---: |
+| `0.00` | `0` replay (`21` total) | `0` replay (`1000` total) |
+| `0.25` | `5` replay (`26` total) | `250` replay (`1250` total) |
+| `0.50` | `10` replay (`31` total) | `500` replay (`1500` total) |
+| `1.00` | `21` replay (`42` total) | `1000` replay (`2000` total) |
+| `2.00` | `42` replay (`63` total) | `1008` replay (capped by buffer; `2008` total) |
+
 ## Automated Kaggle T4 train + eval loop (`scripts.kaggle_train`)
 
 Use `python3 -m scripts.kaggle_train` to run the full Unsloth train + frozen-test eval loop on Kaggle T4 without hand-editing notebooks.
