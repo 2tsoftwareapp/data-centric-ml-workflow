@@ -22,7 +22,10 @@ def clean_records(
     config: CleanerConfig | None = None,
 ) -> tuple[list[dict[str, Any]], ProcessingReport]:
     cfg = config if config is not None else CleanerConfig()
-    dedup = DuplicateFilter(near_dedup_threshold=cfg.near_dedup_threshold)
+    dedup = DuplicateFilter(
+        near_dedup_threshold=cfg.near_dedup_threshold,
+        dedup_skeleton=cfg.dedup_skeleton,
+    )
 
     cleaned: list[dict[str, Any]] = []
     dropped_reasons: dict[str, int] = {}
@@ -30,6 +33,7 @@ def clean_records(
     nfc_normalized_count = 0
     exact_duplicates_removed = 0
     near_duplicates_removed = 0
+    template_duplicates_removed = 0
 
     def drop(reason: str) -> None:
         dropped_reasons[reason] = dropped_reasons.get(reason, 0) + 1
@@ -95,6 +99,10 @@ def clean_records(
             near_duplicates_removed += 1
             drop("near_duplicate")
             continue
+        if dup_reason == "template_duplicate":
+            template_duplicates_removed += 1
+            drop("template_duplicate")
+            continue
 
         out = {k: v for k, v in record.items() if k not in _ALIAS_KEYS}
         out["context"] = context
@@ -122,5 +130,6 @@ def clean_records(
         nfc_normalized_count=nfc_normalized_count,
         exact_duplicates_removed=exact_duplicates_removed,
         near_duplicates_removed=near_duplicates_removed,
+        template_duplicates_removed=template_duplicates_removed,
     )
     return cleaned, report

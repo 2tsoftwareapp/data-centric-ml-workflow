@@ -37,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Disable Unicode NFC normalization.",
     )
+    parser.add_argument(
+        "--dedup-skeleton",
+        action="store_true",
+        help="Also drop slot-swapped template duplicates (numbers/times/proper nouns masked).",
+    )
     return parser
 
 
@@ -49,6 +54,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             near_dedup_threshold=args.near_dedup_threshold,
             mask_pii=not args.no_pii_mask,
             normalize_nfc=not args.no_nfc,
+            dedup_skeleton=args.dedup_skeleton,
         )
         raw_records = load_jsonl(args.input)
         cleaned, report = clean_records(raw_records, config)

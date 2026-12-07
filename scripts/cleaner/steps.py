@@ -8,6 +8,16 @@ from scripts.common.text import DEFAULT_NEAR_DUP_THRESHOLD, shingles, tokenize
 # Strip C0 control chars (except standard whitespace) and invisible zero-width chars.
 _CONTROL_AND_ZERO_WIDTH_RE = re.compile(r"[\x00-\x08\x0e-\x1f\x7f\u00ad\u200b-\u200d\u2060\ufeff]")
 _WHITESPACE_RE = re.compile(r"\s+")
+_NUM_TIME_RE = re.compile(r"\b\d+[hHgG:]?\d*\b")
+_PROPER_ENTITY_RE = re.compile(r"(?<!^)\b[A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+)*\b")
+
+
+def reply_skeleton(text: str) -> str:
+    """Collapse numeric/time tokens and mid-sentence proper nouns to detect slot-swapped template clones."""
+    masked = _NUM_TIME_RE.sub("<slot>", text.strip())
+    masked = _PROPER_ENTITY_RE.sub("<slot>", masked)
+    masked = re.sub(r"<slot>(?:\s+<slot>)+", "<slot>", masked)
+    return _WHITESPACE_RE.sub(" ", masked.lower()).strip()
 
 # Order matters: labeled id_number runs before phone so `STK 0912345678` masks as `[ID]` not `[PHONE]`.
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
@@ -64,12 +74,19 @@ def mask_pii(text: str) -> tuple[str, dict[str, int]]:
 
 
 class DuplicateFilter:
-    """Deterministic prior-only exact and near-duplicate detector."""
+    """Deterministic prior-only exact, near-duplicate, and optional template-skeleton detector."""
 
-    def __init__(self, near_dedup_threshold: float = DEFAULT_NEAR_DUP_THRESHOLD) -> None:
+    def __init__(
+        self,
+        near_dedup_threshold: float = DEFAULT_NEAR_DUP_THRESHOLD,
+        *,
+        dedup_skeleton: bool = False,
+    ) -> None:
         self.near_dedup_threshold = near_dedup_threshold
+        self.dedup_skeleton = dedup_skeleton
         self._seen_exact: set[str] = set()
         self._seen_shingles: list[frozenset[str]] = []
+        self._seen_skeletons: set[str] = set()
 
     def check_and_add(self, reply: str) -> str | None:
         tokens = tokenize(reply)
@@ -77,6 +94,10 @@ class DuplicateFilter:
 
         if norm and norm in self._seen_exact:
             return "exact_duplicate"
+
+        skel = reply_skeleton(reply) if self.dedup_skeleton else ""
+        if self.dedup_skeleton and skel and skel in self._seen_skeletons:
+            return "template_duplicate"
 
         reply_shingles = shingles(tokens, norm)
         if reply_shingles:
@@ -92,5 +113,7 @@ class DuplicateFilter:
 
         if norm:
             self._seen_exact.add(norm)
+        if self.dedup_skeleton and skel:
+            self._seen_skeletons.add(skel)
         self._seen_shingles.append(reply_shingles)
         return None
