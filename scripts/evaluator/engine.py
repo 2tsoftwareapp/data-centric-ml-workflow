@@ -103,32 +103,11 @@ def _sha256_file(path: str | Path) -> str:
     return hasher.hexdigest()
 
 
-def _verify_frozen_test(checkpoint_dir: str | Path, test_sha256: str) -> bool | None:
-    ckpt_path = Path(checkpoint_dir)
-    meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
-    if meta_path is None or not meta_path.exists():
+def _sha_matches_manifest(manifest_path: Path, test_sha256: str) -> bool | None:
+    if not manifest_path.is_file():
         return None
     try:
-        with meta_path.open("r", encoding="utf-8") as handle:
-            meta = json.load(handle)
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(meta, dict):
-        return None
-    data_dir = meta.get("data_dir")
-    if not isinstance(data_dir, str) or not data_dir.strip():
-        return None
-    data_path = Path(data_dir)
-    if not data_path.is_absolute() and not data_path.exists():
-        repo_candidate = Path(__file__).resolve().parents[2] / data_path
-        if repo_candidate.exists():
-            data_path = repo_candidate
-    manifest_path = data_path / "manifest.json"
-    if not manifest_path.exists():
-        return None
-    try:
-        with manifest_path.open("r", encoding="utf-8") as handle:
-            manifest = json.load(handle)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
     if not isinstance(manifest, dict):
@@ -140,6 +119,203 @@ def _verify_frozen_test(checkpoint_dir: str | Path, test_sha256: str) -> bool | 
     if not isinstance(expected_sha256, str) or not expected_sha256.strip():
         return None
     return test_sha256 == expected_sha256.strip()
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def _normalize_dataset_version(version: str) -> str:
+    text = version.strip()
+    if len(text) > 1 and text[0] in {"v", "V"} and text[1].isdigit():
+        return text[1:]
+    return text
+
+
+def _default_versions_root() -> Path | None:
+    from scripts.common.params import load_params
+
+    try:
+        raw = load_params().get("data", {}).get("versions_root")
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    path = Path(raw.strip())
+    if not path.is_absolute():
+        path = _repo_root() / path
+    return path
+
+
+def _resolve_versions_root(versions_root: str | Path | None) -> Path | None:
+    if versions_root is None:
+        return _default_versions_root()
+    path = Path(versions_root)
+    if not path.is_absolute():
+        path = _repo_root() / path
+    return path
+
+
+def _lineage_dataset_version(checkpoint_dir: str | Path) -> str | None:
+    """Read dataset_version from a sibling or in-dir deploy_manifest.json, if present."""
+    ckpt = Path(checkpoint_dir)
+    candidates: list[Path] = []
+    if ckpt.is_file():
+        candidates.append(ckpt.parent / "deploy_manifest.json")
+    elif ckpt.is_dir():
+        candidates.append(ckpt / "deploy_manifest.json")
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        for obj in (
+            payload,
+            payload.get("evaluated_adapter_meta"),
+            payload.get("source_checkpoint_meta"),
+        ):
+            if not isinstance(obj, dict):
+                continue
+            value = obj.get("dataset_version")
+            if isinstance(value, str) and value.strip():
+                return _normalize_dataset_version(value)
+    return None
+
+
+def _checkpoint_meta_dataset_version(checkpoint_dir: str | Path) -> str | None:
+    ckpt = Path(checkpoint_dir)
+    if not ckpt.is_dir():
+        return None
+    meta_path = ckpt / "checkpoint_meta.json"
+    if not meta_path.is_file():
+        return None
+    try:
+        payload = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("dataset_version")
+    if isinstance(value, str) and value.strip():
+        return _normalize_dataset_version(value)
+    return None
+
+
+def _resolve_served_dataset_version(
+    checkpoint_dir: str | Path,
+    explicit: str | None,
+) -> str | None:
+    """Resolve the dataset version for ollama/llama-cli frozen-test checks.
+
+    An explicit ``--dataset-version`` must agree with lineage or checkpoint
+    metadata when those are present; conflicting values raise ValueError.
+    """
+    found: list[tuple[str, str]] = []
+    if explicit is not None:
+        found.append(("--dataset-version", _normalize_dataset_version(explicit)))
+    lineage = _lineage_dataset_version(checkpoint_dir)
+    if lineage:
+        found.append(("deploy_manifest", lineage))
+    meta_version = _checkpoint_meta_dataset_version(checkpoint_dir)
+    if meta_version:
+        found.append(("checkpoint_meta", meta_version))
+    versions = {version for _, version in found if version}
+    if len(versions) > 1:
+        detail = ", ".join(f"{name}={version}" for name, version in found)
+        raise ValueError(
+            "Conflicting dataset versions for frozen-test check "
+            f"({detail}). Pass a matching --dataset-version or fix the lineage metadata."
+        )
+    return next(iter(versions), None)
+
+
+def _canonical_frozen_test_source(
+    test_sha256: str,
+    *,
+    dataset_version: str,
+    versions_root: str | Path | None = None,
+) -> str | None:
+    """Return the repo-relative manifest path if sha matches that version's committed test split.
+
+    Only ``versions/<v{dataset_version}>/manifest.json`` is consulted. A SHA that
+    belongs to a different committed version (for example evaluating a v1.1.0
+    model on v1.0.0/test.jsonl) is not verified, because that split may overlap
+    the model's train set.
+    """
+    version = _normalize_dataset_version(dataset_version)
+    if not version:
+        return None
+    root = _resolve_versions_root(versions_root)
+    if root is None or not root.is_dir():
+        return None
+    manifest_path = root / f"v{version}" / "manifest.json"
+    if _sha_matches_manifest(manifest_path, test_sha256) is not True:
+        return None
+    try:
+        return manifest_path.resolve().relative_to(_repo_root()).as_posix()
+    except ValueError:
+        return manifest_path.as_posix()
+
+
+def _verify_frozen_test(
+    checkpoint_dir: str | Path,
+    test_sha256: str,
+    test_path: str | Path | None = None,
+    *,
+    infer_backend: str = "checkpoint",
+    dataset_version: str | None = None,
+    versions_root: str | Path | None = None,
+) -> tuple[bool | None, str | None]:
+    # Served GGUF backends always use the committed versions_root manifest for
+    # the model's dataset version, even if --checkpoint is a directory that
+    # happens to contain checkpoint_meta.json.
+    if infer_backend in {"ollama", "llama-cli"}:
+        expected = _resolve_served_dataset_version(checkpoint_dir, dataset_version)
+        if not expected:
+            return None, None
+        source = _canonical_frozen_test_source(
+            test_sha256,
+            dataset_version=expected,
+            versions_root=versions_root,
+        )
+        if source is not None:
+            return True, source
+        return False, None
+
+    ckpt_path = Path(checkpoint_dir)
+    meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
+    if meta_path is None or not meta_path.exists():
+        # Do not treat a manifest sitting next to the provided test path as proof.
+        return None, None
+    try:
+        with meta_path.open("r", encoding="utf-8") as handle:
+            meta = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None, None
+    if not isinstance(meta, dict):
+        return None, None
+    data_dir = meta.get("data_dir")
+    if not isinstance(data_dir, str) or not data_dir.strip():
+        return None, None
+    data_path = Path(data_dir)
+    if not data_path.is_absolute() and not data_path.exists():
+        repo_candidate = Path(__file__).resolve().parents[2] / data_path
+        if repo_candidate.exists():
+            data_path = repo_candidate
+    manifest_path = data_path / "manifest.json"
+    matched = _sha_matches_manifest(manifest_path, test_sha256)
+    if matched is None:
+        return None, None
+    repo_root = Path(__file__).resolve().parents[2]
+    try:
+        source = manifest_path.resolve().relative_to(repo_root).as_posix()
+    except ValueError:
+        source = str(manifest_path)
+    return matched, source
 
 
 def _extract_tone(record: dict[str, Any]) -> str | None:
@@ -238,12 +414,56 @@ def load_checkpoint_model(checkpoint_dir: str | Path) -> Predictor:
     raise ValueError(f"Unsupported checkpoint backend: {backend!r}")
 
 
+class DeployerPredictor:
+    """Wrap `scripts.deployer` so a GGUF served by Ollama or llama-cli can be evaluated."""
+
+    def __init__(self, config: Any) -> None:
+        self.config = config
+
+    def predict(self, context: str, question: str, tone: str | None = None) -> str:
+        from scripts.deployer.infer import run_inference
+
+        return run_inference(context, question, self.config, tone=tone).reply
+
+
+def load_eval_model(config: EvalConfig) -> Predictor:
+    if config.infer_backend == "checkpoint":
+        return load_checkpoint_model(config.checkpoint_dir)
+    from scripts.deployer.models import InferenceConfig
+
+    if config.infer_backend == "ollama":
+        infer = InferenceConfig(
+            backend="ollama",
+            model_name=config.model_name,
+            seed=config.seed,
+            timeout_sec=60.0,
+        )
+        return DeployerPredictor(infer)
+    infer = InferenceConfig(
+        backend="llama-cli",
+        gguf_path=config.gguf_path,
+        seed=config.seed,
+        timeout_sec=120.0,
+    )
+    return DeployerPredictor(infer)
+
+
 def _evaluate_model_on_records(
     model: Predictor,
     records: Sequence[dict[str, Any]],
+    *,
+    warmup: bool = False,
 ) -> tuple[EvalMetrics, list[float], list[float]]:
     if not records:
         raise ValueError("Test dataset must not be empty")
+
+    if warmup:
+        rec = records[0]
+        model.predict(
+            _extract_field(rec, ("context",)),
+            _extract_field(rec, ("question", "input", "prompt")),
+            tone=_extract_tone(rec),
+        )
 
     latencies_ms: list[float] = []
     pred_samples: list[Sample] = []
@@ -383,11 +603,20 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         raise ValueError(f"Test dataset is empty: {config.test_path}")
 
     test_sha256 = _sha256_file(config.test_path)
-    frozen_test_verified = _verify_frozen_test(config.checkpoint_dir, test_sha256)
+    frozen_test_verified, frozen_test_source = _verify_frozen_test(
+        config.checkpoint_dir,
+        test_sha256,
+        test_path=config.test_path,
+        infer_backend=config.infer_backend,
+        dataset_version=config.dataset_version,
+        versions_root=config.versions_root,
+    )
 
-    candidate_model = load_checkpoint_model(config.checkpoint_dir)
+    candidate_model = load_eval_model(config)
     cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
-        candidate_model, test_records
+        candidate_model,
+        test_records,
+        warmup=config.infer_backend in {"ollama", "llama-cli"},
     )
 
     bridge: BridgeComparison | None = None
@@ -440,4 +669,8 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         bridge=bridge,
         test_sha256=test_sha256,
         frozen_test_verified=frozen_test_verified,
+        frozen_test_source=frozen_test_source,
+        infer_backend=config.infer_backend,
+        model_name=config.model_name,
+        seed=config.seed if config.infer_backend != "checkpoint" else None,
     )

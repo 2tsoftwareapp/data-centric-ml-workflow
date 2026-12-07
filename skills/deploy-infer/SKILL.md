@@ -46,9 +46,73 @@ python3 -m scripts.deployer benchmark \
   --target-p95-ms 1500
 ```
 
+## Fine-tuned model on CPU (`v1.1.0-unsloth`, measured for #24)
+
+End-to-end on a CPU-only host (Ubuntu, Intel(R) Xeon(R) Processor, 8 vCPU, 15.6 GB RAM, no GPU), llama.cpp `b5092`, Ollama `0.40.21`:
+
+```bash
+# 1. Pull the merged checkpoint + the adapter whose eval is the KEEP gate (FPT remote)
+dvc pull examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged examples/vn-groupchat-mvp/models/v1.1.0-unsloth
+# or, for the ready-made GGUF only:
+dvc pull examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc
+
+# 2. KEEP-gated packaging + GGUF F16 -> Q4_K_M + `ollama create` (no --force needed:
+#    the adapter's checkpoint_meta.json names this merged dir)
+./infra/fptcloud/deploy_and_benchmark.sh \
+  --deploy-dir examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth \
+  --output examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/latency_report_ollama.json \
+  --limit 215 --skip-demo   # exits 2 at the p95 gate on this CPU host (see table below)
+
+# 3. Demo (Ollama server on OLLAMA_HOST, default 127.0.0.1:11434)
+python3 -m scripts.deployer demo --backend ollama --model-name vn-groupchat-mvp --tone teencode \
+  --context "An: Tối nay nhóm mình ăn gì đây mọi người? | Bình: Lẩu Thái đi, lâu rồi chưa ăn." \
+  --question "Mấy giờ tập trung được?"
+python3 -m scripts.deployer demo --backend llama-cli \
+  --gguf examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --tone formal --context "..." --question "..."
+
+# 4. Benchmark both backends on all 215 frozen test turns
+python3 -m scripts.deployer benchmark --backend ollama --model-name vn-groupchat-mvp \
+  --input examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl --limit 215 \
+  --output examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/latency_report_ollama.json --target-p95-ms 1500
+python3 -m scripts.deployer benchmark --backend llama-cli \
+  --gguf examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --input examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl --limit 215 \
+  --output examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/latency_report_llama-cli.json --target-p95-ms 1500
+```
+
+Measured (215 turns, 1 warm-up excluded, `num_predict`/`-n` 128, temperature 0.4):
+
+| Backend | p50 | p95 | mean | max | Gate `p95 < 1500ms` |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| `ollama` (`/api/chat`, model kept loaded) | 995 ms | **1505 ms** | 1036 ms | 2989 ms | fail (by 5 ms) |
+| `llama-cli` (new process + model load per request) | 2027 ms | **3173 ms** | 2297 ms | 28588 ms | fail |
+
+GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`). Manual quality sample (24 turns, 3 tones): `examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md`.
+
+`--backend ollama` / `--backend llama-cli` and `scripts.evaluator --infer-backend ollama` pass a fixed sampling seed (default 42), `temperature` 0.4 and `num_predict` 128. The seed is recorded in `latency_report.json`.
+
+Evaluate the GGUF on the frozen test set without Unsloth/CUDA (writes a **new** report; does not overwrite `eval/v1.1.0-unsloth-eval.json`):
+
+```bash
+python3 -m scripts.evaluator \
+  --checkpoint examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --infer-backend ollama --model-name vn-groupchat-mvp --seed 42 \
+  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
+  --baseline-checkpoint examples/vn-groupchat-mvp/models/v1.1.0-baseline \
+  --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json \
+  --no-fail-on-discard
+```
+
+Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the same CPU host, `frozen_test_verified` against `versions/v1.1.0/manifest.json`): quality `0.9101` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3858` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `71.63%` (`143W / 50L / 22T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1653ms` (was `1782ms` without a warm-up) vs the `1500ms` gate; quality, guardrails and win-rate all pass. A Kaggle Tesla T4 rerun of the Ollama benchmark was submitted but remained queued, so no T4 latency report is in the repo yet.
+
+
 ## Backend Notes
 - `convert_and_quantize.sh` requires a **merged Hugging Face checkpoint** (exported from `--backend unsloth`, e.g. via `--save-merged-dir` or `model.save_pretrained_merged(..., save_method="merged_16bit")`). The generated script checks for incompatible TF-IDF baseline or unmerged LoRA adapter checkpoints before calling `convert_hf_to_gguf.py`.
-- `--backend ollama` preserves `--tone formal|informal|teencode` by prepending the matching `TONE_INSTRUCTIONS` directive to each request prompt (since the `Modelfile` embeds the base `SYSTEM` prompt).
+- `--backend ollama` calls Ollama's `/api/chat` (`OLLAMA_HOST`, default `127.0.0.1:11434`) with exactly the trainer's chat messages, plus `options.seed` (default 42), `temperature` 0.4 and `num_predict` 128: `build_system_prompt(tone)` as the system message and `Ngữ cảnh: …\nCâu hỏi: …` as the user message, so `--tone formal|informal|teencode` reaches the model the same way it did in SFT. The per-request system message replaces the Modelfile `SYSTEM`, which is the untoned `DEFAULT_SYSTEM_PROMPT` for plain `ollama run`.
+- The generated `Modelfile` carries an explicit Qwen2.5 ChatML `TEMPLATE` and `<|im_start|>`/`<|im_end|>` stops. Without it Ollama `0.40.21` falls back to `TEMPLATE {{ .Prompt }}` for this GGUF and silently drops the system prompt.
+- `convert_and_quantize.sh` converts transformers-5 exports (list-valued `extra_special_tokens`) through a symlinked staging copy with a normalized `tokenizer_config.json`, because the pinned llama.cpp converter uses transformers<5. The checkpoint itself is not modified.
+- `--backend llama-cli` starts a new `llama-cli` process per request (model load included in latency) and strips its `[end of text]` marker.
 - `--backend local` runs the lightweight TF-IDF baseline checkpoint for fast local/CI demos and records `"model_type": "baseline-tfidf-lookup"` in `latency_report.json` (while `--backend ollama` and `--backend llama-cli` record `"gguf-ollama"` and `"gguf-llama-cli"`).
 - `latency_report.json` records `hardware` (`machine`, `cpu`, `cpu_count`, `accelerator`, `ram_gb`) alongside `p50_ms`, `p95_ms`, `mean_ms`, and `passed_gate`.
 

@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .engine import evaluate_checkpoint
-from .models import EvalConfig
+from .models import DEFAULT_INFERENCE_SEED, EvalConfig
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -77,6 +77,48 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow KEEP when frozen_test_verified is None (ad-hoc runs without manifest.json).",
     )
     parser.add_argument(
+        "--infer-backend",
+        default="checkpoint",
+        choices=("checkpoint", "ollama", "llama-cli"),
+        help=(
+            "How to run candidate inference (default: checkpoint). "
+            "'ollama' and 'llama-cli' evaluate a served/quantized GGUF without Unsloth/CUDA."
+        ),
+    )
+    parser.add_argument(
+        "--model-name",
+        default=None,
+        help="Ollama model name (required for --infer-backend ollama).",
+    )
+    parser.add_argument(
+        "--gguf",
+        default=None,
+        help="Path to GGUF file (required for --infer-backend llama-cli).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=DEFAULT_INFERENCE_SEED,
+        help=f"Sampling seed for ollama and llama-cli (default: {DEFAULT_INFERENCE_SEED}).",
+    )
+    parser.add_argument(
+        "--dataset-version",
+        default=None,
+        help=(
+            "Dataset version whose committed frozen test SHA must match (e.g. 1.1.0). "
+            "For ollama/llama-cli, required unless deploy_manifest.json next to the "
+            "GGUF records dataset_version in lineage metadata."
+        ),
+    )
+    parser.add_argument(
+        "--versions-root",
+        default=None,
+        help=(
+            "Directory of committed version snapshots (default: data.versions_root "
+            "from params.yaml)."
+        ),
+    )
+    parser.add_argument(
         "--no-fail-on-discard",
         action="store_true",
         help=(
@@ -103,6 +145,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_off_topic_rate=args.max_off_topic_rate,
             max_dup_rate=args.max_dup_rate,
             allow_unverified_test=args.allow_unverified_test,
+            infer_backend=args.infer_backend,
+            model_name=args.model_name,
+            gguf_path=args.gguf,
+            seed=args.seed,
+            dataset_version=args.dataset_version,
+            versions_root=args.versions_root,
         )
         report = evaluate_checkpoint(config)
 

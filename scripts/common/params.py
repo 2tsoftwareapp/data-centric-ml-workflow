@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PARAMS_PATH = Path(__file__).resolve().parents[2] / "params.yaml"
+DEFAULT_INFERENCE_SEED = 42
 
 _INT_RE = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT_RE = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)$")

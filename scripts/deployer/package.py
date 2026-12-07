@@ -13,14 +13,42 @@ from scripts.trainer.backends import DEFAULT_SYSTEM_PROMPT
 from .models import PackageArtifact, PackageConfig
 
 
+# Qwen2.5 ChatML, the format the SFT trainer used (`tokenizer.apply_chat_template`).
+# Ollama falls back to `TEMPLATE {{ .Prompt }}` when it cannot map the GGUF's chat
+# template, which silently drops the system prompt, so it is spelled out here.
+CHATML_TEMPLATE = """{{- if .Messages }}
+{{- if and .System (ne (index .Messages 0).Role "system") }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ if and $last (ne .Role "assistant") }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+
 def _render_modelfile(config: PackageConfig) -> str:
     gguf_name = f"{config.model_name}-{config.quantization}.gguf"
     return (
         f"FROM ./{gguf_name}\n\n"
-        f'SYSTEM """{DEFAULT_SYSTEM_PROMPT} '
-        f'Giữ câu trả lời ngắn gọn tối đa {config.max_reply_chars} ký tự."""\n\n'
+        f'TEMPLATE """{CHATML_TEMPLATE}"""\n\n'
+        # Same default system prompt as training; reply length is enforced at the
+        # inference boundary (`max_reply_chars`), and scripts.deployer sends the
+        # tone-specific system prompt per request.
+        f'SYSTEM """{DEFAULT_SYSTEM_PROMPT}"""\n\n'
         "PARAMETER temperature 0.4\n"
         "PARAMETER num_predict 128\n"
+        'PARAMETER stop "<|im_start|>"\n'
+        'PARAMETER stop "<|im_end|>"\n'
     )
 
 
@@ -109,9 +137,50 @@ F16_GGUF="${{OUT_DIR}}/${{MODEL_NAME}}-F16.gguf"
 QUANT_GGUF="${{OUT_DIR}}/${{MODEL_NAME}}-${{QUANTIZATION}}.gguf"
 GGUF_BASENAME="${{MODEL_NAME}}-${{QUANTIZATION}}.gguf"
 
+# transformers>=5 (used by recent Unsloth exports) writes `extra_special_tokens` as a
+# list, which the pinned llama.cpp converter (transformers<5) rejects. Convert from a
+# symlinked staging copy with a normalized tokenizer_config.json; the checkpoint itself
+# is never modified.
+STAGING_DIR="$OUT_DIR/.hf-convert-src"
+trap 'rm -rf "$STAGING_DIR"' EXIT
+CONVERT_SRC="$(python3 - "$CHECKPOINT_DIR" "$STAGING_DIR" <<'PY'
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+src = Path(sys.argv[1]).resolve()
+stage = Path(sys.argv[2])
+cfg_path = src / "tokenizer_config.json"
+cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {{}}
+extra = cfg.get("extra_special_tokens")
+if not isinstance(extra, list):
+    print(src)
+    raise SystemExit(0)
+cfg.pop("extra_special_tokens")
+additional = list(cfg.get("additional_special_tokens") or [])
+additional.extend(tok for tok in extra if tok not in additional)
+cfg["additional_special_tokens"] = additional
+template_path = src / "chat_template.jinja"
+if "chat_template" not in cfg and template_path.is_file():
+    cfg["chat_template"] = template_path.read_text(encoding="utf-8")
+if stage.exists():
+    shutil.rmtree(stage)
+stage.mkdir(parents=True)
+for item in src.iterdir():
+    if item.name != "tokenizer_config.json":
+        os.symlink(item, stage / item.name)
+(stage / "tokenizer_config.json").write_text(
+    json.dumps(cfg, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+)
+print(stage)
+PY
+)"
+
 echo "[1/3] Converting checkpoint to F16 GGUF..."
 python3 "$LLAMA_CPP_DIR/convert_hf_to_gguf.py" \\
-  "$CHECKPOINT_DIR" \\
+  "$CONVERT_SRC" \\
   --outfile "$F16_GGUF" \\
   --outtype f16
 

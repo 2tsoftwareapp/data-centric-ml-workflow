@@ -1,21 +1,27 @@
 from __future__ import annotations
 
+import json
 import math
 import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from scripts.trainer.backends import TONE_INSTRUCTIONS, BaselineModel, build_system_prompt
+from scripts.trainer.backends import BaselineModel, build_system_prompt
 
 from .models import BACKEND_MODEL_TYPES, InferenceConfig, InferenceResult, LatencyReport
 
 _WHITESPACE_RE = re.compile(r"\s+")
+_LLAMA_EOT_RE = re.compile(r"\s*\[end of text\]\s*$")
 _MODEL_CACHE: dict[tuple[str, int], BaselineModel] = {}
 
 
@@ -62,19 +68,73 @@ def _format_user_turn(context: str, question: str) -> str:
     return "\n".join(parts) if parts else "Hãy phản hồi tin nhắn trong nhóm."
 
 
-def _format_ollama_prompt(context: str, question: str, tone: str | None = None) -> str:
-    """Include per-request tone guidance because Ollama Modelfile embeds a static SYSTEM prompt."""
-    user_turn = _format_user_turn(context, question)
-    norm_tone = tone.strip().lower() if isinstance(tone, str) and tone.strip() else None
-    if norm_tone and norm_tone in TONE_INSTRUCTIONS:
-        return f"Giọng điệu ({norm_tone}): {TONE_INSTRUCTIONS[norm_tone]}\n{user_turn}"
-    return user_turn
+def build_chat_messages(context: str, question: str, tone: str | None = None) -> list[dict[str, str]]:
+    """Build the same system/user messages the SFT trainer uses (`format_chat_record`)."""
+    return [
+        {"role": "system", "content": build_system_prompt(tone)},
+        {"role": "user", "content": _format_user_turn(context, question)},
+    ]
+
+
+def _nvidia_gpu_info() -> dict[str, Any]:
+    """Best-effort GPU name / VRAM from nvidia-smi (no Python CUDA bindings required)."""
+    executable = shutil.which("nvidia-smi")
+    if executable is None:
+        return {}
+    try:
+        proc = subprocess.run(
+            [
+                executable,
+                "--query-gpu=name,memory.total",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if proc.returncode != 0:
+        return {}
+    lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    if not lines:
+        return {}
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    index = 0
+    if visible and visible not in {"-1", "none"}:
+        first = visible.split(",")[0].strip()
+        if first.isdigit() and int(first) < len(lines):
+            index = int(first)
+    name, _, memory = lines[index].partition(",")
+    info: dict[str, Any] = {
+        "gpu_name": name.strip() or "unknown",
+        "gpu_count": len(lines),
+    }
+    try:
+        # nvidia-smi `memory.total` with `nounits` is MiB.
+        info["vram_gb"] = round(float(memory.strip()) / 1024.0, 2)
+    except ValueError:
+        pass
+    return info
+
+
+def _linux_cpu_model() -> str | None:
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as handle:
+            for line in handle:
+                key, _, value = line.partition(":")
+                if key.strip() == "model name" and value.strip():
+                    return value.strip()
+    except OSError:
+        return None
+    return None
 
 
 def _collect_hardware_info() -> dict[str, Any]:
     """Collect pure-stdlib host CPU/RAM/accelerator metadata for latency reports."""
     machine = platform.machine() or "unknown"
-    cpu = platform.processor() or machine
+    cpu = _linux_cpu_model() or platform.processor() or machine
     sys_name = platform.system()
     if sys_name == "Darwin" and machine == "arm64":
         accelerator = "apple-silicon"
@@ -82,6 +142,7 @@ def _collect_hardware_info() -> dict[str, Any]:
         accelerator = "cuda"
     else:
         accelerator = "cpu"
+    gpu_info = _nvidia_gpu_info() if accelerator == "cuda" else {}
 
     ram_gb: float | None = None
     if hasattr(os, "sysconf"):
@@ -101,32 +162,77 @@ def _collect_hardware_info() -> dict[str, Any]:
     }
     if ram_gb is not None:
         info["ram_gb"] = ram_gb
+    info.update(gpu_info)
     return info
 
 
-def _run_ollama(prompt: str, model_name: str, timeout_sec: float = 30.0) -> str:
-    executable = shutil.which("ollama")
-    if executable is None:
-        raise RuntimeError(
-            "ollama executable not found on PATH; install Ollama or use backend='local'"
-        )
+def _ollama_host() -> str:
+    host = os.environ.get("OLLAMA_HOST", "").strip() or "127.0.0.1:11434"
+    if not host.startswith(("http://", "https://")):
+        host = f"http://{host}"
+    return host.rstrip("/")
 
+
+
+def _http_open(request: urllib.request.Request, timeout: float):
+    """Open an HTTP request, bypassing HTTP(S)_PROXY for loopback Ollama hosts."""
+    host = urllib.parse.urlparse(request.full_url).hostname
+    if host in {"127.0.0.1", "localhost", "::1"}:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(request, timeout=timeout)
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
+def _run_ollama(
+    messages: list[dict[str, str]],
+    model_name: str,
+    timeout_sec: float = 30.0,
+    *,
+    seed: int | None = None,
+    temperature: float = 0.4,
+    num_predict: int = 128,
+) -> str:
+    """Call Ollama's /api/chat so the per-request system prompt (tone) matches training."""
+    url = f"{_ollama_host()}/api/chat"
+    options: dict[str, Any] = {"temperature": temperature, "num_predict": num_predict}
+    if seed is not None:
+        options["seed"] = seed
+    payload = json.dumps(
+        {"model": model_name, "messages": messages, "stream": False, "options": options},
+        ensure_ascii=False,
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+    )
     try:
-        proc = subprocess.run(
-            [executable, "run", model_name, prompt],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=timeout_sec,
-        )
-    except subprocess.TimeoutExpired as exc:
+        with _http_open(request, timeout=timeout_sec) as response:
+            raw = response.read().decode("utf-8")
+        try:
+            body = json.loads(raw)
+        except (json.JSONDecodeError, ValueError) as exc:
+            snippet = raw[:200].replace("\n", " ")
+            raise RuntimeError(f"ollama /api/chat returned non-JSON: {snippet!r}") from exc
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"ollama /api/chat failed (HTTP {exc.code}): {detail}") from exc
+    except (TimeoutError, socket.timeout) as exc:
         raise RuntimeError(
-            f"ollama run timed out after {timeout_sec}s for model '{model_name}'"
+            f"ollama request timed out after {timeout_sec}s for model '{model_name}'"
         ) from exc
-    if proc.returncode != 0:
-        err = (proc.stderr or proc.stdout).strip()
-        raise RuntimeError(f"ollama run failed (exit {proc.returncode}): {err}")
-    return proc.stdout
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, (TimeoutError, socket.timeout)):
+            raise RuntimeError(
+                f"ollama request timed out after {timeout_sec}s for model '{model_name}'"
+            ) from exc
+        raise RuntimeError(
+            f"ollama server not reachable at {url} ({exc.reason}); start it with `ollama serve` "
+            "or set OLLAMA_HOST, or use backend='local'"
+        ) from exc
+    message = body.get("message") if isinstance(body, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str):
+        raise RuntimeError(f"ollama /api/chat returned no message content: {body!r}")
+    return content
 
 
 def _run_llama_cli(
@@ -135,6 +241,9 @@ def _run_llama_cli(
     *,
     system_prompt: str | None = None,
     timeout_sec: float = 30.0,
+    seed: int | None = None,
+    temperature: float = 0.4,
+    num_predict: int = 128,
 ) -> str:
     executable = shutil.which("llama-cli")
     if executable is None:
@@ -145,7 +254,21 @@ def _run_llama_cli(
     cmd = [executable, "-m", gguf_path]
     if system_prompt:
         cmd.extend(["-sys", system_prompt])
-    cmd.extend(["-p", prompt, "-n", "128", "--single-turn", "--no-display-prompt"])
+    # Same sampling settings as the generated Ollama Modelfile (and /api/chat options).
+    cmd.extend(
+        [
+            "-p",
+            prompt,
+            "-n",
+            str(num_predict),
+            "--temp",
+            str(temperature),
+            "--single-turn",
+            "--no-display-prompt",
+        ]
+    )
+    if seed is not None:
+        cmd.extend(["--seed", str(seed)])
 
     try:
         proc = subprocess.run(
@@ -162,7 +285,8 @@ def _run_llama_cli(
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout).strip()
         raise RuntimeError(f"llama-cli failed (exit {proc.returncode}): {err}")
-    return proc.stdout
+    # llama-cli prints an "[end of text]" marker after the EOS token.
+    return _LLAMA_EOT_RE.sub("", proc.stdout)
 
 
 def run_inference(
@@ -183,11 +307,18 @@ def run_inference(
         latency_ms = round((time.perf_counter() - start) * 1000.0, 4)
     elif config.backend == "ollama":
         assert config.model_name is not None
-        # Ollama Modelfile embeds the base SYSTEM prompt; prepend per-request tone guidance
-        # so --tone formal|informal|teencode reaches the model without duplicating SYSTEM.
-        ollama_prompt = _format_ollama_prompt(context, question, tone=tone)
+        # Send the trainer's exact system prompt (base + tone) per request: a system
+        # message in /api/chat replaces the Modelfile SYSTEM, so serving matches SFT.
+        messages = build_chat_messages(context, question, tone=tone)
         start = time.perf_counter()
-        raw_reply = _run_ollama(ollama_prompt, config.model_name, timeout_sec=config.timeout_sec)
+        raw_reply = _run_ollama(
+            messages,
+            config.model_name,
+            timeout_sec=config.timeout_sec,
+            seed=config.seed,
+            temperature=config.temperature,
+            num_predict=config.num_predict,
+        )
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
         )
@@ -202,6 +333,9 @@ def run_inference(
             config.gguf_path,
             system_prompt=system_prompt,
             timeout_sec=config.timeout_sec,
+            seed=config.seed,
+            temperature=config.temperature,
+            num_predict=config.num_predict,
         )
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
@@ -294,4 +428,7 @@ def benchmark_latency(
         passed_gate=p95_ms < target_p95_ms,
         platform=platform.platform(),
         hardware=_collect_hardware_info(),
+        seed=config.seed,
+        temperature=config.temperature,
+        num_predict=config.num_predict,
     )

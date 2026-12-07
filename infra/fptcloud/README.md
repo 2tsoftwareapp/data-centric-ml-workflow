@@ -57,9 +57,9 @@ dvc push
 git push
 ```
 
-`deploy_and_benchmark.sh` passes the KEEP gate for the merged checkpoint through that lineage: `scripts.deployer package` accepts an eval report whose `checkpoint_dir` is an adapter whose `checkpoint_meta.json` names the target as `merged_checkpoint_dir` (recorded as `evaluated_adapter` in `deploy_manifest.json`). A DISCARD on the adapter still blocks the merged export, and an unrelated checkpoint is still a mismatch. `--pull` therefore pulls both the merged checkpoint and the adapter (~86 MB).
+`deploy_and_benchmark.sh` passes the KEEP gate for the merged checkpoint through that lineage: `scripts.deployer package` accepts an eval report whose `checkpoint_dir` is an adapter whose `checkpoint_meta.json` names the target as `merged_checkpoint_dir` (recorded as `evaluated_adapter` in `deploy_manifest.json`). A DISCARD on the adapter still blocks the merged export, and an unrelated checkpoint is still a mismatch. `--pull` therefore pulls both the merged checkpoint (~3.1 GB) and the adapter (~86 MB).
 
-**`v1.1.0-baseline` cache.** The original baseline cache (`md5 96acf8e9…dir`) was never pushed and cannot be restored byte-for-byte because `checkpoint_meta.json` carries a `created_at` timestamp. It was regenerated with `dvc repro deploy` (CPU, a few seconds; same `DISCARD` decision and quality metrics) and pushed to the FPT remote, so `dvc pull` now finds every `dvc.lock` output. Repeat `dvc repro train` + `dvc push` if it is ever lost again.
+**`v1.1.0-baseline` cache.** The original baseline cache (`md5 96acf8e9…dir`) was never pushed and cannot be restored byte-for-byte because `checkpoint_meta.json` carries a `created_at` timestamp. It was regenerated with `dvc repro deploy` (CPU, a few seconds; same `DISCARD` decision and quality metrics) and pushed to the FPT remote, so `dvc pull` now finds every `dvc.lock` output. If it is ever lost again, run `dvc repro deploy` (re-runs `train`, `evaluate` and `deploy`), `dvc push`, then commit `dvc.lock` together with the changed outputs (`eval/v1.1.0-eval.json`, `deploy/v1.1.0/*`); otherwise a fresh clone still asks for the old md5.
 
 `scripts/check_dvc_lock.py` (CI) treats outputs of these standalone `.dvc` files like `cache: true` stage outputs: `not in cache` on a fresh clone is expected, any other change still fails.
 

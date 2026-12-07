@@ -912,3 +912,243 @@ def test_train_unsloth_selects_precision_and_imports_unsloth_first(
     unsloth_pos = backends_src.index("from unsloth import FastLanguageModel")
     trl_pos = backends_src.index("from trl import SFTConfig")
     assert unsloth_pos < trl_pos
+
+
+def test_code_version_marks_dirty_tracked_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from scripts.trainer import backends
+
+    outputs = {"rev-parse": "abc1234", "status": ""}
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(returncode=0, stdout=outputs[cmd[1]] + "\n")
+
+    monkeypatch.setattr(backends.subprocess, "run", fake_run)
+    assert backends._get_code_version() == "abc1234"
+    outputs["status"] = " M scripts/deployer/infer.py"
+    assert backends._get_code_version() == "abc1234-dirty"
+
+
+
+def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.deployer.models import InferenceResult
+    from scripts.evaluator.engine import evaluate_checkpoint
+
+    records = [
+        {
+            "id": "t1",
+            "context": "Nam: Trưa nay ăn gì?",
+            "question": "Cơm tấm được không?",
+            "reply": "Đi cơm tấm góc phố lúc 12h nhé.",
+            "tone": "informal",
+        },
+        {
+            "id": "t2",
+            "context": "Lan: Họp lúc 3h.",
+            "question": "Mình vào phòng nào?",
+            "reply": "Vào phòng họp lớn tầng 2 nhé.",
+            "tone": "formal",
+        },
+    ]
+    test_path = tmp_path / "versions" / "v9" / "test.jsonl"
+    _write_jsonl(test_path, records)
+    (tmp_path / "versions" / "v9" / "manifest.json").write_text(
+        json.dumps({"split_sha256": {"test": __import__("hashlib").sha256(test_path.read_bytes()).hexdigest()}}),
+        encoding="utf-8",
+    )
+    captured: list[object] = []
+
+    def fake_inference(context: str, question: str, config: object, tone: str | None = None):
+        captured.append((context, question, getattr(config, "backend", None), getattr(config, "seed", None), tone))
+        reply = "Đi cơm tấm góc phố lúc 12h nhé." if "Cơm tấm" in question else "Vào phòng họp lớn tầng 2 nhé."
+        return InferenceResult(reply=reply, latency_ms=10.0, backend="ollama", truncated=False)
+
+    monkeypatch.setattr("scripts.deployer.infer.run_inference", fake_inference)
+    ckpt = tmp_path / "deploy" / "model.gguf"
+    ckpt.parent.mkdir()
+    ckpt.write_text("stub", encoding="utf-8")
+    report = evaluate_checkpoint(
+        EvalConfig(
+            checkpoint_dir=str(ckpt),
+            test_path=str(test_path),
+            infer_backend="ollama",
+            model_name="vn-groupchat-mvp",
+            seed=42,
+        )
+    )
+    # A self-consistent sibling manifest is not enough; provenance is unknown.
+    assert report.frozen_test_verified is None
+    assert report.frozen_test_source is None
+    assert report.infer_backend == "ollama"
+    assert report.seed == 42
+    assert report.metrics.num_samples == 2
+    assert report.metrics.empty_rate == 0.0
+    assert report.to_dict()["inference"] == {"backend": "ollama", "model_name": "vn-groupchat-mvp", "seed": 42}
+    assert len(captured) == 3  # 1 warm-up + 2 measured
+    assert captured[0][2] == "ollama" and captured[0][3] == 42
+    assert captured[1][4] == "informal"
+
+
+
+def test_gguf_eval_verifies_against_canonical_frozen_test_sha(tmp_path: Path) -> None:
+    """A GGUF eval is verified against that version's committed manifest SHA, not a sibling file."""
+    import hashlib
+
+    from scripts.evaluator.engine import _canonical_frozen_test_source, _verify_frozen_test
+
+    real_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
+    real_sha = hashlib.sha256(real_test.read_bytes()).hexdigest()
+    source = _canonical_frozen_test_source(real_sha, dataset_version="1.1.0")
+    assert source == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+
+    gguf = tmp_path / "model.gguf"
+    gguf.write_text("stub", encoding="utf-8")
+    verified, reported = _verify_frozen_test(
+        gguf,
+        real_sha,
+        test_path=real_test,
+        infer_backend="ollama",
+        dataset_version="1.1.0",
+    )
+    assert verified is True
+    assert reported == source
+
+    # Copying test.jsonl + a matching local manifest elsewhere must not pass.
+    cloned = tmp_path / "copied"
+    cloned.mkdir()
+    (cloned / "test.jsonl").write_bytes(real_test.read_bytes() + b"\n")
+    (cloned / "manifest.json").write_text(
+        json.dumps({"split_sha256": {"test": hashlib.sha256((cloned / "test.jsonl").read_bytes()).hexdigest()}}),
+        encoding="utf-8",
+    )
+    copied_sha = hashlib.sha256((cloned / "test.jsonl").read_bytes()).hexdigest()
+    verified, reported = _verify_frozen_test(
+        gguf, copied_sha, test_path=cloned / "test.jsonl", infer_backend="ollama"
+    )
+    assert verified is None
+    assert reported is None
+
+    # Checkpoint backend without meta still returns None (no sibling fallback).
+    ckpt = tmp_path / "bare_ckpt"
+    ckpt.mkdir()
+    verified, reported = _verify_frozen_test(
+        ckpt, copied_sha, test_path=cloned / "test.jsonl", infer_backend="checkpoint"
+    )
+    assert verified is None
+    assert reported is None
+
+
+def test_gguf_eval_rejects_frozen_test_sha_from_another_version(tmp_path: Path) -> None:
+    """A v1.1.0 model must not verify against the committed v1.0.0 test SHA (leakage)."""
+    import hashlib
+
+    from scripts.evaluator.engine import _canonical_frozen_test_source, _verify_frozen_test
+
+    v10_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl"
+    v10_sha = hashlib.sha256(v10_test.read_bytes()).hexdigest()
+    v11_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
+    v11_sha = hashlib.sha256(v11_test.read_bytes()).hexdigest()
+    assert v10_sha != v11_sha
+
+    assert _canonical_frozen_test_source(v10_sha, dataset_version="1.1.0") is None
+    assert (
+        _canonical_frozen_test_source(v11_sha, dataset_version="1.1.0")
+        == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+    )
+
+    gguf = tmp_path / "deploy" / "model.gguf"
+    gguf.parent.mkdir()
+    gguf.write_text("stub", encoding="utf-8")
+    (gguf.parent / "deploy_manifest.json").write_text(
+        json.dumps({"evaluated_adapter_meta": {"dataset_version": "1.1.0"}}),
+        encoding="utf-8",
+    )
+
+    verified, reported = _verify_frozen_test(
+        gguf, v10_sha, test_path=v10_test, infer_backend="ollama"
+    )
+    assert verified is False
+    assert reported is None
+
+    verified, reported = _verify_frozen_test(
+        gguf, v11_sha, test_path=v11_test, infer_backend="ollama"
+    )
+    assert verified is True
+    assert reported == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+
+    # Without lineage or an explicit version, provenance is unknown (None),
+    # so --allow-unverified-test can still be used.
+    bare = tmp_path / "bare.gguf"
+    bare.write_text("stub", encoding="utf-8")
+    verified, reported = _verify_frozen_test(
+        bare, v11_sha, test_path=v11_test, infer_backend="ollama"
+    )
+    assert verified is None
+    assert reported is None
+
+def test_ollama_backend_respects_dataset_version_when_checkpoint_has_meta(tmp_path: Path) -> None:
+    """Served backends must not fall through to checkpoint_meta.data_dir."""
+    import hashlib
+
+    import pytest
+
+    from scripts.evaluator.engine import _verify_frozen_test
+
+    v10_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.0.0/test.jsonl"
+    v11_test = REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
+    v10_sha = hashlib.sha256(v10_test.read_bytes()).hexdigest()
+    v11_sha = hashlib.sha256(v11_test.read_bytes()).hexdigest()
+
+    ckpt = tmp_path / "merged"
+    ckpt.mkdir()
+    # Trap: data_dir points at v1.0.0, but the model version is 1.1.0.
+    (ckpt / "checkpoint_meta.json").write_text(
+        json.dumps(
+            {
+                "dataset_version": "1.1.0",
+                "data_dir": str(REPO_ROOT / "examples/vn-groupchat-mvp/versions/v1.0.0"),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    verified, reported = _verify_frozen_test(
+        ckpt, v11_sha, test_path=v11_test, infer_backend="ollama"
+    )
+    assert verified is True
+    assert reported == "examples/vn-groupchat-mvp/versions/v1.1.0/manifest.json"
+
+    verified, reported = _verify_frozen_test(
+        ckpt, v10_sha, test_path=v10_test, infer_backend="ollama"
+    )
+    assert verified is False
+    assert reported is None
+
+    verified, reported = _verify_frozen_test(
+        ckpt,
+        v11_sha,
+        test_path=v11_test,
+        infer_backend="ollama",
+        dataset_version="1.1.0",
+    )
+    assert verified is True
+
+    with pytest.raises(ValueError, match="Conflicting dataset versions"):
+        _verify_frozen_test(
+            ckpt,
+            v11_sha,
+            test_path=v11_test,
+            infer_backend="ollama",
+            dataset_version="1.0.0",
+        )
+
+
+def test_inference_seed_is_shared() -> None:
+    from scripts.common.params import DEFAULT_INFERENCE_SEED as common_seed
+    from scripts.deployer.models import DEFAULT_INFERENCE_SEED as deploy_seed
+    from scripts.evaluator.models import DEFAULT_INFERENCE_SEED as eval_seed
+
+    assert deploy_seed is common_seed
+    assert eval_seed is common_seed
+    assert common_seed == 42
