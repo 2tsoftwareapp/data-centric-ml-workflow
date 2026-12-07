@@ -431,20 +431,23 @@ def _load_dataset_version(data_dir: Path) -> str | None:
 
 
 def _get_code_version() -> str | None:
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError):
+    """Short HEAD sha, suffixed with `-dirty` when tracked files have uncommitted changes."""
+
+    def _git(*args: str) -> str | None:
+        try:
+            result = subprocess.run(
+                ["git", *args], capture_output=True, text=True, check=False, timeout=5
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    version = _git("rev-parse", "--short", "HEAD")
+    if not version:
         return None
-    if result.returncode != 0:
-        return None
-    version = result.stdout.strip()
-    return version or None
+    if _git("status", "--porcelain", "--untracked-files=no"):
+        version = f"{version}-dirty"
+    return version
 
 
 def _collect_hardware_info(*, include_gpu: bool = False) -> dict[str, Any]:

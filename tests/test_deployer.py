@@ -167,6 +167,12 @@ class TestPackageModel:
         assert DEFAULT_SYSTEM_PROMPT in modelfile_text
         assert "PARAMETER temperature 0.4" in modelfile_text
         assert "PARAMETER num_predict 128" in modelfile_text
+        # Explicit ChatML template: Ollama otherwise falls back to `{{ .Prompt }}`
+        # and drops the (tone) system prompt.
+        assert 'TEMPLATE """' in modelfile_text
+        assert "<|im_start|>{{ .Role }}" in modelfile_text
+        assert 'PARAMETER stop "<|im_end|>"' in modelfile_text
+        assert f'SYSTEM """{DEFAULT_SYSTEM_PROMPT}"""' in modelfile_text
 
         script_text = script.read_text(encoding="utf-8")
         assert "convert_hf_to_gguf.py" in script_text
@@ -313,10 +319,16 @@ class TestInferenceAndBenchmark:
         assert len(result.reply) <= 25
         assert result.truncated is True
 
-    def test_run_inference_ollama_missing_binary(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr("scripts.deployer.infer.shutil.which", lambda _: None)
+    def test_run_inference_ollama_unreachable_server(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import urllib.error
+
+        def _refuse(*_args: object, **_kwargs: object) -> None:
+            raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+
+        monkeypatch.setattr("scripts.deployer.infer.urllib.request.urlopen", _refuse)
+        monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:1")
         cfg = InferenceConfig(backend="ollama", model_name="vn-groupchat-mvp")
-        with pytest.raises(RuntimeError, match="ollama executable not found"):
+        with pytest.raises(RuntimeError, match="ollama server not reachable at http://127.0.0.1:1/api/chat"):
             run_inference("ctx", "q?", cfg)
 
     def test_run_inference_llama_cli_mocked(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -327,7 +339,7 @@ class TestInferenceAndBenchmark:
             captured["kwargs"] = kwargs
             return SimpleNamespace(
                 returncode=0,
-                stdout="Ok chốt lịch 12h20 nha mọi người!\n",
+                stdout="Ok chốt lịch 12h20 nha mọi người! [end of text]\n",
                 stderr="",
             )
 
@@ -354,6 +366,7 @@ class TestInferenceAndBenchmark:
         cmd = captured["cmd"]
         assert isinstance(cmd, list)
         assert "--single-turn" in cmd
+        assert cmd[cmd.index("--temp") + 1] == "0.4"
         assert "-no-cnv" not in cmd
         assert "--no-display-prompt" in cmd
         assert "-sys" in cmd
@@ -369,7 +382,7 @@ class TestInferenceAndBenchmark:
     @pytest.mark.parametrize(
         ("backend", "extra_kwargs", "match_text"),
         [
-            ("ollama", {"model_name": "vn-groupchat-mvp"}, "ollama run timed out"),
+            ("ollama", {"model_name": "vn-groupchat-mvp"}, "ollama request timed out"),
             ("llama-cli", {"gguf_path": "/tmp/model.gguf"}, "llama-cli timed out"),
         ],
     )
@@ -382,6 +395,11 @@ class TestInferenceAndBenchmark:
     ) -> None:
         def _timeout_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
             raise subprocess.TimeoutExpired(cmd=cmd, timeout=float(kwargs["timeout"]))
+
+        def _timeout_urlopen(*_args: object, **_kwargs: object) -> None:
+            raise TimeoutError("timed out")
+
+        monkeypatch.setattr("scripts.deployer.infer.urllib.request.urlopen", _timeout_urlopen)
 
         monkeypatch.setattr(
             "scripts.deployer.infer.shutil.which", lambda name: f"/usr/local/bin/{name}"
@@ -686,51 +704,61 @@ class TestCLI:
         assert keep_manifest["forced"] is False
 
 
-def test_ollama_backend_preserves_tone_with_distinct_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
-    from scripts.trainer.backends import TONE_INSTRUCTIONS
+class _FakeOllamaResponse:
+    def __init__(self, payload: dict[str, object]) -> None:
+        self._body = json.dumps(payload).encode("utf-8")
 
-    captured_prompts: list[str] = []
+    def read(self) -> bytes:
+        return self._body
 
-    def fake_which(name: str) -> str | None:
-        return "/usr/local/bin/ollama" if name == "ollama" else None
+    def __enter__(self) -> "_FakeOllamaResponse":
+        return self
 
-    def fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
-        if "ollama" in str(cmd[0]):
-            captured_prompts.append(str(cmd[-1]))
-            return SimpleNamespace(returncode=0, stdout="Ok đi quán đầu ngõ nhé.", stderr="")
-        return subprocess.run(cmd, **kwargs)  # type: ignore[arg-type]
+    def __exit__(self, *_exc: object) -> None:
+        return None
 
-    monkeypatch.setattr("scripts.deployer.infer.shutil.which", fake_which)
-    monkeypatch.setattr("scripts.deployer.infer.subprocess.run", fake_run)
+
+def test_ollama_backend_sends_training_system_prompt_per_tone(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.trainer.backends import TONE_INSTRUCTIONS, format_chat_sample
+
+    captured: list[dict[str, object]] = []
+    urls: list[str] = []
+
+    def fake_urlopen(request: object, timeout: float) -> _FakeOllamaResponse:
+        urls.append(request.full_url)  # type: ignore[attr-defined]
+        captured.append(json.loads(request.data.decode("utf-8")))  # type: ignore[attr-defined]
+        return _FakeOllamaResponse({"message": {"role": "assistant", "content": "Ok đi quán đầu ngõ nhé."}})
+
+    monkeypatch.setattr("scripts.deployer.infer.urllib.request.urlopen", fake_urlopen)
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
 
     cfg = InferenceConfig(backend="ollama", model_name="vn-groupchat-mvp")
+    context, question = "Nhóm đang bàn ăn trưa.", "Trưa nay ăn gì?"
     tones = ("formal", "informal", "teencode", None)
     for tone in tones:
-        res = run_inference(
-            context="Nhóm đang bàn ăn trưa.",
-            question="Trưa nay ăn gì?",
-            config=cfg,
-            tone=tone,
-        )
+        res = run_inference(context=context, question=question, config=cfg, tone=tone)
         assert res.backend == "ollama"
         assert res.reply == "Ok đi quán đầu ngõ nhé."
 
-    assert len(captured_prompts) == 4
-    assert len(set(captured_prompts)) == 4, "Each tone must produce a distinct Ollama prompt"
-    assert TONE_INSTRUCTIONS["formal"] in captured_prompts[0]
-    assert TONE_INSTRUCTIONS["informal"] in captured_prompts[1]
-    assert TONE_INSTRUCTIONS["teencode"] in captured_prompts[2]
-    assert "Giọng điệu" not in captured_prompts[3]
+    assert urls == ["http://127.0.0.1:11434/api/chat"] * 4
+    systems = [payload["messages"][0]["content"] for payload in captured]  # type: ignore[index]
+    assert len(set(systems)) == 4, "Each tone must produce a distinct system prompt"
+    for tone, payload in zip(tones, captured):
+        assert payload["model"] == "vn-groupchat-mvp"
+        assert payload["stream"] is False
+        # Train/serve parity: identical system + user messages to the SFT chat format.
+        record = {"context": context, "question": question, "reply": "x"}
+        if tone is not None:
+            record["tone"] = tone
+        assert payload["messages"] == format_chat_sample(record)["messages"][:2]
+    assert TONE_INSTRUCTIONS["formal"] in systems[0]
+    assert TONE_INSTRUCTIONS["informal"] in systems[1]
+    assert TONE_INSTRUCTIONS["teencode"] in systems[2]
+    assert systems[3] == DEFAULT_SYSTEM_PROMPT
 
-    # Unknown tone values are ignored (matching build_system_prompt) rather than injected.
-    run_inference(
-        context="Nhóm đang bàn ăn trưa.",
-        question="Trưa nay ăn gì?",
-        config=cfg,
-        tone="unknown-tone",
-    )
-    assert len(captured_prompts) == 5
-    assert captured_prompts[-1] == captured_prompts[3]
+    # Unknown tone values fall back to the base prompt (matching build_system_prompt).
+    run_inference(context=context, question=question, config=cfg, tone="unknown-tone")
+    assert captured[-1]["messages"] == captured[3]["messages"]
 
 
 def test_benchmark_latency_records_hardware_metadata() -> None:
@@ -831,3 +859,51 @@ def test_package_accepts_merged_checkpoint_of_evaluated_adapter(tmp_path: Path) 
                 on_discard="allow-baseline",
             )
         )
+
+
+def test_quantize_script_stages_transformers5_tokenizer_config(tmp_path: Path) -> None:
+    """The generated script normalizes list-valued extra_special_tokens without touching the checkpoint."""
+    from scripts.deployer.package import _render_quantize_script
+
+    ckpt = tmp_path / "merged"
+    ckpt.mkdir()
+    (ckpt / "config.json").write_text("{}", encoding="utf-8")
+    (ckpt / "chat_template.jinja").write_text("{{ messages }}", encoding="utf-8")
+    original = {"extra_special_tokens": ["<|im_start|>", "<|im_end|>"], "eos_token": "<|im_end|>"}
+    (ckpt / "tokenizer_config.json").write_text(json.dumps(original), encoding="utf-8")
+
+    script = _render_quantize_script(
+        PackageConfig(checkpoint_dir=str(ckpt), output_dir=str(tmp_path / "out")),
+        ckpt,
+        tmp_path / "out",
+    )
+    blocks = script.split("<<'PY'\n")[1:]
+    staging_py = next(
+        code for code in (b.split("\nPY\n")[0] for b in blocks) if "extra_special_tokens" in code
+    )
+    stage = tmp_path / "stage"
+    proc = subprocess.run(
+        [sys.executable, "-", str(ckpt), str(stage)],
+        input=staging_py,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert proc.stdout.strip() == str(stage)
+    staged = json.loads((stage / "tokenizer_config.json").read_text(encoding="utf-8"))
+    assert "extra_special_tokens" not in staged
+    assert staged["additional_special_tokens"] == ["<|im_start|>", "<|im_end|>"]
+    assert staged["chat_template"] == "{{ messages }}"
+    assert (stage / "config.json").is_symlink()
+    assert json.loads((ckpt / "tokenizer_config.json").read_text(encoding="utf-8")) == original
+
+    # Checkpoints already in the transformers<5 format are converted in place.
+    (ckpt / "tokenizer_config.json").write_text(json.dumps({"eos_token": "x"}), encoding="utf-8")
+    proc = subprocess.run(
+        [sys.executable, "-", str(ckpt), str(stage)],
+        input=staging_py,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert proc.stdout.strip() == str(ckpt.resolve())

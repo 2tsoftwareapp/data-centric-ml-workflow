@@ -912,3 +912,19 @@ def test_train_unsloth_selects_precision_and_imports_unsloth_first(
     unsloth_pos = backends_src.index("from unsloth import FastLanguageModel")
     trl_pos = backends_src.index("from trl import SFTConfig")
     assert unsloth_pos < trl_pos
+
+
+def test_code_version_marks_dirty_tracked_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from scripts.trainer import backends
+
+    outputs = {"rev-parse": "abc1234", "status": ""}
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(returncode=0, stdout=outputs[cmd[1]] + "\n")
+
+    monkeypatch.setattr(backends.subprocess, "run", fake_run)
+    assert backends._get_code_version() == "abc1234"
+    outputs["status"] = " M scripts/deployer/infer.py"
+    assert backends._get_code_version() == "abc1234-dirty"
