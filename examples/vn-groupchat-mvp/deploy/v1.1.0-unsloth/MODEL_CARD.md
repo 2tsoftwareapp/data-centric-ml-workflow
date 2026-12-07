@@ -1,6 +1,8 @@
 # Vietnamese group-chat MVP model card
 
-`v1.1.0-unsloth` generates a single short Vietnamese reply from a group-chat context, a question, and a requested tone (`formal`, `informal`, or `teencode`). Use it to draft replies for review in the MVP demo. Keep human control over factual statements, scheduling, payments, orders and other actions.
+`v1.1.0-unsloth` generates a single short Vietnamese reply from a group-chat context, a question, and a requested tone (`formal`, `informal`, or `teencode`). Use it to draft replies for review in the MVP demo.
+
+**Out of scope.** A person should check facts and schedules before sending a reply. Keep confirmations of bookings, orders, payments and completed actions with the person or system that performed them.
 
 ## Training and data
 

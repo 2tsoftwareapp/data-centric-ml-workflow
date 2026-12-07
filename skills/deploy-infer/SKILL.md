@@ -113,15 +113,15 @@ Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the sa
 
 ## GGUF smoke check
 
-CI compares the published Modelfile and build metadata against the packaging code, parameters, and KEEP report. With the `DVC_REMOTE_URL` secret configured, it also pulls the GGUF and checks its MD5. CI does not start Ollama or run the latency benchmark.
+CI compares the published Modelfile and build metadata against the packaging code, parameters, and KEEP report. On `main` pushes and manual runs of `main`, CI also pulls the GGUF and checks its MD5 when `DVC_REMOTE_URL` is configured. CI does not start Ollama or run the latency benchmark.
 
-On a host with DVC access and a running Ollama server, verify the file and run one turn from the repository root. Use `md5sum` on Linux or `md5 -q` on macOS.
+On a host with DVC access and a running Ollama server, verify the file and run one turn from the repository root. Install the dev dependencies to read the DVC pointer on Linux or macOS.
 
 ```bash
 deploy=examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth
 gguf="$deploy/vn-groupchat-mvp-Q4_K_M.gguf"
 dvc pull "$gguf.dvc" &&
-  printf '%s  %s\n' e1be072ff9b6447c39aa8e2874350e7b "$gguf" | md5sum --check &&
+  python3 -m scripts.check_gguf_checksum "$gguf.dvc" &&
   ollama create vn-groupchat-mvp-smoke -f "$deploy/Modelfile" &&
   python3 -m scripts.deployer demo --backend ollama --model-name vn-groupchat-mvp-smoke \
     --tone informal --context "An: Nhóm mình gặp ở cổng lúc 18h nhé." \

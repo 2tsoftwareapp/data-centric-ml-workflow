@@ -343,11 +343,10 @@ def test_ci_workflow_supports_s3_compatible_dvc_endpoint() -> None:
     ci_path = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
     doc = yaml.safe_load(ci_path.read_text(encoding="utf-8"))
     steps = doc["jobs"]["test"]["steps"]
-    dvc_pull_steps = [s for s in steps if "Pull DVC-tracked artifacts" in s.get("name", "")]
-    assert len(dvc_pull_steps) == 1
-    step = dvc_pull_steps[0]
+    (step,) = [step for step in steps if step.get("name") == "Configure the DVC remote"]
     assert "DVC_REMOTE_ENDPOINT_URL" in step["env"]
     assert "DVC_REMOTE_REGION" in step["env"]
+    assert "AWS_SECRET_ACCESS_KEY" not in step["env"]
     assert "endpointurl" in step["run"]
 
 
