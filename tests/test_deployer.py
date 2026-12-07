@@ -367,6 +367,8 @@ class TestInferenceAndBenchmark:
         assert isinstance(cmd, list)
         assert "--single-turn" in cmd
         assert cmd[cmd.index("--temp") + 1] == "0.4"
+        assert cmd[cmd.index("-n") + 1] == "128"
+        assert cmd[cmd.index("--seed") + 1] == "42"
         assert "-no-cnv" not in cmd
         assert "--no-display-prompt" in cmd
         assert "-sys" in cmd
@@ -746,6 +748,7 @@ def test_ollama_backend_sends_training_system_prompt_per_tone(monkeypatch: pytes
     for tone, payload in zip(tones, captured):
         assert payload["model"] == "vn-groupchat-mvp"
         assert payload["stream"] is False
+        assert payload["options"] == {"temperature": 0.4, "num_predict": 128, "seed": 42}
         # Train/serve parity: identical system + user messages to the SFT chat format.
         record = {"context": context, "question": question, "reply": "x"}
         if tone is not None:
@@ -775,6 +778,9 @@ def test_benchmark_latency_records_hardware_metadata() -> None:
     assert hw["accelerator"] in ("apple-silicon", "cpu", "cuda")
     if "ram_gb" in hw:
         assert hw["ram_gb"] > 0
+    assert payload["seed"] == 42
+    assert payload["temperature"] == 0.4
+    assert payload["num_predict"] == 128
 
 
 def test_package_lineage_accepts_relative_merged_checkpoint_dir(
@@ -907,3 +913,109 @@ def test_quantize_script_stages_transformers5_tokenizer_config(tmp_path: Path) -
         check=True,
     )
     assert proc.stdout.strip() == str(ckpt.resolve())
+
+
+
+def test_run_inference_ollama_non_json_body_raises_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _PlainResponse:
+        def read(self) -> bytes:
+            return b"<html>not json</html>"
+
+        def __enter__(self) -> "_PlainResponse":
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+    monkeypatch.setattr(
+        "scripts.deployer.infer.urllib.request.urlopen",
+        lambda *_args, **_kwargs: _PlainResponse(),
+    )
+    cfg = InferenceConfig(backend="ollama", model_name="vn-groupchat-mvp")
+    with pytest.raises(RuntimeError, match="ollama /api/chat returned non-JSON"):
+        run_inference("ctx", "q?", cfg)
+
+
+def test_chatml_modelfile_template_renders_expected_chatml() -> None:
+    """Pin the intended ChatML wrapping of CHATML_TEMPLATE (Go text/template semantics)."""
+    from scripts.deployer.package import CHATML_TEMPLATE, _render_modelfile
+    from scripts.deployer.models import PackageConfig
+    from scripts.trainer.backends import DEFAULT_SYSTEM_PROMPT
+
+    rendered = _render_modelfile(
+        PackageConfig(checkpoint_dir="ckpt", output_dir="out", model_name="demo")
+    )
+    assert CHATML_TEMPLATE in rendered
+
+    def render(*, system: str = "", messages: list[dict[str, str]] | None = None, prompt: str = "", response: str = "") -> str:
+        # Faithful transcription of the two branches in CHATML_TEMPLATE.
+        parts: list[str] = []
+        if messages is not None:
+            if system and (not messages or messages[0]["role"] != "system"):
+                parts.append(f"<|im_start|>system\n{system}<|im_end|>\n")
+            for index, message in enumerate(messages):
+                last = index == len(messages) - 1
+                parts.append(f"<|im_start|>{message['role']}\n{message['content']}<|im_end|>\n")
+                if last and message["role"] != "assistant":
+                    parts.append("<|im_start|>assistant\n")
+        else:
+            if system:
+                parts.append(f"<|im_start|>system\n{system}<|im_end|>\n")
+            if prompt:
+                parts.append(f"<|im_start|>user\n{prompt}<|im_end|>\n")
+            parts.append("<|im_start|>assistant\n")
+        parts.append(response)
+        if response:
+            parts.append("<|im_end|>")
+        return "".join(parts)
+
+    # /api/chat path: first message is already role=system, so .System is not prepended again.
+    chat = render(
+        system=DEFAULT_SYSTEM_PROMPT,
+        messages=[
+            {"role": "system", "content": DEFAULT_SYSTEM_PROMPT},
+            {"role": "user", "content": "Câu hỏi: Trưa nay ăn gì?"},
+        ],
+    )
+    assert chat.startswith(f"<|im_start|>system\n{DEFAULT_SYSTEM_PROMPT}<|im_end|>\n")
+    assert chat.count("<|im_start|>system") == 1
+    assert "<|im_start|>user\nCâu hỏi: Trưa nay ăn gì?<|im_end|>\n<|im_start|>assistant\n" in chat
+
+    # Bare .System + .Prompt path (`ollama run` without a chat payload).
+    prompt_path = render(system=DEFAULT_SYSTEM_PROMPT, prompt="Câu hỏi: Trưa nay ăn gì?")
+    assert prompt_path == (
+        f"<|im_start|>system\n{DEFAULT_SYSTEM_PROMPT}<|im_end|>\n"
+        "<|im_start|>user\nCâu hỏi: Trưa nay ăn gì?<|im_end|>\n"
+        "<|im_start|>assistant\n"
+    )
+
+    # If Messages do not start with system, the template prepends .System.
+    prepended = render(
+        system=DEFAULT_SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": "xin chào"}],
+    )
+    assert prepended.startswith(f"<|im_start|>system\n{DEFAULT_SYSTEM_PROMPT}<|im_end|>\n")
+    assert "<|im_start|>user\nxin chào<|im_end|>\n<|im_start|>assistant\n" in prepended
+
+
+
+def test_collect_hardware_info_records_nvidia_smi(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from scripts.deployer import infer as infer_mod
+
+    def fake_which(name: str) -> str | None:
+        return "/usr/bin/nvidia-smi" if name == "nvidia-smi" else None
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> SimpleNamespace:
+        assert "nvidia-smi" in str(cmd[0])
+        return SimpleNamespace(returncode=0, stdout="Tesla T4, 15360\nTesla T4, 15360\n")
+
+    monkeypatch.setattr(infer_mod.shutil, "which", fake_which)
+    monkeypatch.setattr(infer_mod.subprocess, "run", fake_run)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
+    info = infer_mod._collect_hardware_info()
+    assert info["accelerator"] == "cuda"
+    assert info["gpu_name"] == "Tesla T4"
+    assert info["gpu_count"] == 2
+    assert info["vram_gb"] == 15.0

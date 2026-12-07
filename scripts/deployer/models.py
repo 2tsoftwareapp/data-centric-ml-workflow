@@ -6,6 +6,9 @@ from typing import Any
 
 VALID_QUANTIZATIONS: tuple[str, ...] = ("Q4_K_M", "Q5_K_M", "Q8_0", "F16")
 VALID_BACKENDS: tuple[str, ...] = ("local", "ollama", "llama-cli")
+DEFAULT_INFERENCE_SEED = 42
+DEFAULT_TEMPERATURE = 0.4
+DEFAULT_NUM_PREDICT = 128
 VALID_ON_DISCARD_POLICIES: tuple[str, ...] = ("fail", "allow-baseline", "force")
 BACKEND_MODEL_TYPES: dict[str, str] = {
     "local": "baseline-tfidf-lookup",
@@ -32,6 +35,28 @@ def _validate_timeout_sec(value: float) -> None:
         or value <= 0
     ):
         raise ValueError(f"timeout_sec must be a finite number > 0, got {value!r}")
+
+
+def _validate_seed(value: int | None) -> None:
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"seed must be a non-negative integer or None, got {value!r}")
+
+
+def _validate_temperature(value: float) -> None:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        raise ValueError(f"temperature must be a finite number >= 0, got {value!r}")
+
+
+def _validate_num_predict(value: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"num_predict must be an integer >= 1, got {value!r}")
 
 
 @dataclass(frozen=True)
@@ -90,6 +115,9 @@ class InferenceConfig:
     gguf_path: str | None = None
     max_reply_chars: int = 300
     timeout_sec: float = 30.0
+    seed: int | None = DEFAULT_INFERENCE_SEED
+    temperature: float = DEFAULT_TEMPERATURE
+    num_predict: int = DEFAULT_NUM_PREDICT
 
     def __post_init__(self) -> None:
         if self.backend not in VALID_BACKENDS:
@@ -98,6 +126,9 @@ class InferenceConfig:
             )
         _validate_max_reply_chars(self.max_reply_chars)
         _validate_timeout_sec(self.timeout_sec)
+        _validate_seed(self.seed)
+        _validate_temperature(self.temperature)
+        _validate_num_predict(self.num_predict)
 
         if self.backend == "local":
             _validate_non_empty_str(self.checkpoint_dir, "checkpoint_dir")
@@ -136,6 +167,9 @@ class LatencyReport:
     passed_gate: bool
     platform: str
     hardware: dict[str, Any] | None = None
+    seed: int | None = None
+    temperature: float | None = None
+    num_predict: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -152,4 +186,10 @@ class LatencyReport:
         }
         if self.hardware is not None:
             payload["hardware"] = self.hardware
+        if self.seed is not None:
+            payload["seed"] = self.seed
+        if self.temperature is not None:
+            payload["temperature"] = self.temperature
+        if self.num_predict is not None:
+            payload["num_predict"] = self.num_predict
         return payload

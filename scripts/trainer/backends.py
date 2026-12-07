@@ -431,7 +431,12 @@ def _load_dataset_version(data_dir: Path) -> str | None:
 
 
 def _get_code_version() -> str | None:
-    """Short HEAD sha, suffixed with `-dirty` when tracked files have uncommitted changes."""
+    """Short HEAD sha, suffixed with `-dirty` when tracked files have uncommitted changes.
+
+    Only already-tracked files flip the suffix (`git status --porcelain
+    --untracked-files=no`): a brand-new file that has not been `git add`ed
+    does not make the version dirty.
+    """
 
     def _git(*args: str) -> str | None:
         try:

@@ -928,3 +928,61 @@ def test_code_version_marks_dirty_tracked_changes(monkeypatch: pytest.MonkeyPatc
     assert backends._get_code_version() == "abc1234"
     outputs["status"] = " M scripts/deployer/infer.py"
     assert backends._get_code_version() == "abc1234-dirty"
+
+
+
+def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.deployer.models import InferenceResult
+    from scripts.evaluator.engine import evaluate_checkpoint
+
+    records = [
+        {
+            "id": "t1",
+            "context": "Nam: Trưa nay ăn gì?",
+            "question": "Cơm tấm được không?",
+            "reply": "Đi cơm tấm góc phố lúc 12h nhé.",
+            "tone": "informal",
+        },
+        {
+            "id": "t2",
+            "context": "Lan: Họp lúc 3h.",
+            "question": "Mình vào phòng nào?",
+            "reply": "Vào phòng họp lớn tầng 2 nhé.",
+            "tone": "formal",
+        },
+    ]
+    test_path = tmp_path / "versions" / "v9" / "test.jsonl"
+    _write_jsonl(test_path, records)
+    (tmp_path / "versions" / "v9" / "manifest.json").write_text(
+        json.dumps({"split_sha256": {"test": __import__("hashlib").sha256(test_path.read_bytes()).hexdigest()}}),
+        encoding="utf-8",
+    )
+    captured: list[object] = []
+
+    def fake_inference(context: str, question: str, config: object, tone: str | None = None):
+        captured.append((context, question, getattr(config, "backend", None), getattr(config, "seed", None), tone))
+        reply = "Đi cơm tấm góc phố lúc 12h nhé." if "Cơm tấm" in question else "Vào phòng họp lớn tầng 2 nhé."
+        return InferenceResult(reply=reply, latency_ms=10.0, backend="ollama", truncated=False)
+
+    monkeypatch.setattr("scripts.deployer.infer.run_inference", fake_inference)
+    ckpt = tmp_path / "deploy" / "model.gguf"
+    ckpt.parent.mkdir()
+    ckpt.write_text("stub", encoding="utf-8")
+    report = evaluate_checkpoint(
+        EvalConfig(
+            checkpoint_dir=str(ckpt),
+            test_path=str(test_path),
+            infer_backend="ollama",
+            model_name="vn-groupchat-mvp",
+            seed=42,
+        )
+    )
+    assert report.frozen_test_verified is True
+    assert report.infer_backend == "ollama"
+    assert report.seed == 42
+    assert report.metrics.num_samples == 2
+    assert report.metrics.empty_rate == 0.0
+    assert report.to_dict()["inference"] == {"backend": "ollama", "model_name": "vn-groupchat-mvp", "seed": 42}
+    assert len(captured) == 2
+    assert captured[0][2] == "ollama" and captured[0][3] == 42
+    assert captured[0][4] == "informal"

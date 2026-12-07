@@ -9,6 +9,9 @@ def _is_valid_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+VALID_INFER_BACKENDS: tuple[str, ...] = ("checkpoint", "ollama", "llama-cli")
+
+
 @dataclass(frozen=True)
 class EvalConfig:
     checkpoint_dir: str
@@ -21,6 +24,10 @@ class EvalConfig:
     max_off_topic_rate: float = 0.05
     max_dup_rate: float = 0.03
     allow_unverified_test: bool = False
+    infer_backend: str = "checkpoint"
+    model_name: str | None = None
+    gguf_path: str | None = None
+    seed: int | None = 42
 
     def __post_init__(self) -> None:
         if not isinstance(self.checkpoint_dir, str) or not self.checkpoint_dir.strip():
@@ -46,6 +53,22 @@ class EvalConfig:
             val = getattr(self, field_name)
             if not _is_valid_number(val) or not (0.0 <= val <= 1.0):
                 raise ValueError(f"{field_name} must be between 0.0 and 1.0, got {val!r}")
+        if self.infer_backend not in VALID_INFER_BACKENDS:
+            raise ValueError(
+                f"infer_backend must be one of {VALID_INFER_BACKENDS}, got {self.infer_backend!r}"
+            )
+        if self.infer_backend == "ollama" and (
+            not isinstance(self.model_name, str) or not self.model_name.strip()
+        ):
+            raise ValueError("model_name is required when infer_backend='ollama'")
+        if self.infer_backend == "llama-cli" and (
+            not isinstance(self.gguf_path, str) or not self.gguf_path.strip()
+        ):
+            raise ValueError("gguf_path is required when infer_backend='llama-cli'")
+        if self.seed is not None and (
+            isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0
+        ):
+            raise ValueError(f"seed must be a non-negative integer or None, got {self.seed!r}")
 
 
 @dataclass(frozen=True)
@@ -127,9 +150,12 @@ class EvalReport:
     bridge: BridgeComparison | None = None
     test_sha256: str = ""
     frozen_test_verified: bool | None = None
+    infer_backend: str = "checkpoint"
+    model_name: str | None = None
+    seed: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "checkpoint_dir": self.checkpoint_dir,
             "test_path": self.test_path,
             "test_sha256": self.test_sha256,
@@ -138,3 +164,10 @@ class EvalReport:
             "bridge": self.bridge.to_dict() if self.bridge is not None else None,
             "promotion": self.promotion.to_dict(),
         }
+        if self.infer_backend != "checkpoint":
+            payload["inference"] = {
+                "backend": self.infer_backend,
+                "model_name": self.model_name,
+                "seed": self.seed,
+            }
+        return payload

@@ -77,6 +77,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow KEEP when frozen_test_verified is None (ad-hoc runs without manifest.json).",
     )
     parser.add_argument(
+        "--infer-backend",
+        default="checkpoint",
+        choices=("checkpoint", "ollama", "llama-cli"),
+        help=(
+            "How to run candidate inference (default: checkpoint). "
+            "'ollama' and 'llama-cli' evaluate a served/quantized GGUF without Unsloth/CUDA."
+        ),
+    )
+    parser.add_argument(
+        "--model-name",
+        default=None,
+        help="Ollama model name (required for --infer-backend ollama).",
+    )
+    parser.add_argument(
+        "--gguf",
+        default=None,
+        help="Path to GGUF file (required for --infer-backend llama-cli).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Sampling seed for ollama and llama-cli (default: 42).",
+    )
+    parser.add_argument(
         "--no-fail-on-discard",
         action="store_true",
         help=(
@@ -103,6 +128,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_off_topic_rate=args.max_off_topic_rate,
             max_dup_rate=args.max_dup_rate,
             allow_unverified_test=args.allow_unverified_test,
+            infer_backend=args.infer_backend,
+            model_name=args.model_name,
+            gguf_path=args.gguf,
+            seed=args.seed,
         )
         report = evaluate_checkpoint(config)
 

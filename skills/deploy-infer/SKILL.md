@@ -85,14 +85,31 @@ Measured (215 turns, 1 warm-up excluded, `num_predict`/`-n` 128, temperature 0.4
 
 | Backend | p50 | p95 | mean | max | Gate `p95 < 1500ms` |
 | :--- | ---: | ---: | ---: | ---: | :--- |
-| `ollama` (`/api/chat`, model kept loaded) | 991 ms | **1567 ms** | 1044 ms | 3121 ms | fail (by 67 ms) |
-| `llama-cli` (new process + model load per request) | 2101 ms | **3620 ms** | 2248 ms | 6645 ms | fail |
+| `ollama` (`/api/chat`, model kept loaded) | 995 ms | **1505 ms** | 1036 ms | 2989 ms | fail (by 5 ms) |
+| `llama-cli` (new process + model load per request) | 2027 ms | **3173 ms** | 2297 ms | 28588 ms | fail |
 
 GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`). Manual quality sample (24 turns, 3 tones): `examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md`.
 
+`--backend ollama` / `--backend llama-cli` and `scripts.evaluator --infer-backend ollama` pass a fixed sampling seed (default 42), `temperature` 0.4 and `num_predict` 128. The seed is recorded in `latency_report.json`.
+
+Evaluate the GGUF on the frozen test set without Unsloth/CUDA (writes a **new** report; does not overwrite `eval/v1.1.0-unsloth-eval.json`):
+
+```bash
+python3 -m scripts.evaluator \
+  --checkpoint examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --infer-backend ollama --model-name vn-groupchat-mvp --seed 42 \
+  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
+  --baseline-checkpoint examples/vn-groupchat-mvp/models/v1.1.0-baseline \
+  --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json \
+  --no-fail-on-discard
+```
+
+Measured GGUF eval (215 turns, seed 42, Ollama on the same CPU host): quality `0.9128` (adapter `0.8978`, baseline `0.8632`), token-F1 `0.3870` (adapter `0.4011`), empty/off-topic/dup `0`, win-rate `73.49%` (`150W / 49L / 16T`, adapter `74.19%`). Promotion is `DISCARD` only because p95 was `1782ms` (evaluator path has no warmup) vs the `1500ms` gate; quality, guardrails and win-rate all pass.
+
+
 ## Backend Notes
 - `convert_and_quantize.sh` requires a **merged Hugging Face checkpoint** (exported from `--backend unsloth`, e.g. via `--save-merged-dir` or `model.save_pretrained_merged(..., save_method="merged_16bit")`). The generated script checks for incompatible TF-IDF baseline or unmerged LoRA adapter checkpoints before calling `convert_hf_to_gguf.py`.
-- `--backend ollama` calls Ollama's `/api/chat` (`OLLAMA_HOST`, default `127.0.0.1:11434`) with exactly the trainer's chat messages: `build_system_prompt(tone)` as the system message and `Ngữ cảnh: …\nCâu hỏi: …` as the user message, so `--tone formal|informal|teencode` reaches the model the same way it did in SFT. The per-request system message replaces the Modelfile `SYSTEM`, which is the untoned `DEFAULT_SYSTEM_PROMPT` for plain `ollama run`.
+- `--backend ollama` calls Ollama's `/api/chat` (`OLLAMA_HOST`, default `127.0.0.1:11434`) with exactly the trainer's chat messages, plus `options.seed` (default 42), `temperature` 0.4 and `num_predict` 128: `build_system_prompt(tone)` as the system message and `Ngữ cảnh: …\nCâu hỏi: …` as the user message, so `--tone formal|informal|teencode` reaches the model the same way it did in SFT. The per-request system message replaces the Modelfile `SYSTEM`, which is the untoned `DEFAULT_SYSTEM_PROMPT` for plain `ollama run`.
 - The generated `Modelfile` carries an explicit Qwen2.5 ChatML `TEMPLATE` and `<|im_start|>`/`<|im_end|>` stops. Without it Ollama `0.40.21` falls back to `TEMPLATE {{ .Prompt }}` for this GGUF and silently drops the system prompt.
 - `convert_and_quantize.sh` converts transformers-5 exports (list-valued `extra_special_tokens`) through a symlinked staging copy with a normalized `tokenizer_config.json`, because the pinned llama.cpp converter uses transformers<5. The checkpoint itself is not modified.
 - `--backend llama-cli` starts a new `llama-cli` process per request (model load included in latency) and strips its `[end of text]` marker.

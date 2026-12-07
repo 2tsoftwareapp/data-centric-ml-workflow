@@ -1,0 +1,60 @@
+{
+  "checkpoint_dir": "examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf",
+  "test_path": "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl",
+  "test_sha256": "95ea13f26159467eccdd912ef5a914cfe5822be0a7735e5cd65b2ccb6303b35a",
+  "frozen_test_verified": true,
+  "metrics": {
+    "num_samples": 215,
+    "mean_quality_score": 0.9128,
+    "mean_token_f1": 0.387,
+    "dimension_means": {
+      "relevance": 0.8362,
+      "completeness": 0.9984,
+      "uniqueness": 0.8529,
+      "style": 1.0
+    },
+    "empty_rate": 0.0,
+    "off_topic_rate": 0.0,
+    "dup_rate": 0.0,
+    "latency_p50_ms": 1101.0136,
+    "latency_p95_ms": 1781.7612
+  },
+  "bridge": {
+    "baseline_checkpoint_dir": "examples/vn-groupchat-mvp/models/v1.1.0-baseline",
+    "baseline_metrics": {
+      "num_samples": 215,
+      "mean_quality_score": 0.8632,
+      "mean_token_f1": 0.3236,
+      "dimension_means": {
+        "relevance": 0.7463,
+        "completeness": 1.0,
+        "uniqueness": 0.7597,
+        "style": 1.0
+      },
+      "empty_rate": 0.0,
+      "off_topic_rate": 0.0,
+      "dup_rate": 0.0372,
+      "latency_p50_ms": 1.9158,
+      "latency_p95_ms": 2.3638
+    },
+    "candidate_wins": 150,
+    "baseline_wins": 49,
+    "ties": 16,
+    "candidate_win_rate": 0.7349,
+    "baseline_win_rate": 0.2651,
+    "tie_rate": 0.0744,
+    "quality_delta": 0.0497,
+    "token_f1_delta": 0.0633
+  },
+  "promotion": {
+    "decision": "DISCARD",
+    "reasons": [
+      "latency_p95_ms (1781.76ms) >= max_p95_latency_ms (1500.00ms)"
+    ]
+  },
+  "inference": {
+    "backend": "ollama",
+    "model_name": "vn-groupchat-mvp",
+    "seed": 42
+  }
+}

@@ -2,10 +2,10 @@
   "backend": "llama-cli",
   "model_type": "gguf-llama-cli",
   "num_queries": 215,
-  "p50_ms": 2100.8357,
-  "p95_ms": 3619.9706,
-  "mean_ms": 2247.5502,
-  "max_ms": 6645.0983,
+  "p50_ms": 2027.092,
+  "p95_ms": 3173.1803,
+  "mean_ms": 2296.999,
+  "max_ms": 28588.0224,
   "target_p95_ms": 1500.0,
   "passed_gate": false,
   "platform": "Linux-6.12.113+-x86_64-with-glibc2.41",
@@ -15,5 +15,8 @@
     "cpu_count": 8,
     "accelerator": "cpu",
     "ram_gb": 15.63
-  }
+  },
+  "seed": 42,
+  "temperature": 0.4,
+  "num_predict": 128
 }

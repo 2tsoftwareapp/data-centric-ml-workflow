@@ -128,20 +128,40 @@ python3 -m scripts.deployer demo --backend ollama --model-name vn-groupchat-mvp 
 # {"reply": "Mik mua thêm nước ngọt đá cho lẩu Thái nhanh hết.", "latency_ms": 604.4, "backend": "ollama", ...}
 ```
 
-Measured on all 215 frozen test turns on a CPU-only host (Intel(R) Xeon(R) Processor, 8 vCPU, 15.6 GB RAM, no GPU):
+Measured on all 215 frozen test turns on a CPU-only host (Intel(R) Xeon(R) Processor, 8 vCPU, 15.6 GB RAM, no GPU; seed 42, temperature 0.4, 128 max new tokens):
 
 | Backend | p50 | p95 | Gate `< 1500ms` | Report |
 | :--- | ---: | ---: | :--- | :--- |
-| Ollama (`/api/chat`) | 991 ms | 1567 ms | fail (by 67 ms) | `deploy/v1.1.0-unsloth/latency_report_ollama.json` |
-| llama-cli (process per request) | 2101 ms | 3620 ms | fail | `deploy/v1.1.0-unsloth/latency_report_llama-cli.json` |
+| Ollama (`/api/chat`) | 995 ms | 1505 ms | fail (by 5 ms) | `deploy/v1.1.0-unsloth/latency_report_ollama.json` |
+| llama-cli (process per request) | 2027 ms | 3173 ms | fail | `deploy/v1.1.0-unsloth/latency_report_llama-cli.json` |
 
 Manual quality sample (24 turns across `formal`/`informal`/`teencode`): `deploy/v1.1.0-unsloth/quality_sample.md`. All replies are Vietnamese and tone is visible; one of 24 drifted off-topic.
 
+Frozen-test evaluation of the `Q4_K_M` GGUF itself, via Ollama `/api/chat` (seed 42, 215 turns, `frozen_test_verified: true`): `eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json`. This does **not** overwrite the adapter report (`eval/v1.1.0-unsloth-eval.json`). Quality and the bridge vs `v1.1.0-baseline` still pass; the only failed gate is CPU latency.
+
+| Artifact | quality | token-F1 | empty / off-topic / dup | win-rate vs baseline | p95 |
+| :--- | ---: | ---: | :--- | ---: | ---: |
+| Adapter on T4 (`v1.1.0-unsloth-eval.json`) | 0.8978 | 0.4011 | 0 / 0 / 0 | 74.19% (152W / 48L / 15T) | 982 ms |
+| GGUF `Q4_K_M` on CPU Ollama | **0.9128** | 0.3870 | 0 / 0 / 0 | 73.49% (150W / 49L / 16T) | 1782 ms (no warmup) |
+| TF-IDF baseline | 0.8632 | 0.3236 | 0 / 0 / 0.0372 | — | ~2 ms |
+
+The evaluator records `promotion: DISCARD` for the GGUF solely because `latency_p95_ms` (1782 ms) >= 1500 ms. Quality (0.9128 >= 0.65), guardrails, and win-rate (73.49% >= 55%) all pass. How to re-run:
+
+```bash
+python3 -m scripts.evaluator \
+  --checkpoint examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf \
+  --infer-backend ollama --model-name vn-groupchat-mvp --seed 42 \
+  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
+  --baseline-checkpoint examples/vn-groupchat-mvp/models/v1.1.0-baseline \
+  --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json \
+  --no-fail-on-discard
+```
+
 ## Known limitations
 
-- **Latency gate not met on CPU.** On the 8-vCPU Xeon host the best path (Ollama) reaches p95 1567 ms, 67 ms over the `1500ms` gate; p50 is 991 ms. Generation length was not cut to pass the gate. Options: a host with more or faster cores, a GPU, or a smaller quantization (e.g. `Q4_0`), each to be re-measured.
-- **llama-cli is a cold-start path.** `--backend llama-cli` spawns a process and reloads the 986 MB GGUF on every request, so its p95 (3620 ms) measures load + generate; use `llama-server` or Ollama for serving.
-- **Gate evaluated on the adapter, not the GGUF.** The KEEP decision comes from the 4-bit QLoRA adapter on a T4 (`eval/v1.1.0-unsloth-eval.json`). The merged 16-bit → `Q4_K_M` export was checked only by the 24-turn manual sample, not by a frozen-test re-evaluation (the evaluator loads checkpoints through Unsloth, which needs CUDA).
+- **Latency gate not met on CPU.** On the 8-vCPU Xeon host the best path (Ollama) reaches p95 1505 ms, 5 ms over the `1500ms` gate; p50 is 995 ms. Generation length was not cut to pass the gate. Options: a host with more or faster cores, a GPU, or a smaller quantization (e.g. `Q4_0`), each to be re-measured.
+- **llama-cli is a cold-start path.** `--backend llama-cli` spawns a process and reloads the 986 MB GGUF on every request, so its p95 (3173 ms) measures load + generate; use `llama-server` or Ollama for serving.
+- **Packaging KEEP comes from the adapter eval.** `scripts.deployer package` still gates the merged checkpoint on `eval/v1.1.0-unsloth-eval.json` (T4, Unsloth). The GGUF now has its own frozen-test report (`eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json`); quality and win-rate hold, but that report is `DISCARD` because of CPU p95.
 - **Hallucinated commitments.** The model sometimes states an action as already done ("lỗi đã được xử lý", "đã đặt") or invents a detail; do not let it confirm actions on a user's behalf.
 - **Teencode is light.** Teencode replies use "mik/mng/nha/r" but fewer abbreviations than the references.
 

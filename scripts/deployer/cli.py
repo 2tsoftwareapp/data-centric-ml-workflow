@@ -9,6 +9,7 @@ from typing import Any
 
 from .infer import benchmark_latency, run_inference
 from .models import (
+    DEFAULT_INFERENCE_SEED,
     VALID_BACKENDS,
     VALID_ON_DISCARD_POLICIES,
     VALID_QUANTIZATIONS,
@@ -138,6 +139,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional reply tone (e.g., informal, formal, teencode).",
     )
     demo_parser.add_argument(
+        "--seed",
+        type=int,
+        default=DEFAULT_INFERENCE_SEED,
+        help=f"Sampling seed for ollama and llama-cli (default: {DEFAULT_INFERENCE_SEED}).",
+    )
+    demo_parser.add_argument(
         "--max-reply-chars",
         type=int,
         default=300,
@@ -192,6 +199,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Target p95 latency gate in milliseconds (default: 1500.0).",
     )
     bench_parser.add_argument(
+        "--seed",
+        type=int,
+        default=DEFAULT_INFERENCE_SEED,
+        help=f"Sampling seed for ollama and llama-cli (default: {DEFAULT_INFERENCE_SEED}).",
+    )
+    bench_parser.add_argument(
         "--max-reply-chars",
         type=int,
         default=300,
@@ -236,6 +249,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 model_name=args.model_name,
                 gguf_path=args.gguf,
                 max_reply_chars=args.max_reply_chars,
+                seed=args.seed,
             )
             result = run_inference(
                 context=args.context,
@@ -261,6 +275,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 model_name=args.model_name,
                 gguf_path=args.gguf,
                 max_reply_chars=args.max_reply_chars,
+                seed=args.seed,
             )
             queries = _load_jsonl(Path(args.input), limit=args.limit)
             report = benchmark_latency(

@@ -75,6 +75,49 @@ def build_chat_messages(context: str, question: str, tone: str | None = None) ->
     ]
 
 
+def _nvidia_gpu_info() -> dict[str, Any]:
+    """Best-effort GPU name / VRAM from nvidia-smi (no Python CUDA bindings required)."""
+    executable = shutil.which("nvidia-smi")
+    if executable is None:
+        return {}
+    try:
+        proc = subprocess.run(
+            [
+                executable,
+                "--query-gpu=name,memory.total",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if proc.returncode != 0:
+        return {}
+    lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    if not lines:
+        return {}
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    index = 0
+    if visible and visible not in {"-1", "none"}:
+        first = visible.split(",")[0].strip()
+        if first.isdigit() and int(first) < len(lines):
+            index = int(first)
+    name, _, memory = lines[index].partition(",")
+    info: dict[str, Any] = {
+        "gpu_name": name.strip() or "unknown",
+        "gpu_count": len(lines),
+    }
+    try:
+        # nvidia-smi `memory.total` with `nounits` is MiB.
+        info["vram_gb"] = round(float(memory.strip()) / 1024.0, 2)
+    except ValueError:
+        pass
+    return info
+
+
 def _linux_cpu_model() -> str | None:
     try:
         with open("/proc/cpuinfo", encoding="utf-8") as handle:
@@ -98,6 +141,7 @@ def _collect_hardware_info() -> dict[str, Any]:
         accelerator = "cuda"
     else:
         accelerator = "cpu"
+    gpu_info = _nvidia_gpu_info() if accelerator == "cuda" else {}
 
     ram_gb: float | None = None
     if hasattr(os, "sysconf"):
@@ -117,6 +161,7 @@ def _collect_hardware_info() -> dict[str, Any]:
     }
     if ram_gb is not None:
         info["ram_gb"] = ram_gb
+    info.update(gpu_info)
     return info
 
 
@@ -131,11 +176,18 @@ def _run_ollama(
     messages: list[dict[str, str]],
     model_name: str,
     timeout_sec: float = 30.0,
+    *,
+    seed: int | None = None,
+    temperature: float = 0.4,
+    num_predict: int = 128,
 ) -> str:
     """Call Ollama's /api/chat so the per-request system prompt (tone) matches training."""
     url = f"{_ollama_host()}/api/chat"
+    options: dict[str, Any] = {"temperature": temperature, "num_predict": num_predict}
+    if seed is not None:
+        options["seed"] = seed
     payload = json.dumps(
-        {"model": model_name, "messages": messages, "stream": False},
+        {"model": model_name, "messages": messages, "stream": False, "options": options},
         ensure_ascii=False,
     ).encode("utf-8")
     request = urllib.request.Request(
@@ -143,7 +195,12 @@ def _run_ollama(
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout_sec) as response:
-            body = json.loads(response.read().decode("utf-8"))
+            raw = response.read().decode("utf-8")
+        try:
+            body = json.loads(raw)
+        except (json.JSONDecodeError, ValueError) as exc:
+            snippet = raw[:200].replace("\n", " ")
+            raise RuntimeError(f"ollama /api/chat returned non-JSON: {snippet!r}") from exc
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"ollama /api/chat failed (HTTP {exc.code}): {detail}") from exc
@@ -173,6 +230,9 @@ def _run_llama_cli(
     *,
     system_prompt: str | None = None,
     timeout_sec: float = 30.0,
+    seed: int | None = None,
+    temperature: float = 0.4,
+    num_predict: int = 128,
 ) -> str:
     executable = shutil.which("llama-cli")
     if executable is None:
@@ -183,10 +243,21 @@ def _run_llama_cli(
     cmd = [executable, "-m", gguf_path]
     if system_prompt:
         cmd.extend(["-sys", system_prompt])
-    # Same sampling settings as the generated Ollama Modelfile.
+    # Same sampling settings as the generated Ollama Modelfile (and /api/chat options).
     cmd.extend(
-        ["-p", prompt, "-n", "128", "--temp", "0.4", "--single-turn", "--no-display-prompt"]
+        [
+            "-p",
+            prompt,
+            "-n",
+            str(num_predict),
+            "--temp",
+            str(temperature),
+            "--single-turn",
+            "--no-display-prompt",
+        ]
     )
+    if seed is not None:
+        cmd.extend(["--seed", str(seed)])
 
     try:
         proc = subprocess.run(
@@ -229,7 +300,14 @@ def run_inference(
         # message in /api/chat replaces the Modelfile SYSTEM, so serving matches SFT.
         messages = build_chat_messages(context, question, tone=tone)
         start = time.perf_counter()
-        raw_reply = _run_ollama(messages, config.model_name, timeout_sec=config.timeout_sec)
+        raw_reply = _run_ollama(
+            messages,
+            config.model_name,
+            timeout_sec=config.timeout_sec,
+            seed=config.seed,
+            temperature=config.temperature,
+            num_predict=config.num_predict,
+        )
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
         )
@@ -244,6 +322,9 @@ def run_inference(
             config.gguf_path,
             system_prompt=system_prompt,
             timeout_sec=config.timeout_sec,
+            seed=config.seed,
+            temperature=config.temperature,
+            num_predict=config.num_predict,
         )
         clean_reply, truncated = enforce_reply_constraints(
             raw_reply, max_chars=config.max_reply_chars
@@ -336,4 +417,7 @@ def benchmark_latency(
         passed_gate=p95_ms < target_p95_ms,
         platform=platform.platform(),
         hardware=_collect_hardware_info(),
+        seed=config.seed,
+        temperature=config.temperature,
+        num_predict=config.num_predict,
     )

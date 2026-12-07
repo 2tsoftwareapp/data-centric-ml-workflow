@@ -2,10 +2,10 @@
   "backend": "local",
   "model_type": "baseline-tfidf-lookup",
   "num_queries": 50,
-  "p50_ms": 2.2262,
-  "p95_ms": 2.6335,
-  "mean_ms": 2.159,
-  "max_ms": 2.9721,
+  "p50_ms": 2.1797,
+  "p95_ms": 2.5343,
+  "mean_ms": 2.1271,
+  "max_ms": 2.8115,
   "target_p95_ms": 1500.0,
   "passed_gate": true,
   "platform": "Linux-6.12.113+-x86_64-with-glibc2.41",
@@ -15,5 +15,8 @@
     "cpu_count": 8,
     "accelerator": "cpu",
     "ram_gb": 15.63
-  }
+  },
+  "seed": 42,
+  "temperature": 0.4,
+  "num_predict": 128
 }

@@ -103,10 +103,34 @@ def _sha256_file(path: str | Path) -> str:
     return hasher.hexdigest()
 
 
-def _verify_frozen_test(checkpoint_dir: str | Path, test_sha256: str) -> bool | None:
+def _sha_matches_manifest(manifest_path: Path, test_sha256: str) -> bool | None:
+    if not manifest_path.is_file():
+        return None
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    split_sha256 = manifest.get("split_sha256")
+    if not isinstance(split_sha256, dict):
+        return None
+    expected_sha256 = split_sha256.get("test")
+    if not isinstance(expected_sha256, str) or not expected_sha256.strip():
+        return None
+    return test_sha256 == expected_sha256.strip()
+
+
+def _verify_frozen_test(
+    checkpoint_dir: str | Path,
+    test_sha256: str,
+    test_path: str | Path | None = None,
+) -> bool | None:
     ckpt_path = Path(checkpoint_dir)
     meta_path = ckpt_path / "checkpoint_meta.json" if ckpt_path.is_dir() else None
     if meta_path is None or not meta_path.exists():
+        if test_path is not None:
+            return _sha_matches_manifest(Path(test_path).resolve().parent / "manifest.json", test_sha256)
         return None
     try:
         with meta_path.open("r", encoding="utf-8") as handle:
@@ -123,23 +147,7 @@ def _verify_frozen_test(checkpoint_dir: str | Path, test_sha256: str) -> bool | 
         repo_candidate = Path(__file__).resolve().parents[2] / data_path
         if repo_candidate.exists():
             data_path = repo_candidate
-    manifest_path = data_path / "manifest.json"
-    if not manifest_path.exists():
-        return None
-    try:
-        with manifest_path.open("r", encoding="utf-8") as handle:
-            manifest = json.load(handle)
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(manifest, dict):
-        return None
-    split_sha256 = manifest.get("split_sha256")
-    if not isinstance(split_sha256, dict):
-        return None
-    expected_sha256 = split_sha256.get("test")
-    if not isinstance(expected_sha256, str) or not expected_sha256.strip():
-        return None
-    return test_sha256 == expected_sha256.strip()
+    return _sha_matches_manifest(data_path / "manifest.json", test_sha256)
 
 
 def _extract_tone(record: dict[str, Any]) -> str | None:
@@ -236,6 +244,40 @@ def load_checkpoint_model(checkpoint_dir: str | Path) -> Predictor:
         return UnslothModel.load(ckpt_path)
 
     raise ValueError(f"Unsupported checkpoint backend: {backend!r}")
+
+
+class DeployerPredictor:
+    """Wrap `scripts.deployer` so a GGUF served by Ollama or llama-cli can be evaluated."""
+
+    def __init__(self, config: Any) -> None:
+        self.config = config
+
+    def predict(self, context: str, question: str, tone: str | None = None) -> str:
+        from scripts.deployer.infer import run_inference
+
+        return run_inference(context, question, self.config, tone=tone).reply
+
+
+def load_eval_model(config: EvalConfig) -> Predictor:
+    if config.infer_backend == "checkpoint":
+        return load_checkpoint_model(config.checkpoint_dir)
+    from scripts.deployer.models import InferenceConfig
+
+    if config.infer_backend == "ollama":
+        infer = InferenceConfig(
+            backend="ollama",
+            model_name=config.model_name,
+            seed=config.seed,
+            timeout_sec=60.0,
+        )
+        return DeployerPredictor(infer)
+    infer = InferenceConfig(
+        backend="llama-cli",
+        gguf_path=config.gguf_path,
+        seed=config.seed,
+        timeout_sec=120.0,
+    )
+    return DeployerPredictor(infer)
 
 
 def _evaluate_model_on_records(
@@ -383,9 +425,11 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         raise ValueError(f"Test dataset is empty: {config.test_path}")
 
     test_sha256 = _sha256_file(config.test_path)
-    frozen_test_verified = _verify_frozen_test(config.checkpoint_dir, test_sha256)
+    frozen_test_verified = _verify_frozen_test(
+        config.checkpoint_dir, test_sha256, test_path=config.test_path
+    )
 
-    candidate_model = load_checkpoint_model(config.checkpoint_dir)
+    candidate_model = load_eval_model(config)
     cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
         candidate_model, test_records
     )
@@ -440,4 +484,7 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         bridge=bridge,
         test_sha256=test_sha256,
         frozen_test_verified=frozen_test_verified,
+        infer_backend=config.infer_backend,
+        model_name=config.model_name,
+        seed=config.seed if config.infer_backend != "checkpoint" else None,
     )
