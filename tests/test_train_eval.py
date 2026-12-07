@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -675,6 +677,17 @@ class TestCLIEndToEnd:
         assert unverified.promotion.decision == "DISCARD"
         assert any("frozen_test_verified is None" in r for r in unverified.promotion.reasons)
 
+        allowed = evaluate_checkpoint(
+            EvalConfig(
+                checkpoint_dir=str(ckpt_dir),
+                test_path=str(test_path),
+                allow_unverified_test=True,
+            )
+        )
+        assert allowed.frozen_test_verified is None
+        assert allowed.frozen_test_source is None
+        assert allowed.promotion.decision == "KEEP"
+
         # Mismatched manifest SHA-256 -> frozen_test_verified is False -> DISCARD even with allow_unverified_test=True.
         (data_dir / "manifest.json").write_text(
             json.dumps({"version": "1.0.0", "split_sha256": {"test": "0" * 64}}),
@@ -964,19 +977,33 @@ def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pyt
         reply = "Đi cơm tấm góc phố lúc 12h nhé." if "Cơm tấm" in question else "Vào phòng họp lớn tầng 2 nhé."
         return InferenceResult(reply=reply, latency_ms=10.0, backend="ollama", truncated=False)
 
+    expected_sha = hashlib.sha256(b"stub").hexdigest()
+
+    def fake_open(request, timeout):
+        if request.full_url.endswith("/api/version"):
+            return BytesIO(b'{"version":"0.20.0"}')
+        if request.full_url.endswith("/api/show"):
+            assert request.get_method() == "POST"
+            assert json.loads(request.data) == {"model": "vn-groupchat-mvp"}
+            return BytesIO(json.dumps({
+                "modelfile": f"FROM /models/blobs/sha256-{expected_sha}\nTEMPLATE ..."
+            }).encode())
+        assert request.full_url.endswith("/api/tags")
+        return BytesIO(b'{"models":[{"name":"vn-groupchat-mvp:latest","digest":"ollama-manifest"}]}')
+
+    monkeypatch.setattr("scripts.deployer.infer._http_open", fake_open)
     monkeypatch.setattr("scripts.deployer.infer.run_inference", fake_inference)
     ckpt = tmp_path / "deploy" / "model.gguf"
     ckpt.parent.mkdir()
     ckpt.write_text("stub", encoding="utf-8")
-    report = evaluate_checkpoint(
-        EvalConfig(
-            checkpoint_dir=str(ckpt),
-            test_path=str(test_path),
-            infer_backend="ollama",
-            model_name="vn-groupchat-mvp",
-            seed=42,
-        )
+    config = EvalConfig(
+        checkpoint_dir=str(ckpt),
+        test_path=str(test_path),
+        infer_backend="ollama",
+        model_name="vn-groupchat-mvp",
+        seed=42,
     )
+    report = evaluate_checkpoint(config)
     # A self-consistent sibling manifest is not enough; provenance is unknown.
     assert report.frozen_test_verified is None
     assert report.frozen_test_source is None
@@ -984,11 +1011,34 @@ def test_evaluate_checkpoint_via_ollama_backend(tmp_path: Path, monkeypatch: pyt
     assert report.seed == 42
     assert report.metrics.num_samples == 2
     assert report.metrics.empty_rate == 0.0
-    assert report.to_dict()["inference"] == {"backend": "ollama", "model_name": "vn-groupchat-mvp", "seed": 42}
+    assert report.to_dict()["inference"] == {
+        "backend": "ollama",
+        "model_name": "vn-groupchat-mvp",
+        "seed": 42,
+        "temperature": 0.4,
+        "num_predict": 128,
+        "ollama_version": "0.20.0",
+        "ollama_manifest_digest": "ollama-manifest",
+        "ollama_blob_sha256": expected_sha,
+        "gguf_sha256": expected_sha,
+        "gguf_matches_ollama_blob": True,
+        "gguf_md5": hashlib.md5(b"stub", usedforsecurity=False).hexdigest(),
+    }
     assert len(captured) == 3  # 1 warm-up + 2 measured
     assert captured[0][2] == "ollama" and captured[0][3] == 42
     assert captured[1][4] == "informal"
 
+
+    ckpt.write_bytes(b"wrong artifact")
+    with pytest.raises(ValueError, match="uses blob .* but .* has SHA-256"):
+        evaluate_checkpoint(config)
+    assert len(captured) == 3
+
+    ckpt.unlink()
+    with pytest.warns(RuntimeWarning, match="Could not verify the local GGUF"):
+        unverified = evaluate_checkpoint(config).to_dict()["inference"]
+    assert unverified["gguf_md5"] is None
+    assert unverified["gguf_matches_ollama_blob"] is None
 
 
 def test_gguf_eval_verifies_against_canonical_frozen_test_sha(tmp_path: Path) -> None:

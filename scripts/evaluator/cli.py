@@ -115,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Directory of committed version snapshots (default: data.versions_root "
-            "from params.yaml)."
+            "from params.yaml). Relative paths are resolved from the repository root."
         ),
     )
     parser.add_argument(

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import json
 import math
 import os
@@ -173,14 +174,58 @@ def _ollama_host() -> str:
     return host.rstrip("/")
 
 
-
 def _http_open(request: urllib.request.Request, timeout: float):
     """Open an HTTP request, bypassing HTTP(S)_PROXY for loopback Ollama hosts."""
     host = urllib.parse.urlparse(request.full_url).hostname
-    if host in {"127.0.0.1", "localhost", "::1"}:
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = host in {"localhost", "localhost."}
+    if loopback:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         return opener.open(request, timeout=timeout)
     return urllib.request.urlopen(request, timeout=timeout)
+
+
+def _ollama_metadata_request(
+    endpoint: str, timeout_sec: float, *, model_name: str | None = None
+) -> dict[str, Any]:
+    payload = json.dumps({"model": model_name}).encode("utf-8") if model_name is not None else None
+    request = urllib.request.Request(
+        _ollama_host() + endpoint,
+        data=payload,
+        headers={"Content-Type": "application/json"} if payload is not None else {},
+    )
+    try:
+        with _http_open(request, timeout=timeout_sec) as response:
+            body = json.load(response)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"Could not read Ollama metadata from {endpoint}: {exc}") from exc
+    if not isinstance(body, dict):
+        raise RuntimeError(f"Ollama {endpoint} did not return a JSON object")
+    return body
+
+
+def ollama_model_metadata(model_name: str, timeout_sec: float) -> dict[str, str]:
+    """Identify an Ollama model manifest and server."""
+    version = _ollama_metadata_request("/api/version", timeout_sec).get("version")
+    if not isinstance(version, str) or not version:
+        raise RuntimeError("Ollama /api/version did not report a version")
+    models = _ollama_metadata_request("/api/tags", timeout_sec).get("models", [])
+    name = model_name if ":" in model_name.rsplit("/", 1)[-1] else f"{model_name}:latest"
+    for model in models:
+        digest = model.get("digest")
+        if model.get("name") == name and isinstance(digest, str) and digest:
+            return {"ollama_version": version, "ollama_manifest_digest": digest}
+    raise RuntimeError(f"Ollama /api/tags did not report a digest for '{name}'")
+
+
+def ollama_model_blob_sha256(model_name: str, timeout_sec: float) -> str | None:
+    modelfile = _ollama_metadata_request("/api/show", timeout_sec, model_name=model_name).get("modelfile")
+    if not isinstance(modelfile, str):
+        return None
+    match = re.search(r"^FROM (?:.*[/\\])?sha256-([a-fA-F0-9]{64})[ \t]*$", modelfile, re.MULTILINE)
+    return match[1].lower() if match else None
 
 
 def _run_ollama(

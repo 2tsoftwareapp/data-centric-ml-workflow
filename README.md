@@ -138,6 +138,8 @@ dvc repro         # re-run only stale stages
 dvc push          # upload new/updated artifacts, then commit dvc.lock
 ```
 
+Baseline latency can vary by a few milliseconds between `dvc repro` runs. Use `dvc status` to check stage freshness. Latency jitter alone does not warrant committing updated reports or `dvc.lock`.
+
 The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. The published GGUF, LoRA adapter, and merged checkpoint are Git-ignored weights tracked by standalone DVC pointers. See the [v1.1.0-unsloth model card](examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/MODEL_CARD.md) for artifact paths and restore commands.
 
 Point the remote at shared storage instead (S3/GCS/SSH/S3-compatible) without editing the committed config:
