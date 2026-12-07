@@ -138,7 +138,9 @@ dvc repro         # re-run only stale stages
 dvc push          # upload new/updated artifacts, then commit dvc.lock
 ```
 
-The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. GGUF files are git-ignored but are not yet DVC pipeline outputs (planned with the real fine-tune in #22/#24).
+Baseline latency can vary by a few milliseconds between `dvc repro` runs. Use `dvc status` to check stage freshness. Latency jitter alone does not warrant committing updated reports or `dvc.lock`.
+
+The default `localstore` is per machine: `dvc pull` only restores artifacts on a machine whose `localstore` already contains them. For a normal fresh clone, first point the remote at populated shared storage. The published GGUF, LoRA adapter, and merged checkpoint are Git-ignored weights tracked by standalone DVC pointers. See the [v1.1.0-unsloth model card](examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/MODEL_CARD.md) for artifact paths and restore commands.
 
 Point the remote at shared storage instead (S3/GCS/SSH/S3-compatible) without editing the committed config:
 ```bash
@@ -156,9 +158,14 @@ CI runs `dvc status --json | python3 -m scripts.check_dvc_lock` and fails when `
 - [x] End-to-end verification (`scripts/run_e2e.py`) and pytest CI (`.github/workflows/ci.yml`)
 
 ### Known limitations
-- **Baseline vs GPU fine-tuning (#22):** Under the strict MVP gate (`--threshold 0.85`, `max_dup_rate=0.03`), the pure-stdlib TF-IDF `BaselineModel` returns `DISCARD` (exit code `2`) on `v1.1.0` due to retrieval collision dynamics documented in `examples/vn-groupchat-mvp/scored/TUNING.md`. Passing the strict gate requires a model with higher reply diversity, such as a fine-tuned 1.5B–3B model via `--backend unsloth` on a GPU host.
-- **GGUF / Ollama packaging (#24):** `convert_and_quantize.sh` requires a merged Hugging Face checkpoint exported from `--backend unsloth`; `--backend local` benchmarks the TF-IDF baseline lookup (`model_type: "baseline-tfidf-lookup"`).
-- **DVC remote reproducibility (#21):** `params.yaml` and `dvc.yaml` cover all 7 stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`), with a persistent local `localstore` remote by default; switching to a shared cloud remote requires the repo owner to provide its URL and CI secret (see Data & artifact workflow).
+
+- The TF-IDF baseline returns DISCARD on `v1.1.0` because its exact-duplicate rate is 3.72%. The Unsloth adapter passes the strict gate on T4.
+- Ollama serving p95 is 407 ms on a Kaggle T4 and 1,505 ms on the measured 8-vCPU Xeon host. The separate CPU frozen-test evaluation also exceeds the 1,500 ms gate.
+- Review generated replies for unsupported details and claims that a task has already been done. The evaluation uses synthetic prompts.
+
+### Follow-up roadmap
+
+Issues #19–#23 delivered the parameterized pipeline, dataset scale-up, shared DVC support, the first GPU fine-tune, and replay evaluation. Issue #24 closed after the T4 benchmark met the serving target. CPU-only latency remains above the target. See the [open issues](https://github.com/2tsoftwareapp/data-centric-ml-workflow/issues) for dataset, judge, and deployment checks in progress.
 
 ## Tech Stack
 - Data versioning: DVC + Git

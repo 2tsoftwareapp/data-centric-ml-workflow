@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from scripts.common.params import DEFAULT_INFERENCE_SEED
@@ -166,6 +166,7 @@ class EvalReport:
     infer_backend: str = "checkpoint"
     model_name: str | None = None
     seed: int | None = None
+    ollama_metadata: dict[str, str | float | int | bool | None] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -183,5 +184,6 @@ class EvalReport:
                 "backend": self.infer_backend,
                 "model_name": self.model_name,
                 "seed": self.seed,
+                **self.ollama_metadata,
             }
         return payload
