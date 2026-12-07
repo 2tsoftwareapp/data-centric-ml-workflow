@@ -138,3 +138,27 @@ def test_judge_loader_cli_exclude_judge_and_sft_lineage(tmp_path: Path) -> None:
     assert _resolve_sft_lineage(str(sft_dir)) == ("Qwen/Qwen2.5-3B-Instruct", "1.3.0")
     with pytest.raises(ValueError, match="Conflicting base_model"):
         _resolve_sft_lineage(str(sft_dir), base_model="Qwen/Qwen2.5-1.5B-Instruct")
+
+
+def test_import_preference_trainer_falls_back_to_trl_experimental_orpo(monkeypatch) -> None:
+    import sys
+    import types
+    from scripts.trainer.preference import _import_preference_trainer
+
+    fake_trl = types.ModuleType("trl")
+    fake_trl.DPOConfig = object()  # type: ignore[attr-defined]
+    fake_trl.DPOTrainer = object()  # type: ignore[attr-defined]
+    fake_exp = types.ModuleType("trl.experimental")
+    fake_exp_orpo = types.ModuleType("trl.experimental.orpo")
+    fake_exp_orpo.ORPOConfig = object()  # type: ignore[attr-defined]
+    fake_exp_orpo.ORPOTrainer = object()  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "trl", fake_trl)
+    monkeypatch.setitem(sys.modules, "trl.experimental", fake_exp)
+    monkeypatch.setitem(sys.modules, "trl.experimental.orpo", fake_exp_orpo)
+
+    dpo_cfg, dpo_tr = _import_preference_trainer("dpo")
+    assert dpo_cfg is fake_trl.DPOConfig and dpo_tr is fake_trl.DPOTrainer
+
+    orpo_cfg, orpo_tr = _import_preference_trainer("orpo")
+    assert orpo_cfg is fake_exp_orpo.ORPOConfig and orpo_tr is fake_exp_orpo.ORPOTrainer
