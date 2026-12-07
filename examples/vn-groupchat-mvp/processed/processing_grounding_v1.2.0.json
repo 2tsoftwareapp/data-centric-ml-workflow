@@ -1,0 +1,11 @@
+{
+  "total_input": 27,
+  "kept": 27,
+  "dropped": 0,
+  "drop_rate": 0.0,
+  "dropped_reasons": {},
+  "pii_masked_counts": {},
+  "nfc_normalized_count": 0,
+  "exact_duplicates_removed": 0,
+  "near_duplicates_removed": 0
+}

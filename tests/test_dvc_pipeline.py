@@ -88,6 +88,8 @@ def test_dvc_yaml_stages_and_params_consistent_with_params_yaml() -> None:
         "train",
         "evaluate",
         "deploy",
+        "clean_score_grounding_v120",
+        "version_split_grounding_v120",
     ]
     assert list(stages.keys()) == expected_stages
 
@@ -410,3 +412,38 @@ def test_check_dvc_lock_covers_repo_standalone_dvc_files() -> None:
         for p in _REPO_ROOT.glob("examples/*/models/*.dvc")
     }
     assert tracked <= standalone_output_paths(_REPO_ROOT)
+
+
+def test_v120_grounding_snapshot_integrity() -> None:
+    import hashlib
+
+    mvp = _REPO_ROOT / "examples/vn-groupchat-mvp"
+    v110_test = mvp / "versions/v1.1.0/test.jsonl"
+    v120_dir = mvp / "versions/v1.2.0"
+    manifest = json.loads((v120_dir / "manifest.json").read_text(encoding="utf-8"))
+
+    # Frozen test must be byte-identical to v1.1.0.
+    assert (v120_dir / "test.jsonl").read_bytes() == v110_test.read_bytes()
+    assert manifest["frozen_test_preserved"] is True
+
+    splits: dict[str, list[dict[str, Any]]] = {}
+    for split_name in ("train", "val", "test"):
+        split_path = v120_dir / f"{split_name}.jsonl"
+        raw_bytes = split_path.read_bytes()
+        sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        records = [json.loads(line) for line in raw_bytes.decode("utf-8").splitlines() if line.strip()]
+        splits[split_name] = records
+
+        assert manifest["counts"][split_name] == len(records)
+        assert manifest["split_sha256"][split_name] == sha256
+
+    assert manifest["counts"]["total"] == sum(len(v) for v in splits.values())
+
+    test_ids = {rec["id"] for rec in splits["test"]}
+    test_prompts = {(rec.get("context", ""), rec.get("question", "")) for rec in splits["test"]}
+    for split_name in ("train", "val"):
+        split_ids = {rec["id"] for rec in splits[split_name]}
+        split_prompts = {(rec.get("context", ""), rec.get("question", "")) for rec in splits[split_name]}
+        assert split_ids.isdisjoint(test_ids), f"{split_name} overlaps test IDs"
+        assert split_prompts.isdisjoint(test_prompts), f"{split_name} overlaps test prompts"
+    assert {rec["id"] for rec in splits["train"]}.isdisjoint({rec["id"] for rec in splits["val"]})
