@@ -228,7 +228,7 @@ def ollama_model_blob_sha256(model_name: str, timeout_sec: float) -> str | None:
     return match[1].lower() if match else None
 
 
-def _run_ollama(
+def run_ollama_chat(
     messages: list[dict[str, str]],
     model_name: str,
     timeout_sec: float = 30.0,
@@ -237,7 +237,7 @@ def _run_ollama(
     temperature: float = 0.4,
     num_predict: int = 128,
 ) -> str:
-    """Call Ollama's /api/chat so the per-request system prompt (tone) matches training."""
+    """Send the supplied messages and sampling options to Ollama chat."""
     url = f"{_ollama_host()}/api/chat"
     options: dict[str, Any] = {"temperature": temperature, "num_predict": num_predict}
     if seed is not None:
@@ -356,7 +356,7 @@ def run_inference(
         # message in /api/chat replaces the Modelfile SYSTEM, so serving matches SFT.
         messages = build_chat_messages(context, question, tone=tone)
         start = time.perf_counter()
-        raw_reply = _run_ollama(
+        raw_reply = run_ollama_chat(
             messages,
             config.model_name,
             timeout_sec=config.timeout_sec,

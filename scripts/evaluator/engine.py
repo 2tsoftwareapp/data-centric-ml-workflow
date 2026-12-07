@@ -21,6 +21,7 @@ from scripts.trainer.backends import (
     format_chat_sample,
 )
 
+from .judge import Outcome, PairwiseTurn, judge_pairs
 from .models import (
     BridgeComparison,
     EvalConfig,
@@ -454,7 +455,7 @@ def _evaluate_model_on_records(
     records: Sequence[dict[str, Any]],
     *,
     warmup: bool = False,
-) -> tuple[EvalMetrics, list[float], list[float]]:
+) -> tuple[EvalMetrics, list[float], list[float], list[Sample]]:
     if not records:
         raise ValueError("Test dataset must not be empty")
 
@@ -525,7 +526,7 @@ def _evaluate_model_on_records(
         latency_p50_ms=_percentile(latencies_ms, 50.0),
         latency_p95_ms=_percentile(latencies_ms, 95.0),
     )
-    return metrics, quality_scores, token_f1_scores
+    return metrics, quality_scores, token_f1_scores, pred_samples
 
 
 def decide_promotion(
@@ -661,35 +662,47 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         if not isinstance(candidate_model, DeployerPredictor):
             raise RuntimeError("Ollama evaluation requires a deployer predictor")
         ollama_metadata = _ollama_eval_metadata(candidate_model, Path(config.checkpoint_dir))
-    cand_metrics, cand_quality, cand_f1 = _evaluate_model_on_records(
+    cand_metrics, cand_quality, cand_f1, cand_samples = _evaluate_model_on_records(
         candidate_model,
         test_records,
         warmup=config.infer_backend in {"ollama", "llama-cli"},
     )
 
     bridge: BridgeComparison | None = None
+    turns: list[PairwiseTurn] = []
     if config.baseline_checkpoint_dir is not None:
         baseline_model = load_checkpoint_model(config.baseline_checkpoint_dir)
-        base_metrics, base_quality, base_f1 = _evaluate_model_on_records(
+        base_metrics, base_quality, base_f1, base_samples = _evaluate_model_on_records(
             baseline_model, test_records
         )
 
-        cand_wins = 0
-        base_wins = 0
-        ties = 0
+        counts: Counter[Outcome] = Counter()
         total = len(test_records)
 
         for idx in range(total):
             cand_combined = 0.6 * cand_quality[idx] + 0.4 * cand_f1[idx]
             base_combined = 0.6 * base_quality[idx] + 0.4 * base_f1[idx]
             diff = cand_combined - base_combined
+            outcome: Outcome = "tie"
             if diff > _BRIDGE_MARGIN:
-                cand_wins += 1
+                outcome = "candidate"
             elif diff < -_BRIDGE_MARGIN:
-                base_wins += 1
-            else:
-                ties += 1
+                outcome = "baseline"
+            counts[outcome] += 1
+            if config.pairwise_details or config.judge is not None:
+                candidate = cand_samples[idx]
+                turns.append({
+                    "index": idx + 1,
+                    "id": str(candidate.raw.get("id") or ""),
+                    "context": candidate.context,
+                    "question": candidate.question,
+                    "tone": candidate.tone,
+                    "candidate_reply": candidate.reply,
+                    "baseline_reply": base_samples[idx].reply,
+                    "heuristic": outcome,
+                })
 
+        cand_wins, base_wins, ties = counts["candidate"], counts["baseline"], counts["tie"]
         bridge = BridgeComparison(
             baseline_checkpoint_dir=config.baseline_checkpoint_dir,
             baseline_metrics=base_metrics,
@@ -709,6 +722,13 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         bridge=bridge,
         frozen_test_verified=frozen_test_verified,
     )
+    judge = None
+    if config.judge is not None:
+        candidate_digest = ollama_metadata.get("ollama_manifest_digest")
+        judge = judge_pairs(
+            turns, config.judge, config.seed,
+            candidate_manifest_digest=candidate_digest if isinstance(candidate_digest, str) else None,
+        )
     return EvalReport(
         checkpoint_dir=config.checkpoint_dir,
         test_path=config.test_path,
@@ -722,4 +742,6 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         model_name=config.model_name,
         seed=config.seed if config.infer_backend != "checkpoint" else None,
         ollama_metadata=ollama_metadata,
+        pairwise_details=turns if config.pairwise_details or config.judge is not None else None,
+        judge=judge,
     )

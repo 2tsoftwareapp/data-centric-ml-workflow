@@ -16,7 +16,7 @@ A new dataset version or model checkpoint promotes only when it passes the laten
 
 | Metric | Role | Target / Gate | Measurement method |
 | :--- | :--- | :--- | :--- |
-| Preference win-rate | Primary quality metric | `>= 55%` vs baseline, or `+5` percentage points over the previous promoted checkpoint | Pairwise LLM-as-judge (plus human spot-check) on a frozen test set of at least 200 group-chat turns |
+| Preference win-rate | Primary quality metric | `>= 55%` vs baseline, or `+5` percentage points over the previous promoted checkpoint | Heuristic bridge win-rate on a frozen test set of at least 200 group-chat turns. Audit with pairwise LLM-as-judge and a human spot-check. |
 | End-to-end latency (p95) | Primary latency metric | `< 1.5s` (stretch `< 1.0s`) per reply | Wall-clock time from request to full reply on target local hardware using 4-bit GGUF |
 | Empty or truncated reply rate | Guardrail | `< 1%` | Automated check on frozen test set outputs |
 | Off-topic reply rate | Guardrail | `< 5%` | Automated relevance floor check plus judge rubric |
@@ -162,6 +162,8 @@ python3 -m scripts.evaluator \
   --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json \
   --no-fail-on-discard
 ```
+
+The current bridge gate compares `0.6 × quality_score + 0.4 × token_F1` per turn. A difference greater than 0.01 wins, and ties count as half a win. The reported 74.19% adapter and 71.63% GGUF win rates use this heuristic. Pairwise judge results are audit evidence. Use the [spot-check procedure](../../skills/train-eval/SKILL.md#pairwise-judge-and-human-spot-check) before promoting a new checkpoint.
 
 ## Known limitations
 

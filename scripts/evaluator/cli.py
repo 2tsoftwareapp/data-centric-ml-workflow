@@ -119,6 +119,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--pairwise-details",
+        action="store_true",
+        help="Include test prompts, both replies and heuristic outcomes in the report.",
+    )
+    parser.add_argument(
+        "--judge",
+        metavar="OLLAMA_MODEL",
+        help="Audit both replies with an Ollama judge model. Requires --baseline-checkpoint.",
+    )
+    parser.add_argument(
         "--no-fail-on-discard",
         action="store_true",
         help=(
@@ -151,6 +161,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             dataset_version=args.dataset_version,
             versions_root=args.versions_root,
+            judge=args.judge,
+            pairwise_details=args.pairwise_details,
         )
         report = evaluate_checkpoint(config)
 
@@ -163,6 +175,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if report.judge is not None and report.judge["error"] is not None:
+        print(f"Judge audit incomplete: {report.judge['error']}", file=sys.stderr)
         return 1
 
     if report.promotion.decision == "KEEP":

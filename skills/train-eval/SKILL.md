@@ -99,6 +99,30 @@ python3 -m scripts.evaluator \
 
 If any gate fails, the decision is `DISCARD` with concrete failure reasons, and `python3 -m scripts.evaluator` exits with code **`2`** (after writing `--output` and printing the JSON report) so CI/automation fails closed on rejected checkpoints. Exit code `0` indicates `KEEP`; exit code `1` indicates a runtime/input error.
 
+## Pairwise judge and human spot-check
+
+The automated bridge gate uses the larger `0.6 × quality_score + 0.4 × token_F1` per turn. Absolute differences at or below 0.01 are ties. Candidate win-rate is `(wins + 0.5 × ties) / turns`. The heuristic threshold stays at 55%. Judge agreement is audit evidence and does not change the automated decision.
+
+For a full audit, use a separate instruction model installed on the Ollama server as `--judge <ollama-model>` in the bridge command. Keep the frozen test, the incumbent checkpoint and the inference seed fixed. Use `--pairwise-details` to export both replies and heuristic outcomes when you do not have a judge. These options add the test prompts and model replies to the report. Keep the detailed report outside Git. Commit aggregate counts and selected examples cleared for release.
+
+For example, after restoring the benchmark artifacts and importing the GGUF into Ollama:
+
+```bash
+mvp=examples/vn-groupchat-mvp
+python3 -m scripts.evaluator \
+  --checkpoint "$mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf" \
+  --infer-backend ollama --model-name vn-groupchat-mvp --dataset-version 1.1.0 \
+  --baseline-checkpoint "$mvp/models/v1.1.0-baseline" \
+  --test "$mvp/versions/v1.1.0/test.jsonl" --seed 42 \
+  --judge "$JUDGE_MODEL" --output /tmp/v1.1.0-judge-audit.json
+```
+
+The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` and counts the turn as a disagreement. Invalid verdicts also count as disagreements. A server error stops judging and records `not_judged` for the remaining turns. The CLI still writes the heuristic report and exits nonzero for the incomplete audit. Read the overall agreement and the outcome counts grouped by heuristic outcome. Join `judge.turns` to `pairwise_details` on `index`. Inspect the heuristic baseline wins and the IDs in the existing [24-turn quality sample](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md) separately. A rerun can change the loss cohort, so use the observed IDs and counts.
+
+The `off_topic_rate` guardrail detects low lexical overlap. It can pass a reply that repeats on-topic terms while inventing an address or claiming to have placed an order. Check those errors against the prompt with the judge and human review. Keep the lexical floor for comparison with previous reports.
+
+Before promoting a checkpoint, sort frozen rows by ID within each tone and select 8 evenly spaced rows per tone, including the first and last row. For a bucket of size `n`, use zero-based offsets `floor(i × (n - 1) / 7)` for `i = 0…7`. Take every row when a tone has fewer than 8. Hide model identities while reviewing both replies. Grade Vietnamese fluency, relevance, tone, and grounding, including unsupported claims about actions. Escalate unsupported confirmations before promotion. Save the completed [spot-check template](../../examples/vn-groupchat-mvp/eval/SPOT_CHECK_TEMPLATE.md) as `<checkpoint>-spot-check.md` alongside the evaluation report.
+
 ## Provenance & Frozen Test Note
 - `scripts/run_e2e.py --bridge` exercises the full 2-version bridge loop end-to-end (`v(N)` → `v(N+1)` with `--frozen-test` → continue-train with `train.replay_ratio` from `params.yaml` → pairwise `--baseline-checkpoint` evaluation with `evaluate.min_bridge_win_rate >= 0.55` → Keep/Discard recorded in `CHANGELOG.md`).
 - `checkpoint_meta.json` records `code_version` (short Git SHA) alongside `dataset_version`, hyperparameters, `replay_ratio`, `replay_samples`, `previous_checkpoint`, and artifact files.
