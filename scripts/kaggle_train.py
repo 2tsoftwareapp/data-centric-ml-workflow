@@ -36,7 +36,8 @@ from typing import Any
 from scripts.common.params import load_params
 from scripts.common.paths import find_project_root
 
-DEFAULT_REPO_URL = "https://github.com/2tsoftwareapp/data-centric-ml-workflow.git"
+DEFAULT_FRAMEWORK_REPO_URL = "https://github.com/2tsoftwareapp/data-centric-ml-workflow.git"
+DEFAULT_REPO_URL = DEFAULT_FRAMEWORK_REPO_URL
 DEFAULT_PARAMS_PATH = "params.yaml"
 DEFAULT_PARAMS_SECTION = "train_gpu"
 DEFAULT_TEST_PATH = "versions/v1.0.0/test.jsonl"
@@ -48,6 +49,7 @@ DEFAULT_BUILD_ROOT = Path(".kaggle-build")
 _SENSITIVE_ENV_KEYS: tuple[str, ...] = (
     "KAGGLE_KEY",
     "KAGGLE_API_TOKEN",
+    "GITHUB_TOKEN",
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "FPT_S3_ACCESS_KEY",
@@ -90,8 +92,25 @@ class KaggleTrainConfig:
     dry_run: bool = False
 
 
+def _framework_root() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
 def _repo_root() -> Path:
-    return find_project_root(fallback=Path(__file__).resolve().parents[1])
+    return find_project_root(fallback=_framework_root())
+
+
+def _git_origin_url(cwd: Path | None = None) -> str | None:
+    try:
+        out = subprocess.check_output(
+            ["git", "remote", "get-url", "origin"],
+            cwd=cwd or _repo_root(),
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        return out or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
 
 def _git_head_sha(cwd: Path | None = None) -> str:
@@ -388,6 +407,20 @@ def run_loop(cfg: KaggleTrainConfig, *, cwd: Path | None = None) -> dict[str, An
 
     try:
         _configure_and_pull_dvc(cfg, cwd=workdir)
+
+        train_split = workdir / cfg.data_dir / "train.jsonl"
+        if not train_split.is_file():
+            raise FileNotFoundError(
+                f"Training split not found: {train_split}. "
+                "Ensure --project-repo-url points to your project repository (e.g. vitext) "
+                "or pass a valid --data-dir."
+            )
+        test_file = Path(test_override) if test_override is not None else (workdir / cfg.test_path)
+        if not test_file.is_file():
+            raise FileNotFoundError(
+                f"Test split not found: {test_file}. Pass a valid --test-path."
+            )
+
         _run_cmd(trainer_cmd, cwd=workdir)
         _run_cmd(eval_cmd, cwd=workdir)
 
@@ -432,8 +465,10 @@ def _assert_no_secrets(content: str) -> None:
 def _render_kernel_entry(
     cfg: KaggleTrainConfig,
     *,
-    repo_url: str,
-    repo_sha: str,
+    project_repo_url: str,
+    project_sha: str,
+    framework_repo_url: str,
+    framework_sha: str,
     kernel_slug: str,
     export_adapter: bool = False,
 ) -> str:
@@ -503,16 +538,14 @@ def _render_kernel_entry(
 
     return f'''"""Auto-generated Kaggle T4 train+eval kernel entry (Issue #64).
 
-Pinned commit: {repo_sha}
+Pinned framework commit: {framework_sha} ({framework_repo_url})
+Pinned project commit:   {project_sha} ({project_repo_url})
 Run ID: {cfg.run_id}
 Kernel: {kernel_slug}
 
-Secrets (optional, only needed for `dvc pull` from FPT/S3 remote) are read at
-runtime from Kaggle UserSecrets and never stored in this script:
-  - DVC_REMOTE_URL
-  - DVC_S3_ENDPOINT_URL
-  - AWS_ACCESS_KEY_ID (or FPT_S3_ACCESS_KEY)
-  - AWS_SECRET_ACCESS_KEY (or FPT_S3_SECRET_KEY)
+Secrets (optional) are read at runtime from Kaggle UserSecrets and never stored in this script:
+  - GITHUB_TOKEN (only needed when project_repo_url is a private GitHub repository)
+  - DVC_REMOTE_URL, DVC_S3_ENDPOINT_URL, AWS_ACCESS_KEY_ID / FPT_S3_ACCESS_KEY, AWS_SECRET_ACCESS_KEY / FPT_S3_SECRET_KEY
 """
 from __future__ import annotations
 
@@ -522,14 +555,17 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
-REPO_URL = {repo_url!r}
-REPO_SHA = {repo_sha!r}
+FRAMEWORK_REPO_URL = {framework_repo_url!r}
+FRAMEWORK_SHA = {framework_sha!r}
+PROJECT_REPO_URL = {project_repo_url!r}
+PROJECT_SHA = {project_sha!r}
 WORK = Path("/kaggle/working")
-REPO = Path("/tmp/dcmw-repo")
+REPO = Path("/tmp/dcmw-project")
 RUN_ARGS = {run_args!r}
 RUN_ID = {cfg.run_id!r}
 OUTPUT_REL = {cfg.output_dir!r}
@@ -545,6 +581,16 @@ def sh(cmd: list[str] | str, **kw) -> None:
     subprocess.run(cmd, check=True, shell=isinstance(cmd, str), **kw)
 
 
+def _auth_clone_url(url: str) -> str:
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token or not url.startswith("https://"):
+        return url
+    parsed = urlparse(url)
+    if "@" in parsed.netloc:
+        return url
+    return urlunparse(parsed._replace(netloc=f"x-access-token:{{token}}@{{parsed.netloc}}"))
+
+
 def load_kaggle_secrets() -> None:
     try:
         from kaggle_secrets import UserSecretsClient  # type: ignore
@@ -552,6 +598,7 @@ def load_kaggle_secrets() -> None:
         return
     client = UserSecretsClient()
     mapping = [
+        ("GITHUB_TOKEN", "GITHUB_TOKEN"),
         ("DVC_REMOTE_URL", "DVC_REMOTE_URL"),
         ("DVC_S3_ENDPOINT_URL", "DVC_S3_ENDPOINT_URL"),
         ("AWS_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"),
@@ -578,6 +625,7 @@ def ensure_deps() -> None:
         sh([sys.executable, "-m", "pip", "install", "-q", "unsloth_zoo", "xformers", "datasets", "pyyaml"])
     if shutil.which("dvc") is None:
         sh([sys.executable, "-m", "pip", "install", "-q", "dvc[s3]"])
+    sh([sys.executable, "-m", "pip", "install", "-q", "--no-deps", f"git+{{FRAMEWORK_REPO_URL}}@{{FRAMEWORK_SHA}}"])
 
 
 def main() -> None:
@@ -587,8 +635,11 @@ def main() -> None:
 
     shutil.rmtree(REPO, ignore_errors=True)
     try:
-        sh(["git", "clone", "-q", REPO_URL, str(REPO)])
-        sh(["git", "-C", str(REPO), "checkout", "-q", REPO_SHA])
+        clone_url = _auth_clone_url(PROJECT_REPO_URL)
+        # Never print clone_url in case GITHUB_TOKEN is embedded in auth netloc.
+        print(f"+ git clone -q {{PROJECT_REPO_URL}} {{REPO}}", flush=True)
+        subprocess.run(["git", "clone", "-q", clone_url, str(REPO)], check=True)
+        sh(["git", "-C", str(REPO), "checkout", "-q", PROJECT_SHA])
         sh(["git", "-C", str(REPO), "rev-parse", "HEAD"])
 
         cmd = [sys.executable, "-m", "scripts.kaggle_train", *RUN_ARGS]
@@ -634,8 +685,10 @@ def package_kernel(
     kaggle_username: str,
     kernel_slug: str,
     build_dir: Path,
-    repo_url: str = DEFAULT_REPO_URL,
+    repo_url: str | None = None,
     repo_sha: str | None = None,
+    framework_repo_url: str = DEFAULT_FRAMEWORK_REPO_URL,
+    framework_sha: str | None = None,
     dataset_sources: Sequence[str] = (),
     title: str | None = None,
     export_adapter: bool = False,
@@ -643,13 +696,17 @@ def package_kernel(
     """Create ``kernel-metadata.json`` and ``kernel_entry.py`` ready for ``kaggle kernels push``."""
     full_slug = kernel_slug if "/" in kernel_slug else f"{kaggle_username}/{kernel_slug}"
     short_slug = full_slug.split("/", 1)[1]
-    sha = repo_sha or _git_head_sha()
+    proj_url = repo_url or _git_origin_url(_repo_root()) or DEFAULT_FRAMEWORK_REPO_URL
+    proj_sha = repo_sha or _git_head_sha(_repo_root())
+    fw_sha = framework_sha or _git_head_sha(_framework_root())
 
     build_dir.mkdir(parents=True, exist_ok=True)
     entry_code = _render_kernel_entry(
         cfg,
-        repo_url=repo_url,
-        repo_sha=sha,
+        project_repo_url=proj_url,
+        project_sha=proj_sha,
+        framework_repo_url=framework_repo_url,
+        framework_sha=fw_sha,
         kernel_slug=full_slug,
         export_adapter=export_adapter,
     )
@@ -708,8 +765,10 @@ def push_and_collect(
     kernel_slug: str,
     build_dir: Path,
     download_dir: Path,
-    repo_url: str = DEFAULT_REPO_URL,
+    repo_url: str | None = None,
     repo_sha: str | None = None,
+    framework_repo_url: str = DEFAULT_FRAMEWORK_REPO_URL,
+    framework_sha: str | None = None,
     dataset_sources: Sequence[str] = (),
     poll_interval_sec: int = 30,
     queue_timeout_sec: int = 900,
@@ -726,6 +785,8 @@ def push_and_collect(
         build_dir=build_dir,
         repo_url=repo_url,
         repo_sha=repo_sha,
+        framework_repo_url=framework_repo_url,
+        framework_sha=framework_sha,
         dataset_sources=dataset_sources,
         export_adapter=export_adapter,
     )
@@ -790,7 +851,7 @@ def push_and_collect(
                     f"  2. Enable Accelerator: GPU T4 x2 + Internet ON\n"
                     f"  3. Run {build_dir / 'kernel_entry.py'} interactively in a cell\n"
                     f"  4. Copy /kaggle/working/{Path(cfg.eval_output).name} and "
-                    f"/kaggle/working/{Path(cfg.train_meta_output).name} back into examples/vn-groupchat-mvp/eval/\n",
+                    f"/kaggle/working/{Path(cfg.train_meta_output).name} back into {Path(cfg.eval_output).parent}/\n",
                     file=sys.stderr,
                 )
                 return {
@@ -887,8 +948,30 @@ def build_parser() -> argparse.ArgumentParser:
     pkg_p.add_argument("--kaggle-username", default=os.environ.get("KAGGLE_USERNAME", ""), help="Kaggle username.")
     pkg_p.add_argument("--kernel-slug", required=True, help="Kaggle kernel slug (e.g. dcmw-train-eval).")
     pkg_p.add_argument("--build-dir", default=None, help="Output directory for packaged kernel files.")
-    pkg_p.add_argument("--repo-url", default=DEFAULT_REPO_URL, help="Git repository URL.")
-    pkg_p.add_argument("--repo-sha", default=None, help="Git commit SHA to pin (default: HEAD).")
+    pkg_p.add_argument(
+        "--project-repo-url",
+        "--repo-url",
+        dest="repo_url",
+        default=None,
+        help="Project Git repository URL containing datasets/params/DVC (default: active repo origin).",
+    )
+    pkg_p.add_argument(
+        "--project-sha",
+        "--repo-sha",
+        dest="repo_sha",
+        default=None,
+        help="Project Git commit SHA to pin (default: active project HEAD).",
+    )
+    pkg_p.add_argument(
+        "--framework-repo-url",
+        default=DEFAULT_FRAMEWORK_REPO_URL,
+        help="Framework Git repository URL for pip install inside Kaggle kernel.",
+    )
+    pkg_p.add_argument(
+        "--framework-sha",
+        default=None,
+        help="Framework Git commit SHA to pin (default: installed framework HEAD).",
+    )
     pkg_p.add_argument("--dataset-source", action="append", default=[], help="Optional Kaggle dataset slug(s).")
     pkg_p.add_argument(
         "--export-adapter",
@@ -906,8 +989,30 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Directory to download Kaggle kernel output artifacts into (default: kaggle-output/<run_id>).",
     )
-    push_p.add_argument("--repo-url", default=DEFAULT_REPO_URL, help="Git repository URL.")
-    push_p.add_argument("--repo-sha", default=None, help="Git commit SHA to pin (default: HEAD).")
+    push_p.add_argument(
+        "--project-repo-url",
+        "--repo-url",
+        dest="repo_url",
+        default=None,
+        help="Project Git repository URL containing datasets/params/DVC (default: active repo origin).",
+    )
+    push_p.add_argument(
+        "--project-sha",
+        "--repo-sha",
+        dest="repo_sha",
+        default=None,
+        help="Project Git commit SHA to pin (default: active project HEAD).",
+    )
+    push_p.add_argument(
+        "--framework-repo-url",
+        default=DEFAULT_FRAMEWORK_REPO_URL,
+        help="Framework Git repository URL for pip install inside Kaggle kernel.",
+    )
+    push_p.add_argument(
+        "--framework-sha",
+        default=None,
+        help="Framework Git commit SHA to pin (default: installed framework HEAD).",
+    )
     push_p.add_argument("--dataset-source", action="append", default=[], help="Optional Kaggle dataset slug(s).")
     push_p.add_argument("--poll-interval-sec", type=int, default=30, help="Status poll interval (seconds).")
     push_p.add_argument("--queue-timeout-sec", type=int, default=900, help="Fallback timeout when QUEUED (seconds).")
@@ -947,6 +1052,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 build_dir=build_dir,
                 repo_url=args.repo_url,
                 repo_sha=args.repo_sha,
+                framework_repo_url=args.framework_repo_url,
+                framework_sha=args.framework_sha,
                 dataset_sources=args.dataset_source,
                 export_adapter=args.export_adapter,
             )
@@ -962,6 +1069,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             download_dir=download_dir,
             repo_url=args.repo_url,
             repo_sha=args.repo_sha,
+            framework_repo_url=args.framework_repo_url,
+            framework_sha=args.framework_sha,
             dataset_sources=args.dataset_source,
             poll_interval_sec=args.poll_interval_sec,
             queue_timeout_sec=args.queue_timeout_sec,

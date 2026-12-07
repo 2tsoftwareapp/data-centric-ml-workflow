@@ -94,6 +94,7 @@ def test_package_kernel_emits_valid_metadata_and_python_without_secrets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("KAGGLE_KEY", "super-secret-kaggle-token-12345")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_super_secret_github_token_999")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "super-secret-fpt-s3-key-98765")
 
     parser = build_parser()
@@ -120,7 +121,9 @@ def test_package_kernel_emits_valid_metadata_and_python_without_secrets(
         kaggle_username="truongdq",
         kernel_slug="dcmw-train-eval",
         build_dir=tmp_path / "pkg",
+        repo_url="https://github.com/2tsoftwareapp/vitext.git",
         repo_sha="deadbeef1234567890",
+        framework_sha="cafebabe1234567890",
     )
 
     meta = json.loads((out_dir / "kernel-metadata.json").read_text(encoding="utf-8"))
@@ -133,12 +136,15 @@ def test_package_kernel_emits_valid_metadata_and_python_without_secrets(
     entry_src = (out_dir / "kernel_entry.py").read_text(encoding="utf-8")
     ast.parse(entry_src)  # must be syntactically valid Python
     assert "deadbeef1234567890" in entry_src
-    assert 'Path("/tmp/dcmw-repo")' in entry_src
+    assert "cafebabe1234567890" in entry_src
+    assert "https://github.com/2tsoftwareapp/vitext.git" in entry_src
+    assert 'Path("/tmp/dcmw-project")' in entry_src
     assert 'WORK / "repo"' not in entry_src
     assert "adapter_dst = WORK / RUN_ID" in entry_src
     assert 'decision == "KEEP"' in entry_src
     assert "checkpoint-*" in entry_src
     assert "super-secret-kaggle-token-12345" not in entry_src
+    assert "ghp_super_secret_github_token_999" not in entry_src
     assert "super-secret-fpt-s3-key-98765" not in entry_src
 
 
@@ -224,7 +230,9 @@ def test_push_and_collect_happy_path_and_queued_fallback(tmp_path: Path) -> None
             kernel_slug="dcmw-train-eval",
             build_dir=tmp_path / "build1",
             download_dir=tmp_path / "out1",
+            repo_url="https://github.com/2tsoftwareapp/vitext.git",
             repo_sha="abc1234",
+            framework_sha="fw1234",
             poll_interval_sec=0,
         )
     assert res["status"] == "complete"
@@ -251,7 +259,9 @@ def test_push_and_collect_happy_path_and_queued_fallback(tmp_path: Path) -> None
             kernel_slug="dcmw-train-eval",
             build_dir=tmp_path / "build2",
             download_dir=tmp_path / "out2",
+            repo_url="https://github.com/2tsoftwareapp/vitext.git",
             repo_sha="abc1234",
+            framework_sha="fw1234",
             poll_interval_sec=0,
             queue_timeout_sec=5,
         )
@@ -271,6 +281,24 @@ def test_cli_dry_run_exits_zero() -> None:
         ]
     )
     assert rc == 0
+
+
+def test_run_loop_fails_fast_when_training_split_missing(tmp_path: Path) -> None:
+    parser = build_parser()
+    cfg = resolve_config(
+        parser.parse_args(
+            [
+                "run",
+                "--run-id",
+                "v1.0.0-missing",
+                "--data-dir",
+                "versions/missing",
+                "--skip-dvc-pull",
+            ]
+        )
+    )
+    with pytest.raises(FileNotFoundError, match="Training split not found"):
+        run_loop(cfg, cwd=tmp_path)
 
 
 def test_configure_and_pull_dvc_requires_remote_and_pulls_when_set(
@@ -349,6 +377,8 @@ def test_parse_kaggle_status_and_error_or_unknown_failure(tmp_path: Path) -> Non
                 kernel_slug="dcmw-train-eval",
                 build_dir=tmp_path / "b_unk",
                 download_dir=tmp_path / "o_unk",
+                repo_url="https://github.com/2tsoftwareapp/vitext.git",
                 repo_sha="abc1234",
+                framework_sha="fw1234",
                 poll_interval_sec=0,
             )

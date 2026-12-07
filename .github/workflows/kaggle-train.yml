@@ -1,6 +1,7 @@
 name: Kaggle T4 Train & Eval
 
 # Manual trigger only — PR CI must never block on Kaggle GPU availability.
+# Template workflow: copy into downstream project repos (e.g. vitext) or pass project_repo_url.
 on:
   workflow_dispatch:
     inputs:
@@ -8,8 +9,18 @@ on:
         description: "Unique run identifier (e.g. v1.3.0-unsloth-smoke)"
         required: true
         type: string
+      project_repo_url:
+        description: "Project Git repo URL containing datasets/params/DVC (e.g. https://github.com/2tsoftwareapp/vitext.git)"
+        required: false
+        default: ""
+        type: string
+      project_sha:
+        description: "Optional project Git commit SHA to pin (leave empty for HEAD)"
+        required: false
+        default: ""
+        type: string
       params_section:
-        description: "Section in params.yaml (e.g. train_gpu, train_gpu_v120)"
+        description: "Section in params.yaml (e.g. train_gpu)"
         required: false
         default: "train_gpu"
         type: string
@@ -84,6 +95,8 @@ jobs:
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           RUN_ID: ${{ inputs.run_id }}
+          PROJECT_REPO_URL: ${{ inputs.project_repo_url }}
+          PROJECT_SHA: ${{ inputs.project_sha }}
           PARAMS_SECTION: ${{ inputs.params_section }}
           DATA_DIR: ${{ inputs.data_dir }}
           EPOCHS: ${{ inputs.epochs }}
@@ -102,6 +115,12 @@ jobs:
             --download-dir "kaggle-output/$RUN_ID"
             --queue-timeout-sec "$QUEUE_TIMEOUT_SEC"
           )
+          if [ -n "$PROJECT_REPO_URL" ]; then
+            args+=(--project-repo-url "$PROJECT_REPO_URL")
+          fi
+          if [ -n "$PROJECT_SHA" ]; then
+            args+=(--project-sha "$PROJECT_SHA")
+          fi
           if [ -n "$DATA_DIR" ]; then
             args+=(--data-dir "$DATA_DIR")
           fi
