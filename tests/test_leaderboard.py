@@ -121,6 +121,8 @@ def test_leaderboard_record_extracts_exact_metrics_and_is_idempotent(tmp_path: P
     assert entry["eval_metrics"]["mean_quality_score"] == 0.9123
     assert entry["eval_metrics"]["mean_token_f1"] == 0.4321
     assert entry["eval_metrics"]["candidate_win_rate"] == 0.614
+    assert entry["eval_metrics"]["win_rate_ci95"] == [0.551, 0.677]
+    assert entry["eval_metrics"]["win_rate_ci95_source"] == "evaluator"
     assert entry["eval_metrics"]["latency_p95_ms"] == 888.8
     assert entry["hp"]["lora_alpha"] == 32
     assert entry["train_metrics"]["val_loss"] == 0.81
@@ -160,5 +162,36 @@ def test_committed_leaderboard_matches_eval_reports_and_runs_jsonl() -> None:
         if eval_json.get("bridge"):
             assert entry["eval_metrics"]["candidate_win_rate"] == eval_json["bridge"]["candidate_win_rate"], run_id
             assert entry["eval_metrics"]["win_rate_ci95"] is not None, run_id
+            assert entry["eval_metrics"]["win_rate_ci95_source"] in {
+                "evaluator",
+                "pairwise_details",
+                "aggregate_counts",
+            }, run_id
+        if entry["method"] in {"baseline", "quantized"}:
+            assert entry["hp"] == {}, run_id
+
+    for gpu_run_id in ("v1.1.0-unsloth", "v1.2.0-unsloth"):
+        gpu_entry = by_id[gpu_run_id]
+        assert gpu_entry["train_meta"] is not None, gpu_run_id
+        assert (_REPO_ROOT / gpu_entry["train_meta"]).is_file(), gpu_run_id
+        assert gpu_entry["train_metrics"]["train_samples"] is not None, gpu_run_id
+        assert gpu_entry["train_metrics"]["training_time_sec"] is not None, gpu_run_id
+        assert gpu_entry["train_metrics"]["peak_vram_gb"] is not None, gpu_run_id
+
+    assert by_id["v1.2.0-unsloth"]["train_metrics"]["train_loss"] == 0.6589
+    assert by_id["v1.2.0-unsloth"]["hp"]["replay_samples"] == 21
+    assert by_id["v1.2.0-unsloth"]["eval_metrics"]["win_rate_ci95_source"] == "pairwise_details"
 
     assert md_path.read_text(encoding="utf-8") == render_markdown(runs, markdown_path=DEFAULT_MARKDOWN_PATH)
+
+
+def test_build_run_entry_resolves_relative_paths_from_subdirectory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(_REPO_ROOT / "examples" / "vn-groupchat-mvp")
+    entry = build_run_entry(
+        run_id="v1.2.0-unsloth",
+        eval_report_path="eval/v1.2.0-unsloth-eval.json",
+        train_meta_path="eval/v1.2.0-unsloth-train-meta.json",
+        method="continue",
+    )
+    assert entry["eval_report"] == "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-eval.json"
+    assert entry["train_meta"] == "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-train-meta.json"

@@ -115,34 +115,40 @@ def save_runs(path: Path, runs: Sequence[dict[str, Any]]) -> None:
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
-def _compute_fallback_win_rate_ci95(eval_data: dict[str, Any]) -> list[float] | None:
+def _compute_fallback_win_rate_ci95(
+    eval_data: dict[str, Any],
+) -> tuple[list[float] | None, str | None]:
     bridge = eval_data.get("bridge")
     if not isinstance(bridge, dict):
-        return None
+        return None, None
     existing = bridge.get("win_rate_ci95")
     if isinstance(existing, (list, tuple)) and len(existing) == 2:
-        return [round(float(existing[0]), 4), round(float(existing[1]), 4)]
+        return [round(float(existing[0]), 4), round(float(existing[1]), 4)], "evaluator"
 
     # Prefer per-turn pairwise_details order when available; otherwise fall back to aggregate W/L/T counts.
     details = eval_data.get("pairwise_details")
     scores: list[float] = []
+    source: str | None = None
     if isinstance(details, list) and details:
         mapping = {"candidate": 1.0, "tie": 0.5, "baseline": 0.0}
         for row in details:
             outcome = row.get("heuristic") if isinstance(row, dict) else None
             if outcome in mapping:
                 scores.append(mapping[outcome])
+        if scores:
+            source = "pairwise_details"
     if not scores:
         w = bridge.get("candidate_wins")
         l = bridge.get("baseline_wins")
         t = bridge.get("ties")
         if all(isinstance(v, int) and v >= 0 for v in (w, l, t)) and (w + l + t) > 0:
             scores = [1.0] * w + [0.0] * l + [0.5] * t
+            source = "aggregate_counts"
     if not scores:
-        return None
+        return None, None
     zeros = [0.0] * len(scores)
     lo, hi = bootstrap_bridge_ci(scores, zeros, zeros, n_resamples=1000, seed=42)["win_rate_ci95"]
-    return [round(lo, 4), round(hi, 4)]
+    return [round(lo, 4), round(hi, 4)], source
 
 
 def build_run_entry(
@@ -161,14 +167,14 @@ def build_run_entry(
     allow_external_paths: bool = False,
 ) -> dict[str, Any]:
     """Construct a leaderboard entry purely from committed eval/meta JSON and params."""
-    eval_path = Path(eval_report_path)
+    eval_path = Path(eval_report_path).resolve()
     eval_data = json.loads(eval_path.read_text(encoding="utf-8"))
 
     meta_data: dict[str, Any] = {}
     annotations: dict[str, Any] = {}
     meta_str: str | None = None
     if train_meta_path is not None:
-        m_path = Path(train_meta_path)
+        m_path = Path(train_meta_path).resolve()
         raw_meta = json.loads(m_path.read_text(encoding="utf-8"))
         if isinstance(raw_meta, dict) and isinstance(raw_meta.get("checkpoint_meta"), dict):
             meta_data = raw_meta["checkpoint_meta"]
@@ -197,17 +203,19 @@ def build_run_entry(
         or (eval_data.get("inference") or {}).get("backend")
     )
 
-    lora_r = meta_data.get("lora_r", param_cfg.get("lora_r"))
-    lora_alpha = meta_data.get("lora_alpha", param_cfg.get("lora_alpha", lora_r))
-
-    hp: dict[str, Any] = {
-        "epochs": meta_data.get("epochs", param_cfg.get("epochs")),
-        "learning_rate": meta_data.get("learning_rate", param_cfg.get("learning_rate")),
-        "lora_r": lora_r,
-        "lora_alpha": lora_alpha,
-        "replay_ratio": meta_data.get("replay_ratio", param_cfg.get("replay_ratio")),
-        "replay_samples": meta_data.get("replay_samples"),
-    }
+    if method in {"baseline", "quantized"}:
+        hp: dict[str, Any] = {}
+    else:
+        lora_r = meta_data.get("lora_r", param_cfg.get("lora_r"))
+        lora_alpha = meta_data.get("lora_alpha", param_cfg.get("lora_alpha", lora_r))
+        hp = {
+            "epochs": meta_data.get("epochs", param_cfg.get("epochs")),
+            "learning_rate": meta_data.get("learning_rate", param_cfg.get("learning_rate")),
+            "lora_r": lora_r,
+            "lora_alpha": lora_alpha,
+            "replay_ratio": meta_data.get("replay_ratio", param_cfg.get("replay_ratio")),
+            "replay_samples": meta_data.get("replay_samples"),
+        }
 
     train_metrics: dict[str, Any] = {
         "train_samples": meta_data.get("train_samples"),
@@ -219,6 +227,7 @@ def build_run_entry(
         "peak_vram_gb": hw_meta.get("peak_vram_gb"),
     }
 
+    win_rate_ci95, win_rate_ci95_source = _compute_fallback_win_rate_ci95(eval_data)
     eval_metrics: dict[str, Any] = {
         "num_samples": metrics.get("num_samples"),
         "test_sha256": eval_data.get("test_sha256"),
@@ -229,7 +238,8 @@ def build_run_entry(
         "off_topic_rate": metrics.get("off_topic_rate"),
         "dup_rate": metrics.get("dup_rate"),
         "candidate_win_rate": bridge.get("candidate_win_rate"),
-        "win_rate_ci95": _compute_fallback_win_rate_ci95(eval_data),
+        "win_rate_ci95": win_rate_ci95,
+        "win_rate_ci95_source": win_rate_ci95_source,
         "baseline_checkpoint_dir": bridge.get("baseline_checkpoint_dir"),
         "latency_p95_ms": metrics.get("latency_p95_ms"),
     }
