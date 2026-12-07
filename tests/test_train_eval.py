@@ -1230,20 +1230,36 @@ def test_trainer_metadata_includes_lora_alpha_loss_history_and_meta_output(tmp_p
     with pytest.raises(ValueError, match="lora_alpha"):
         TrainConfig(data_dir=str(tmp_path), output_dir=str(tmp_path / "out"), lora_alpha=0)
 
-    # Verify _extract_trainer_metrics parses HF/TRL log_history accurately.
+    # Verify _extract_trainer_metrics parses HF/TRL log_history accurately and filters NaN/inf.
     train_res = SimpleNamespace(training_loss=0.6589123)
     log_hist = [
+        {"loss": float("nan"), "epoch": 0.5, "step": 3},
         {"loss": 1.21, "epoch": 1.0, "step": 6},
         {"eval_loss": 1.15, "epoch": 1.0, "step": 6},
         {"loss": 0.84, "epoch": 2.0, "step": 12},
+        {"eval_loss": float("inf"), "epoch": 2.0, "step": 12},
         {"eval_loss": 0.92, "epoch": 2.0, "step": 12},
-        {"train_runtime": 30.98, "train_loss": 0.6589},
+        {"train_runtime": 30.98, "train_loss": 0.6589, "non_serializable": object()},
     ]
     extracted = _extract_trainer_metrics(train_res, log_hist)
     assert extracted["train_loss"] == pytest.approx(0.6589123)
     assert len(extracted["train_loss_history"]) == 2
+    assert isinstance(extracted["train_loss_history"][0]["step"], int)
     assert extracted["val_loss"] == pytest.approx(0.92)
     assert len(extracted["val_loss_history"]) == 2
+
+    # Verify _write_trainer_log handles non-JSON-native objects via default=str.
+    from scripts.trainer.backends import _read_adapter_lora_config, _write_trainer_log
+
+    log_file = _write_trainer_log(tmp_path, log_hist)
+    assert log_file is not None and log_file.is_file()
+    assert len(log_file.read_text(encoding="utf-8").splitlines()) == len(log_hist)
+
+    # Verify _read_adapter_lora_config reads actual r and lora_alpha on continue-training.
+    adapter_dir = tmp_path / "prev_adapter"
+    adapter_dir.mkdir()
+    (adapter_dir / "adapter_config.json").write_text(json.dumps({"r": 8, "lora_alpha": 16}), encoding="utf-8")
+    assert _read_adapter_lora_config(adapter_dir) == (8, 16)
 
     # End-to-end baseline train_model with meta_output writes required keys cleanly.
     data_dir = tmp_path / "v_demo"

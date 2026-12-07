@@ -148,8 +148,8 @@ stages:
       size: 224710
     - path: scripts/trainer
       hash: md5
-      md5: 672e5378d2d0b4b45b84da77730a03c0.dir
-      size: 41210
+      md5: cdcab41d001125c0f2cf5a1b84de18b0.dir
+      size: 43206
       nfiles: 5
     params:
       params.yaml:
@@ -206,8 +206,8 @@ stages:
       nfiles: 7
     - path: scripts/trainer
       hash: md5
-      md5: 672e5378d2d0b4b45b84da77730a03c0.dir
-      size: 41210
+      md5: cdcab41d001125c0f2cf5a1b84de18b0.dir
+      size: 43206
       nfiles: 5
     params:
       params.yaml:
@@ -257,8 +257,8 @@ stages:
       nfiles: 6
     - path: scripts/trainer
       hash: md5
-      md5: 672e5378d2d0b4b45b84da77730a03c0.dir
-      size: 41210
+      md5: cdcab41d001125c0f2cf5a1b84de18b0.dir
+      size: 43206
       nfiles: 5
     params:
       params.yaml:
