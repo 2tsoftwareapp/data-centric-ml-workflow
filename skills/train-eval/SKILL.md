@@ -27,9 +27,15 @@ python3 -m scripts.trainer \
 For GPU QLoRA fine-tuning on an NVIDIA CUDA host (Colab, Kaggle, RunPod, or local CUDA GPU):
 
 ```bash
+# On a fresh CUDA host:
 python3 -m pip install -r requirements-train.txt
+# On Kaggle (Python 3.13 + preinstalled PyTorch+CUDA), keep the system PyTorch to avoid
+# building xformers from source:
+# python3 -m pip install -q --no-deps unsloth unsloth_zoo
+# python3 -m pip install -q bitsandbytes peft trl accelerate datasets sentencepiece protobuf cut_cross_entropy tyro msgspec hf_transfer
 
-python3 -m scripts.trainer \
+# Pin CUDA_VISIBLE_DEVICES=0 on multi-GPU hosts (e.g., Kaggle T4 x2) so Unsloth runs single-GPU.
+CUDA_VISIBLE_DEVICES=0 python3 -m scripts.trainer \
   --data-dir examples/vn-groupchat-mvp/versions/v1.1.0 \
   --output-dir examples/vn-groupchat-mvp/models/v1.1.0-unsloth \
   --save-merged-dir examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged \
@@ -41,7 +47,7 @@ python3 -m scripts.trainer \
   --max-seq-length 512 \
   --seed 42
 
-python3 -m scripts.evaluator \
+CUDA_VISIBLE_DEVICES=0 python3 -m scripts.evaluator \
   --checkpoint examples/vn-groupchat-mvp/models/v1.1.0-unsloth \
   --baseline-checkpoint examples/vn-groupchat-mvp/models/v1.1.0-baseline \
   --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
@@ -50,7 +56,11 @@ python3 -m scripts.evaluator \
   --min-win-rate 0.55
 ```
 
-`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`. Track and push GPU checkpoints via DVC (`dvc add examples/vn-groupchat-mvp/models/v1.1.0-unsloth examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
+`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`, and `SFTConfig` automatically selects `fp16` on Turing GPUs (Tesla T4) vs `bf16` on Ampere+ GPUs via `is_bfloat16_supported()`. Track and push GPU checkpoints via DVC (`dvc add examples/vn-groupchat-mvp/models/v1.1.0-unsloth examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
+
+**Verified Tesla T4 reference run (`examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-eval.json`):**
+- Hardware: Kaggle `Tesla T4` (`14.56 GB` VRAM, peak `5.49 GB`), `421.0s` total (3 epochs / 378 steps + 16-bit merge).
+- Frozen `v1.1.0` test set (`215` turns, `frozen_test_verified: true`): `mean_quality_score=0.8985` (+0.0354 vs baseline `0.8632`), `mean_token_f1=0.3961` (+0.0725 vs `0.3236`), `empty_rate=0.0`, `off_topic_rate=0.0`, `dup_rate=0.0` (vs baseline `0.0372`), `latency_p50_ms=762.0`, `latency_p95_ms=950.2`, pairwise bridge win-rate `74.19%` (`149W / 45L / 21T`) → **`KEEP`**.
 
 Continue-train on a newer data version with a replay buffer:
 
