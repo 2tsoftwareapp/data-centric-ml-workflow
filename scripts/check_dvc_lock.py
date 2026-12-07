@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -43,14 +44,25 @@ def cached_output_paths(dvc_doc: dict[str, Any], params: dict[str, Any]) -> set[
     return cached
 
 
-def standalone_output_paths(repo_root: Path) -> set[str]:
-    """Collect cached outputs of standalone `*.dvc` files (from `dvc add`)."""
+def standalone_output_paths(repo_root: Path, dvc_files: list[str] | None = None) -> set[str]:
+    """Collect cached outputs of Git-tracked standalone `*.dvc` files (from `dvc add`)."""
     import yaml
 
+    if dvc_files is None:
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "--", "*.dvc"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        dvc_files = [name for name in listed.split("\0") if name]
+
     cached: set[str] = set()
-    for dvc_file in sorted(repo_root.rglob("*.dvc")):
-        rel = dvc_file.relative_to(repo_root)
-        if rel.parts[0] in {".dvc", ".git"} or not dvc_file.is_file():
+    for name in dvc_files:
+        rel = Path(name)
+        dvc_file = repo_root / rel
+        if rel.parts[0] == ".dvc" or not dvc_file.is_file():
             continue
         doc = yaml.safe_load(dvc_file.read_text(encoding="utf-8")) or {}
         for out in doc.get("outs", []):

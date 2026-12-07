@@ -57,6 +57,10 @@ dvc push
 git push
 ```
 
+`deploy_and_benchmark.sh` passes the KEEP gate for the merged checkpoint through that lineage: `scripts.deployer package` accepts an eval report whose `checkpoint_dir` is an adapter whose `checkpoint_meta.json` names the target as `merged_checkpoint_dir` (recorded as `evaluated_adapter` in `deploy_manifest.json`). A DISCARD on the adapter still blocks the merged export, and an unrelated checkpoint is still a mismatch. `--pull` therefore pulls both the merged checkpoint and the adapter (~86 MB).
+
+**Known gap: `v1.1.0-baseline` cache.** The `dvc.lock` entry for `models/v1.1.0-baseline` (`md5 96acf8e9…dir`) is in neither the original local cache nor the FPT remote, so `dvc pull` warns about it (CI uses `--allow-missing`). The baseline cannot be restored byte-for-byte because `checkpoint_meta.json` carries a `created_at` timestamp; regenerate it on CPU in under a second with `dvc repro train` (then `dvc push`) if the bridge comparison or the `deploy` stage needs it.
+
 `scripts/check_dvc_lock.py` (CI) treats outputs of these standalone `.dvc` files like `cache: true` stage outputs: `not in cache` on a fresh clone is expected, any other change still fails.
 
 **Path-style addressing:** FPT Object Storage needs path-style S3 requests, and DVC 3.67 rejects `addressing_style` in `.dvc/config.local`. Set it in the AWS config file that DVC's S3 client reads. A repo-specific file keeps other tools on the machine unaffected:

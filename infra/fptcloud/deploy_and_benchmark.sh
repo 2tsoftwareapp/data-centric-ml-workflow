@@ -212,7 +212,16 @@ cd "$REPO_ROOT"
 
 if [[ "$DO_PULL" == true ]]; then
   echo "==> [1/4] Pulling DVC artifacts"
-  run_cmd dvc pull "$CHECKPOINT_DIR"
+  # The KEEP gate may come from the LoRA adapter the merged checkpoint was built
+  # from (its checkpoint_meta.json records merged_checkpoint_dir), so pull both.
+  PULL_TARGETS=("$CHECKPOINT_DIR")
+  if [[ -f "$EVAL_REPORT" ]]; then
+    EVAL_CKPT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("checkpoint_dir") or "")' "$EVAL_REPORT")"
+    if [[ -n "$EVAL_CKPT" && "$EVAL_CKPT" != "$CHECKPOINT_DIR" ]]; then
+      PULL_TARGETS+=("$EVAL_CKPT")
+    fi
+  fi
+  run_cmd dvc pull "${PULL_TARGETS[@]}"
 else
   echo "==> [1/4] Skipping dvc pull (pass --pull to sync from FPT Object Storage)"
 fi

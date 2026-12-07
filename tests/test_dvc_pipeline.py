@@ -383,9 +383,11 @@ def test_check_dvc_lock_ignores_unpulled_standalone_dvc_outputs(tmp_path: Path) 
     (models / "v9-uncached.dvc").write_text(
         "outs:\n- md5: def\n  path: notes.txt\n  cache: false\n", encoding="utf-8"
     )
-    (tmp_path / ".dvc").mkdir()
-    (tmp_path / ".dvc" / "ignored.dvc").write_text("outs:\n- path: x\n", encoding="utf-8")
+    (tmp_path / ".venv").mkdir()
+    (tmp_path / ".venv" / "untracked.dvc").write_text("outs:\n- path: x\n", encoding="utf-8")
 
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "examples"], cwd=tmp_path, check=True)
     cached = standalone_output_paths(tmp_path)
     assert cached == {"examples/demo/models/v9-unsloth"}
 
