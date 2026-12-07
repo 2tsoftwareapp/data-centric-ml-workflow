@@ -133,6 +133,7 @@ Before promoting a checkpoint, sort frozen rows by ID within each tone and selec
 ## Output
 - Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`, plus optional `trainer_log.jsonl` for Unsloth runs)
 - Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `frozen_test_source`, `metrics`, optional `bridge` with `win_rate_ci95`, `quality_delta_ci95`, `token_f1_delta_ci95`, `bootstrap_resamples`, `bootstrap_seed`, and `by_tone`, plus `promotion` decision)
+- Run leaderboard entry in `examples/<project>/eval/runs.jsonl` and `examples/<project>/eval/LEADERBOARD.md` updated via `python3 -m scripts.leaderboard record` (mandatory for every training PR, including `DISCARD` runs; never push `DISCARD` weights to DVC)
 
 ## Bootstrap CI & Proposed Gate Policy
 - Every bridge evaluation computes deterministic paired bootstrap 95% CIs (`1000` resamples, `seed=42` or `--seed`) for win-rate, quality delta, and token-F1 delta, plus a per-tone breakdown (`bridge.by_tone`).
