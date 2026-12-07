@@ -9,6 +9,7 @@ import random
 import re
 import subprocess
 import time
+import warnings
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timezone
@@ -566,21 +567,24 @@ def _train_unsloth(
     out_path.mkdir(parents=True, exist_ok=True)
 
     use_bf16 = bool(is_bfloat16_supported())
-    sft_args = SFTConfig(
-        output_dir=str(out_path),
-        num_train_epochs=config.epochs,
-        learning_rate=config.learning_rate,
-        max_length=config.max_seq_length,
-        dataset_text_field="text",
-        seed=config.seed,
-        per_device_train_batch_size=2,
-        gradient_accumulation_steps=4,
-        logging_steps=10,
-        fp16=not use_bf16,
-        bf16=use_bf16,
-        save_strategy="no",
-        report_to="none",
-    )
+    sft_kwargs: dict[str, Any] = {
+        "output_dir": str(out_path),
+        "num_train_epochs": config.epochs,
+        "learning_rate": config.learning_rate,
+        "max_length": config.max_seq_length,
+        "dataset_text_field": "text",
+        "seed": config.seed,
+        "per_device_train_batch_size": 2,
+        "gradient_accumulation_steps": 4,
+        "logging_steps": 10,
+        "fp16": not use_bf16,
+        "bf16": use_bf16,
+        "save_strategy": "no",
+        "report_to": "none",
+    }
+    if val_ds is not None:
+        sft_kwargs["eval_strategy"] = "epoch"
+    sft_args = SFTConfig(**sft_kwargs)
     trainer_kwargs: dict[str, Any] = {
         "model": model,
         "processing_class": tokenizer,
@@ -610,17 +614,30 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     start_time = time.perf_counter()
     data_dir = Path(config.data_dir)
     train_path = data_dir / "train.jsonl"
-    val_path = data_dir / "val.jsonl"
+    val_path = Path(config.val_path) if config.val_path is not None else (data_dir / "val.jsonl")
     test_path = data_dir / "test.jsonl"
 
     if not train_path.exists():
         raise FileNotFoundError(f"Training split not found: {train_path}")
+    if config.val_path is not None and not val_path.exists():
+        raise FileNotFoundError(f"Validation split not found: {val_path}")
 
     train_records = _load_jsonl(train_path)
     if not train_records:
         raise ValueError(f"Training split is empty: {train_path}")
 
     val_records = _load_jsonl(val_path) if val_path.exists() else []
+    if config.min_val_samples > 0 and len(val_records) < config.min_val_samples:
+        msg = (
+            f"Validation split ({val_path}) has only {len(val_records)} sample(s), "
+            f"below min_val_samples={config.min_val_samples}. Pass --val pointing to a "
+            "large validation set (e.g. examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl) "
+            "before using validation loss or early stopping."
+        )
+        if config.strict_val:
+            raise ValueError(msg)
+        if config.backend == "unsloth" or config.val_path is not None:
+            warnings.warn(msg, RuntimeWarning, stacklevel=2)
     test_records = _load_jsonl(test_path) if test_path.exists() else []
     excluded_records = val_records + test_records
     dataset_version = _load_dataset_version(data_dir)

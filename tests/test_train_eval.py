@@ -1269,3 +1269,68 @@ def test_bootstrap_bridge_ci_reproducible_and_by_tone_recorded(tmp_path: Path, m
     assert set(by_tone.keys()) == {"formal", "informal", "teencode"}
     assert sum(b["count"] for b in by_tone.values()) == 6
     assert sum(b["candidate_wins"] for b in by_tone.values()) == bridge["candidate_wins"]
+
+
+def test_val_split_policy_non_overlapping_and_small_val_warning(tmp_path: Path) -> None:
+    from scripts.trainer.cli import build_parser as build_train_parser
+
+    repo_root = Path(__file__).resolve().parents[1]
+    val_path = repo_root / "examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl"
+    test_path = repo_root / "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl"
+    val_rows = [json.loads(line) for line in val_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    test_rows = [json.loads(line) for line in test_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    assert len(val_rows) >= 200
+    assert {r["id"] for r in val_rows}.isdisjoint({r["id"] for r in test_rows})
+    assert {(r["context"], r["question"]) for r in val_rows}.isdisjoint(
+        {(r["context"], r["question"]) for r in test_rows}
+    )
+
+    parsed = build_train_parser().parse_args([
+        "--data-dir", str(tmp_path / "d"),
+        "--output-dir", str(tmp_path / "o"),
+        "--val", str(val_path),
+        "--min-val-samples", "50",
+        "--strict-val",
+    ])
+    assert parsed.val_path == str(val_path)
+    assert parsed.min_val_samples == 50
+    assert parsed.strict_val is True
+
+    # Small val triggers RuntimeWarning when --val is passed, and ValueError with strict_val=True.
+    data_dir = tmp_path / "v_small"
+    data_dir.mkdir()
+    sample = {
+        "id": "s-1",
+        "context": "Lan: Tối nay đi ăn bún chả không?",
+        "question": "Mọi người đi lúc mấy giờ?",
+        "reply": "Tầm 19h đi luôn nha mọi người.",
+        "tone": "informal",
+    }
+    (data_dir / "train.jsonl").write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
+    tiny_val = tmp_path / "tiny_val.jsonl"
+    tiny_val.write_text(json.dumps({**sample, "id": "v-1"}, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    with pytest.warns(RuntimeWarning, match="below min_val_samples=50"):
+        meta = train_model(
+            TrainConfig(
+                data_dir=str(data_dir),
+                output_dir=str(tmp_path / "ckpt_warn"),
+                backend="baseline",
+                val_path=str(tiny_val),
+                min_val_samples=50,
+            )
+        )
+    assert meta.val_samples == 1
+
+    with pytest.raises(ValueError, match="below min_val_samples=50"):
+        train_model(
+            TrainConfig(
+                data_dir=str(data_dir),
+                output_dir=str(tmp_path / "ckpt_fail"),
+                backend="baseline",
+                val_path=str(tiny_val),
+                min_val_samples=50,
+                strict_val=True,
+            )
+        )
