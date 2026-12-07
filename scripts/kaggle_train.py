@@ -19,6 +19,7 @@ Supports three subcommands:
 from __future__ import annotations
 
 import argparse
+import importlib.metadata as importlib_metadata
 import json
 import os
 import re
@@ -100,6 +101,15 @@ def _repo_root() -> Path:
     return find_project_root(fallback=_framework_root())
 
 
+def _normalize_git_https_url(url: str) -> str:
+    """Convert common SSH Git URLs (e.g. git@github.com:owner/repo.git) to HTTPS for Kaggle."""
+    text = url.strip()
+    ssh_match = re.match(r"^git@([^:]+):(.+)$", text)
+    if ssh_match:
+        return f"https://{ssh_match.group(1)}/{ssh_match.group(2)}"
+    return text
+
+
 def _git_origin_url(cwd: Path | None = None) -> str | None:
     try:
         out = subprocess.check_output(
@@ -108,9 +118,37 @@ def _git_origin_url(cwd: Path | None = None) -> str | None:
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()
-        return out or None
+        return _normalize_git_https_url(out) if out else None
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+def _resolve_framework_sha(explicit_sha: str | None = None) -> str:
+    """Resolve pinned framework Git SHA without accidentally reading a parent project's .git."""
+    if explicit_sha and explicit_sha.strip():
+        return explicit_sha.strip()
+
+    fw_root = _framework_root()
+    if (fw_root / ".git").exists():
+        sha = _git_head_sha(fw_root)
+        if sha and sha != "HEAD":
+            return sha
+
+    try:
+        dist = importlib_metadata.distribution("data-centric-ml-workflow")
+        direct_url_raw = dist.read_text("direct_url.json")
+        if direct_url_raw:
+            direct_url = json.loads(direct_url_raw)
+            commit_id = (direct_url.get("vcs_info") or {}).get("commit_id")
+            if isinstance(commit_id, str) and commit_id.strip():
+                return commit_id.strip()
+    except (importlib_metadata.PackageNotFoundError, OSError, json.JSONDecodeError):
+        pass
+
+    raise ValueError(
+        "Cannot determine pinned framework Git SHA from installed package metadata; "
+        "pass --framework-sha explicitly."
+    )
 
 
 def _git_head_sha(cwd: Path | None = None) -> str:
@@ -381,18 +419,12 @@ def run_loop(cfg: KaggleTrainConfig, *, cwd: Path | None = None) -> dict[str, An
     workdir = (cwd or _repo_root()).resolve()
     trainer_cmd = build_trainer_command(cfg)
 
-    temp_dir: Path | None = None
-    test_override: str | None = None
-    if cfg.eval_subset is not None:
-        if cfg.eval_subset <= 0:
-            raise ValueError("--eval-subset must be a positive integer")
-        temp_dir = Path(tempfile.mkdtemp(prefix="dcmw_smoke_test_"))
-        sliced = _slice_jsonl(workdir / cfg.test_path, cfg.eval_subset, temp_dir / "test_subset.jsonl")
-        test_override = str(sliced)
-
-    eval_cmd = build_evaluator_command(cfg, test_path_override=test_override)
+    if cfg.eval_subset is not None and cfg.eval_subset <= 0:
+        raise ValueError("--eval-subset must be a positive integer")
 
     if cfg.dry_run:
+        dry_test_override = f"<subset:{cfg.eval_subset}>" if cfg.eval_subset is not None else None
+        eval_cmd = build_evaluator_command(cfg, test_path_override=dry_test_override)
         plan = {
             "dry_run": True,
             "config": asdict(cfg),
@@ -401,10 +433,9 @@ def run_loop(cfg: KaggleTrainConfig, *, cwd: Path | None = None) -> dict[str, An
             "evaluator_cmd": eval_cmd,
         }
         print(json.dumps(plan, ensure_ascii=False, indent=2))
-        if temp_dir is not None:
-            shutil.rmtree(temp_dir, ignore_errors=True)
         return plan
 
+    temp_dir: Path | None = None
     try:
         _configure_and_pull_dvc(cfg, cwd=workdir)
 
@@ -415,12 +446,19 @@ def run_loop(cfg: KaggleTrainConfig, *, cwd: Path | None = None) -> dict[str, An
                 "Ensure --project-repo-url points to your project repository (e.g. vitext) "
                 "or pass a valid --data-dir."
             )
-        test_file = Path(test_override) if test_override is not None else (workdir / cfg.test_path)
-        if not test_file.is_file():
+        raw_test_file = workdir / cfg.test_path
+        if not raw_test_file.is_file():
             raise FileNotFoundError(
-                f"Test split not found: {test_file}. Pass a valid --test-path."
+                f"Test split not found: {raw_test_file}. Pass a valid --test-path."
             )
 
+        test_override: str | None = None
+        if cfg.eval_subset is not None:
+            temp_dir = Path(tempfile.mkdtemp(prefix="dcmw_smoke_test_"))
+            sliced = _slice_jsonl(raw_test_file, cfg.eval_subset, temp_dir / "test_subset.jsonl")
+            test_override = str(sliced)
+
+        eval_cmd = build_evaluator_command(cfg, test_path_override=test_override)
         _run_cmd(trainer_cmd, cwd=workdir)
         _run_cmd(eval_cmd, cwd=workdir)
 
@@ -549,13 +587,13 @@ Secrets (optional) are read at runtime from Kaggle UserSecrets and never stored 
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import urlparse, urlunparse
 
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -581,14 +619,16 @@ def sh(cmd: list[str] | str, **kw) -> None:
     subprocess.run(cmd, check=True, shell=isinstance(cmd, str), **kw)
 
 
-def _auth_clone_url(url: str) -> str:
+def _git_clone_project(url: str, dest: Path) -> None:
     token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if not token or not url.startswith("https://"):
-        return url
-    parsed = urlparse(url)
-    if "@" in parsed.netloc:
-        return url
-    return urlunparse(parsed._replace(netloc=f"x-access-token:{{token}}@{{parsed.netloc}}"))
+    cmd = ["git"]
+    if token and url.startswith("https://"):
+        basic = base64.b64encode(f"x-access-token:{{token}}".encode("utf-8")).decode("ascii")
+        cmd.extend(["-c", f"http.extraHeader=Authorization: Basic {{basic}}"])
+    cmd.extend(["clone", "-q", url, str(dest)])
+    # Never print cmd because http.extraHeader may contain GITHUB_TOKEN.
+    print(f"+ git clone -q {{url}} {{dest}}", flush=True)
+    subprocess.run(cmd, check=True)
 
 
 def load_kaggle_secrets() -> None:
@@ -635,10 +675,7 @@ def main() -> None:
 
     shutil.rmtree(REPO, ignore_errors=True)
     try:
-        clone_url = _auth_clone_url(PROJECT_REPO_URL)
-        # Never print clone_url in case GITHUB_TOKEN is embedded in auth netloc.
-        print(f"+ git clone -q {{PROJECT_REPO_URL}} {{REPO}}", flush=True)
-        subprocess.run(["git", "clone", "-q", clone_url, str(REPO)], check=True)
+        _git_clone_project(PROJECT_REPO_URL, REPO)
         sh(["git", "-C", str(REPO), "checkout", "-q", PROJECT_SHA])
         sh(["git", "-C", str(REPO), "rev-parse", "HEAD"])
 
@@ -696,9 +733,16 @@ def package_kernel(
     """Create ``kernel-metadata.json`` and ``kernel_entry.py`` ready for ``kaggle kernels push``."""
     full_slug = kernel_slug if "/" in kernel_slug else f"{kaggle_username}/{kernel_slug}"
     short_slug = full_slug.split("/", 1)[1]
-    proj_url = repo_url or _git_origin_url(_repo_root()) or DEFAULT_FRAMEWORK_REPO_URL
+    proj_url = _normalize_git_https_url(repo_url) if repo_url else (_git_origin_url(_repo_root()) or "")
+    fw_url_norm = _normalize_git_https_url(framework_repo_url).rstrip("/").removesuffix(".git")
+    proj_url_norm = proj_url.rstrip("/").removesuffix(".git")
+    if not proj_url or (proj_url_norm == fw_url_norm and not (_repo_root() / cfg.data_dir / "train.jsonl").is_file()):
+        raise ValueError(
+            "Project repo URL resolves to the framework repository (which contains no dataset). "
+            "Pass --project-repo-url <your-project-repo-url> (e.g. https://github.com/2tsoftwareapp/vitext.git)."
+        )
     proj_sha = repo_sha or _git_head_sha(_repo_root())
-    fw_sha = framework_sha or _git_head_sha(_framework_root())
+    fw_sha = _resolve_framework_sha(framework_sha)
 
     build_dir.mkdir(parents=True, exist_ok=True)
     entry_code = _render_kernel_entry(

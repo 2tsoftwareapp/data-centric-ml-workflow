@@ -11,7 +11,9 @@ import pytest
 
 from scripts.kaggle_train import (
     _configure_and_pull_dvc,
+    _normalize_git_https_url,
     _parse_kaggle_status,
+    _resolve_framework_sha,
     build_evaluator_command,
     build_parser,
     build_trainer_command,
@@ -299,6 +301,93 @@ def test_run_loop_fails_fast_when_training_split_missing(tmp_path: Path) -> None
     )
     with pytest.raises(FileNotFoundError, match="Training split not found"):
         run_loop(cfg, cwd=tmp_path)
+
+
+def test_resolve_framework_sha_from_direct_url_and_ssh_url_normalization(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert (
+        _normalize_git_https_url("git@github.com:2tsoftwareapp/vitext.git")
+        == "https://github.com/2tsoftwareapp/vitext.git"
+    )
+    assert (
+        _normalize_git_https_url("https://github.com/2tsoftwareapp/vitext.git")
+        == "https://github.com/2tsoftwareapp/vitext.git"
+    )
+
+    # Simulate non-editable install in site-packages (no .git inside _framework_root).
+    fake_site_pkg = tmp_path / "site-packages"
+    fake_site_pkg.mkdir()
+    monkeypatch.setattr("scripts.kaggle_train._framework_root", lambda: fake_site_pkg)
+
+    class _FakeDist:
+        def __init__(self, payload: str | None) -> None:
+            self._payload = payload
+
+        def read_text(self, name: str) -> str | None:
+            return self._payload if name == "direct_url.json" else None
+
+    monkeypatch.setattr(
+        "scripts.kaggle_train.importlib_metadata.distribution",
+        lambda _: _FakeDist(json.dumps({"vcs_info": {"commit_id": "1234567890abcdef"}})),
+    )
+    assert _resolve_framework_sha() == "1234567890abcdef"
+
+    monkeypatch.setattr(
+        "scripts.kaggle_train.importlib_metadata.distribution",
+        lambda _: _FakeDist(None),
+    )
+    with pytest.raises(ValueError, match="--framework-sha"):
+        _resolve_framework_sha()
+
+
+def test_eval_subset_slices_after_dvc_pull(tmp_path: Path) -> None:
+    parser = build_parser()
+    cfg = resolve_config(
+        parser.parse_args(
+            [
+                "run",
+                "--run-id",
+                "v1.3.0-smoke",
+                "--data-dir",
+                "versions/v1.3.0",
+                "--test-path",
+                "versions/v1.3.0/test.jsonl",
+                "--eval-subset",
+                "2",
+                "--dvc-target",
+                "versions/v1.3.0.dvc",
+            ]
+        )
+    )
+    events: list[str] = []
+
+    def fake_pull(c, *, cwd: Path) -> None:  # type: ignore[no-untyped-def]
+        events.append("dvc_pull")
+        vdir = cwd / "versions" / "v1.3.0"
+        vdir.mkdir(parents=True, exist_ok=True)
+        (vdir / "train.jsonl").write_text('{"id":"1"}\n', encoding="utf-8")
+        (vdir / "test.jsonl").write_text('{"id":"t1"}\n{"id":"t2"}\n{"id":"t3"}\n', encoding="utf-8")
+
+    def fake_run_cmd(cmd, *, cwd: Path | None = None, env=None) -> None:  # type: ignore[no-untyped-def]
+        events.append(cmd[2])
+        if cmd[2] == "scripts.trainer":
+            out = (cwd or tmp_path) / cfg.output_dir
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "checkpoint_meta.json").write_text(json.dumps({"code_version": "abc"}), encoding="utf-8")
+        elif cmd[2] == "scripts.evaluator":
+            ev = (cwd or tmp_path) / cfg.eval_output
+            ev.parent.mkdir(parents=True, exist_ok=True)
+            ev.write_text(json.dumps({"promotion": {"decision": "DISCARD"}, "metrics": {}}), encoding="utf-8")
+
+    with (
+        patch("scripts.kaggle_train._configure_and_pull_dvc", side_effect=fake_pull),
+        patch("scripts.kaggle_train._run_cmd", side_effect=fake_run_cmd),
+    ):
+        res = run_loop(cfg, cwd=tmp_path)
+
+    assert events == ["dvc_pull", "scripts.trainer", "scripts.evaluator"]
+    assert res["promotion_decision"] == "DISCARD"
 
 
 def test_configure_and_pull_dvc_requires_remote_and_pulls_when_set(
