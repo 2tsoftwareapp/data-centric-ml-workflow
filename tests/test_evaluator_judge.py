@@ -15,6 +15,8 @@ from scripts.scorer.models import DEFAULT_DIMENSION_FLOORS, Sample
     (("A", "A"), "order_sensitive", 0.0),
     (("**A**", "Answer: B."), "candidate", 1.0),
     (("TIE", "TIE"), "tie", 0.0),
+    (("TIE\n\nExplanation: Neither reply answers.", "TIE\n\nCả hai đều thiếu."), "tie", 0.0),
+    (("A\n\nReason: clearer.", "B\n\nLý do: ngắn gọn."), "candidate", 1.0),
     (("I pick A", "B"), "invalid", None),
 ])
 def test_pairwise_audit_uses_the_same_replies_in_both_orders(

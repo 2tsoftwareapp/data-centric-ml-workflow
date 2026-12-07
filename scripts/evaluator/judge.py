@@ -53,7 +53,8 @@ def _verdict(
         temperature=0.0,
         num_predict=16,
     ).strip().upper()
-    match = _VERDICT_RE.fullmatch(reply)
+    first_line = next((line.strip() for line in reply.splitlines() if line.strip()), "")
+    match = _VERDICT_RE.fullmatch(first_line)
     if not match:
         return "invalid"
     if match[1] == "A":
