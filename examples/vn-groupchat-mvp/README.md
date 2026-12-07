@@ -151,20 +151,7 @@ Frozen-test evaluation of the `Q4_K_M` GGUF itself, via Ollama `/api/chat` (seed
 | GGUF `Q4_K_M` on CPU Ollama | **0.9101** | 0.3858 | 0 / 0 / 0 | 71.63% (143W / 50L / 22T) | 1653 ms (1 warm-up excluded; was 1782 ms cold) |
 | TF-IDF baseline | 0.8632 | 0.3236 | 0 / 0 / 0.0372 | — | ~2 ms |
 
-The evaluator records `promotion: DISCARD` for the GGUF solely because `latency_p95_ms` (1653 ms) >= 1500 ms. Quality (0.9101 >= 0.65), guardrails, and win-rate (71.63% >= 55%) all pass.
-
-## Run leaderboard
-
-All published and discarded train+eval runs are tracked in [eval/LEADERBOARD.md](eval/LEADERBOARD.md) (generated from [eval/runs.jsonl](eval/runs.jsonl) via `python3 -m scripts.leaderboard record`). Every training PR must add a row (including `DISCARD` runs, without pushing discarded weights to DVC).
-
-## Bootstrap 95% CI & Tone Breakdown (#55)
-
-`scripts/evaluator` computes deterministic paired bootstrap 95% confidence intervals (`1000` resamples, `seed=42`) on every bridge comparison for `win_rate_ci95`, `quality_delta_ci95`, and `token_f1_delta_ci95`, plus a formal `by_tone` breakdown (`formal`, `informal`, `teencode`).
-
-- **Historical CIs (decisions unchanged)**: `v1.1.0-unsloth` `74.19%` (`[68.60%, 79.77%]`, `KEEP`); `v1.2.0-unsloth` `44.42%` (`[37.91%, 50.70%]`, `DISCARD`).
-- **Proposed CI-aware gate (discussion before changing `params.yaml`)**: promote (`KEEP`) only when `candidate_win_rate >= 0.55` **and** `win_rate_ci95[0] >= 0.50` (lower bound above coin-flip), all guardrails pass, latency is measured in-session, and — once a debiased LLM judge reaches human calibration `κ >= 0.4` — the judge audit agrees as a secondary gate. Until agreed, `params.yaml` keeps `evaluate.min_bridge_win_rate: 0.55` unchanged.
-
-How to re-run:
+The evaluator records `promotion: DISCARD` for the GGUF solely because `latency_p95_ms` (1653 ms) >= 1500 ms. Quality (0.9101 >= 0.65), guardrails, and win-rate (71.63% >= 55%) all pass. How to re-run:
 
 ```bash
 python3 -m scripts.evaluator \
@@ -175,6 +162,16 @@ python3 -m scripts.evaluator \
   --output examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-eval.json \
   --no-fail-on-discard
 ```
+
+## Run leaderboard
+
+All published and discarded train+eval runs are tracked in [eval/LEADERBOARD.md](eval/LEADERBOARD.md) (generated from [eval/runs.jsonl](eval/runs.jsonl) via `python3 -m scripts.leaderboard record`). Every training PR must add a row (including `DISCARD` runs, without pushing discarded weights to DVC).
+
+## Bootstrap 95% CI & Tone Breakdown (#55)
+
+`scripts/evaluator` computes deterministic paired bootstrap 95% confidence intervals (`1000` resamples, `seed=42`) on every bridge comparison for `win_rate_ci95`, `quality_delta_ci95`, and `token_f1_delta_ci95`, plus a formal `by_tone` breakdown (`formal`, `informal`, `teencode`). See [eval/LEADERBOARD.md](eval/LEADERBOARD.md) for the single source of truth on historical CIs and metrics.
+
+- **Proposed CI-aware gate (discussion before changing `params.yaml`)**: promote (`KEEP`) only when `candidate_win_rate >= 0.55` **and** `win_rate_ci95[0] >= 0.50` (lower bound above coin-flip), all guardrails pass, latency is measured in-session, and — once a debiased LLM judge reaches human calibration `κ >= 0.4` — the judge audit agrees as a secondary gate. Until agreed, `params.yaml` keeps `evaluate.min_bridge_win_rate: 0.55` unchanged.
 
 The current bridge gate compares `0.6 × quality_score + 0.4 × token_F1` per turn. A difference greater than 0.01 wins, and ties count as half a win. The reported 74.19% adapter and 71.63% GGUF win rates use this heuristic. Pairwise judge results are audit evidence. Use the [spot-check procedure](../../skills/train-eval/SKILL.md#pairwise-judge-and-human-spot-check) before promoting a new checkpoint.
 

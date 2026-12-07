@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from scripts.common.params import load_params
+from scripts.evaluator.engine import bootstrap_bridge_ci
 
 DEFAULT_RUNS_PATH = Path("examples/vn-groupchat-mvp/eval/runs.jsonl")
 DEFAULT_MARKDOWN_PATH = Path("examples/vn-groupchat-mvp/eval/LEADERBOARD.md")
@@ -30,18 +33,50 @@ REQUIRED_RUN_KEYS: frozenset[str] = frozenset(
     }
 )
 
+NON_NULL_KEYS: tuple[str, ...] = (
+    "run_id",
+    "code_version",
+    "data_version",
+    "base_model",
+    "seed",
+    "hardware",
+)
+
 VALID_METHODS: frozenset[str] = frozenset(
     {"scratch", "continue", "dpo", "orpo", "baseline", "quantized"}
 )
 
 
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def _normalize_repo_path(path: str | Path, *, allow_external: bool = False) -> str:
+    p = Path(path)
+    root = _repo_root().resolve()
+    resolved = p.resolve() if p.is_absolute() else (root / p).resolve()
+    try:
+        return resolved.relative_to(root).as_posix()
+    except ValueError:
+        if allow_external:
+            return p.as_posix()
+        raise ValueError(
+            f"Artifact path {path!r} lies outside the repository root ({root}); "
+            "pass a repo-relative path so runs.jsonl stays portable."
+        )
+
+
 def validate_run_entry(entry: dict[str, Any]) -> None:
-    """Validate that a leaderboard run entry contains all required schema keys."""
+    """Validate that a leaderboard run entry contains all required schema keys and non-null identity fields."""
     missing = sorted(REQUIRED_RUN_KEYS - set(entry.keys()))
     if missing:
         raise ValueError(f"Run entry missing required keys: {missing}")
-    if not isinstance(entry["run_id"], str) or not entry["run_id"].strip():
-        raise ValueError("run_id must be a non-empty string")
+    for key in NON_NULL_KEYS:
+        val = entry.get(key)
+        if val is None or (isinstance(val, str) and not val.strip()):
+            raise ValueError(
+                f"Run entry field {key!r} must be non-null/non-empty (pass --{key.replace('_', '-')} if absent from meta)"
+            )
     if entry["method"] not in VALID_METHODS:
         raise ValueError(
             f"method must be one of {sorted(VALID_METHODS)}, got {entry['method']!r}"
@@ -80,6 +115,36 @@ def save_runs(path: Path, runs: Sequence[dict[str, Any]]) -> None:
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
+def _compute_fallback_win_rate_ci95(eval_data: dict[str, Any]) -> list[float] | None:
+    bridge = eval_data.get("bridge")
+    if not isinstance(bridge, dict):
+        return None
+    existing = bridge.get("win_rate_ci95")
+    if isinstance(existing, (list, tuple)) and len(existing) == 2:
+        return [round(float(existing[0]), 4), round(float(existing[1]), 4)]
+
+    # Prefer per-turn pairwise_details order when available; otherwise fall back to aggregate W/L/T counts.
+    details = eval_data.get("pairwise_details")
+    scores: list[float] = []
+    if isinstance(details, list) and details:
+        mapping = {"candidate": 1.0, "tie": 0.5, "baseline": 0.0}
+        for row in details:
+            outcome = row.get("heuristic") if isinstance(row, dict) else None
+            if outcome in mapping:
+                scores.append(mapping[outcome])
+    if not scores:
+        w = bridge.get("candidate_wins")
+        l = bridge.get("baseline_wins")
+        t = bridge.get("ties")
+        if all(isinstance(v, int) and v >= 0 for v in (w, l, t)) and (w + l + t) > 0:
+            scores = [1.0] * w + [0.0] * l + [0.5] * t
+    if not scores:
+        return None
+    zeros = [0.0] * len(scores)
+    lo, hi = bootstrap_bridge_ci(scores, zeros, zeros, n_resamples=1000, seed=42)["win_rate_ci95"]
+    return [round(lo, 4), round(hi, 4)]
+
+
 def build_run_entry(
     *,
     run_id: str,
@@ -90,18 +155,27 @@ def build_run_entry(
     params_section: str | None = None,
     data_version: str | None = None,
     code_version: str | None = None,
+    base_model: str | None = None,
+    seed: int | None = None,
     hardware: str | None = None,
+    allow_external_paths: bool = False,
 ) -> dict[str, Any]:
     """Construct a leaderboard entry purely from committed eval/meta JSON and params."""
     eval_path = Path(eval_report_path)
     eval_data = json.loads(eval_path.read_text(encoding="utf-8"))
 
     meta_data: dict[str, Any] = {}
+    annotations: dict[str, Any] = {}
     meta_str: str | None = None
     if train_meta_path is not None:
         m_path = Path(train_meta_path)
-        meta_data = json.loads(m_path.read_text(encoding="utf-8"))
-        meta_str = m_path.as_posix()
+        raw_meta = json.loads(m_path.read_text(encoding="utf-8"))
+        if isinstance(raw_meta, dict) and isinstance(raw_meta.get("checkpoint_meta"), dict):
+            meta_data = raw_meta["checkpoint_meta"]
+            annotations = raw_meta.get("annotations") if isinstance(raw_meta.get("annotations"), dict) else {}
+        elif isinstance(raw_meta, dict):
+            meta_data = raw_meta
+        meta_str = _normalize_repo_path(m_path, allow_external=allow_external_paths)
 
     param_cfg: dict[str, Any] = {}
     if params_section is not None:
@@ -139,8 +213,8 @@ def build_run_entry(
         "train_samples": meta_data.get("train_samples"),
         "val_samples": meta_data.get("val_samples"),
         "total_effective_samples": meta_data.get("total_effective_samples"),
-        "train_loss": meta_data.get("train_loss"),
-        "val_loss": meta_data.get("val_loss"),
+        "train_loss": meta_data.get("train_loss", annotations.get("train_loss")),
+        "val_loss": meta_data.get("val_loss", annotations.get("val_loss")),
         "training_time_sec": meta_data.get("training_time_sec"),
         "peak_vram_gb": hw_meta.get("peak_vram_gb"),
     }
@@ -155,24 +229,25 @@ def build_run_entry(
         "off_topic_rate": metrics.get("off_topic_rate"),
         "dup_rate": metrics.get("dup_rate"),
         "candidate_win_rate": bridge.get("candidate_win_rate"),
-        "win_rate_ci95": bridge.get("win_rate_ci95"),
+        "win_rate_ci95": _compute_fallback_win_rate_ci95(eval_data),
         "baseline_checkpoint_dir": bridge.get("baseline_checkpoint_dir"),
         "latency_p95_ms": metrics.get("latency_p95_ms"),
     }
 
+    resolved_seed = seed if seed is not None else meta_data.get("seed", param_cfg.get("seed"))
     entry: dict[str, Any] = {
         "run_id": run_id,
-        "code_version": code_version or meta_data.get("code_version") or param_cfg.get("code_version"),
+        "code_version": code_version or meta_data.get("code_version"),
         "data_version": data_version or meta_data.get("dataset_version"),
-        "base_model": meta_data.get("base_model") or param_cfg.get("base_model"),
+        "base_model": base_model or meta_data.get("base_model") or param_cfg.get("base_model"),
         "method": method,
         "hp": hp,
-        "seed": meta_data.get("seed", param_cfg.get("seed")),
+        "seed": resolved_seed,
         "train_metrics": train_metrics,
         "eval_metrics": eval_metrics,
         "hardware": resolved_hardware,
         "promotion": promotion,
-        "eval_report": eval_path.as_posix(),
+        "eval_report": _normalize_repo_path(eval_path, allow_external=allow_external_paths),
         "train_meta": meta_str,
     }
     validate_run_entry(entry)
@@ -195,54 +270,71 @@ def upsert_run(runs: list[dict[str, Any]], entry: dict[str, Any]) -> list[dict[s
 
 
 def _fmt_float(val: Any, digits: int = 4) -> str:
-    if isinstance(val, (int, float)) and not isinstance(val, bool):
+    if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
         return f"{val:.{digits}f}"
     return "—"
 
 
 def _fmt_pct(val: Any) -> str:
-    if isinstance(val, (int, float)) and not isinstance(val, bool):
+    if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
         return f"{val * 100:.2f}%"
     return "—"
 
 
 def _fmt_ci(ci: Any) -> str:
     if isinstance(ci, (list, tuple)) and len(ci) == 2:
-        return f"[{ci[0] * 100:.1f}%, {ci[1] * 100:.1f}%]"
+        return f"[{float(ci[0]) * 100:.1f}%, {float(ci[1]) * 100:.1f}%]"
     if isinstance(ci, dict) and "low" in ci and "high" in ci:
-        return f"[{ci['low'] * 100:.1f}%, {ci['high'] * 100:.1f}%]"
+        return f"[{float(ci['low']) * 100:.1f}%, {float(ci['high']) * 100:.1f}%]"
     return "—"
 
 
 def _fmt_hp(hp: dict[str, Any]) -> str:
     parts: list[str] = []
     if hp.get("epochs") is not None:
-        parts.append(f"ep={hp['epochs']}")
+        parts.append(f"ep={int(hp['epochs'])}")
     if hp.get("learning_rate") is not None:
-        parts.append(f"lr={hp['learning_rate']:g}")
+        parts.append(f"lr={float(hp['learning_rate']):g}")
     if hp.get("lora_r") is not None:
         alpha = hp.get("lora_alpha", hp["lora_r"])
-        parts.append(f"r/a={hp['lora_r']}/{alpha}")
+        parts.append(f"r/a={int(hp['lora_r'])}/{int(alpha)}")
     if hp.get("replay_ratio") is not None:
-        rep = f"rep={hp['replay_ratio']:g}"
+        rep = f"rep={float(hp['replay_ratio']):g}"
         if hp.get("replay_samples") is not None:
-            rep += f"({hp['replay_samples']})"
+            rep += f"({int(hp['replay_samples'])})"
         parts.append(rep)
     return ", ".join(parts) if parts else "—"
 
 
-def render_markdown(runs: Sequence[dict[str, Any]]) -> str:
+def _rel_link(target: str, md_dir: Path) -> str:
+    return Path(os.path.relpath(target, md_dir.as_posix())).as_posix()
+
+
+def render_markdown(
+    runs: Sequence[dict[str, Any]],
+    *,
+    markdown_path: Path = DEFAULT_MARKDOWN_PATH,
+) -> str:
     """Render a deterministic Markdown leaderboard from validated run entries."""
     sorted_runs = sorted(
         runs,
         key=lambda r: (
             0 if r["promotion"] == "KEEP" else 1,
-            -(r["eval_metrics"].get("candidate_win_rate") or -1.0),
-            -(r["eval_metrics"].get("mean_quality_score") or -1.0),
+            -(
+                float(r["eval_metrics"]["candidate_win_rate"])
+                if r["eval_metrics"].get("candidate_win_rate") is not None
+                else float("-inf")
+            ),
+            -(
+                float(r["eval_metrics"]["mean_quality_score"])
+                if r["eval_metrics"].get("mean_quality_score") is not None
+                else float("-inf")
+            ),
             r["run_id"],
         ),
     )
 
+    md_dir = markdown_path.parent
     lines = [
         "# Train + Eval Run Leaderboard",
         "",
@@ -255,18 +347,18 @@ def render_markdown(runs: Sequence[dict[str, Any]]) -> str:
     ]
     for r in sorted_runs:
         em = r["eval_metrics"]
-        eval_rel = Path(r["eval_report"]).name
+        eval_rel = _rel_link(r["eval_report"], md_dir)
         artifacts = f"[eval]({eval_rel})"
         if r.get("train_meta"):
-            meta_rel = Path(r["train_meta"]).name
+            meta_rel = _rel_link(r["train_meta"], md_dir)
             artifacts += f", [meta]({meta_rel})"
         p95 = _fmt_float(em.get("latency_p95_ms"), 1)
         lines.append(
-            f"| `{r['run_id']}` | `{r.get('data_version') or '—'}` | `{r.get('code_version') or '—'}` "
-            f"| `{r['method']}` | `{r.get('base_model') or '—'}` | {_fmt_hp(r['hp'])} "
+            f"| `{r['run_id']}` | `{r['data_version']}` | `{r['code_version']}` "
+            f"| `{r['method']}` | `{r['base_model']}` | {_fmt_hp(r['hp'])} "
             f"| {_fmt_float(em.get('mean_quality_score'))} | {_fmt_float(em.get('mean_token_f1'))} "
             f"| {_fmt_pct(em.get('candidate_win_rate'))} | {_fmt_ci(em.get('win_rate_ci95'))} "
-            f"| {p95} | {r.get('hardware') or '—'} | **{r['promotion']}** | {artifacts} |"
+            f"| {p95} | {r['hardware']} | **{r['promotion']}** | {artifacts} |"
         )
     lines.append("")
     return "\n".join(lines)
@@ -288,7 +380,10 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--method", required=True, choices=sorted(VALID_METHODS))
     rec.add_argument("--data-version", default=None, help="Dataset version override if absent from meta.")
     rec.add_argument("--code-version", default=None, help="Short Git SHA override if absent from meta.")
+    rec.add_argument("--base-model", default=None, help="Base model identifier override if absent from meta.")
+    rec.add_argument("--seed", type=int, default=None, help="Seed override if absent from meta.")
     rec.add_argument("--hardware", default=None, help="Hardware label override if absent from meta.")
+    rec.add_argument("--allow-external-paths", action="store_true", help="Allow artifact paths outside repo root (tests).")
     rec.add_argument("--runs-file", default=str(DEFAULT_RUNS_PATH))
     rec.add_argument("--markdown-file", default=str(DEFAULT_MARKDOWN_PATH))
 
@@ -314,12 +409,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 params_section=args.params_section,
                 data_version=args.data_version,
                 code_version=args.code_version,
+                base_model=args.base_model,
+                seed=args.seed,
                 hardware=args.hardware,
+                allow_external_paths=args.allow_external_paths,
             )
             runs = upsert_run(runs, entry)
             save_runs(runs_path, runs)
         md_path.parent.mkdir(parents=True, exist_ok=True)
-        md_path.write_text(render_markdown(runs), encoding="utf-8")
+        md_path.write_text(render_markdown(runs, markdown_path=md_path), encoding="utf-8")
         print(f"Wrote {len(runs)} run(s) to {md_path}")
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
