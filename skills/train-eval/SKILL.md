@@ -214,15 +214,17 @@ Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-on
 
 ### Replay ratio sizing (`target_count` & buffer cap)
 
-`_select_replay_records` draws `min(round(N * replay_ratio), len(candidates))` replay rows (and `0` when `replay_ratio == 0.0`), where `N` is the current training split size and `candidates` are the previous checkpoint's `replay_buffer.jsonl` rows after excluding overlapping IDs/replies. Ratios `> 1.0` (e.g. `2.0`) are supported for small delta batches and automatically cap at the available buffer size:
+`_select_replay_records` returns `0` rows when `replay_ratio == 0.0`, and otherwise draws `min(max(1, round(N * replay_ratio)), len(candidates))` replay rows (with a floor of `1` whenever `replay_ratio > 0` and at least one candidate remains, using Python's round-half-to-even e.g. `round(21 * 0.5) == 10`). Here `N` is the current training split size and `candidates` are the previous checkpoint's `replay_buffer.jsonl` rows **after excluding any rows whose ID or normalized reply already appear in the current train/val split**. Ratios `> 1.0` (e.g. `2.0`) are supported for small delta batches and automatically cap at `len(candidates)`.
 
-| `replay_ratio` | Delta batch `N = 21` (buffer `1008`) | Full batch `N = 1000` (buffer `1008`) |
+Illustrative sizing assuming **1,008 non-overlapping candidates** after deduplication (when merging prior `v1.1.0` data directly into `v1.3.0`, overlapping rows are filtered out first, so always record the actual `replay_samples` from `checkpoint_meta.json` on every sweep run):
+
+| `replay_ratio` | Delta batch `N = 21` (1,008 non-overlapping candidates) | Full batch `N = 1000` (1,008 non-overlapping candidates) |
 | ---: | ---: | ---: |
 | `0.00` | `0` replay (`21` total) | `0` replay (`1000` total) |
 | `0.25` | `5` replay (`26` total) | `250` replay (`1250` total) |
 | `0.50` | `10` replay (`31` total) | `500` replay (`1500` total) |
 | `1.00` | `21` replay (`42` total) | `1000` replay (`2000` total) |
-| `2.00` | `42` replay (`63` total) | `1008` replay (capped by buffer; `2008` total) |
+| `2.00` | `42` replay (`63` total) | `1008` replay (capped by candidates; `2008` total) |
 
 ## Automated Kaggle T4 train + eval loop (`scripts.kaggle_train`)
 

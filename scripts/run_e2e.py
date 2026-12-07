@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -250,8 +251,8 @@ def run_bridge_pipeline(
             f"bridge_version must be the next minor after {version!r} ({expected_minor!r}), "
             f"got {next_version!r}"
         )
-    if not (0.0 <= replay_ratio <= 1.0):
-        raise ValueError(f"replay_ratio must be in [0.0, 1.0], got {replay_ratio}")
+    if not math.isfinite(replay_ratio) or replay_ratio < 0.0:
+        raise ValueError(f"replay_ratio must be a finite number >= 0.0, got {replay_ratio!r}")
     if not (0.0 <= min_win_rate <= 1.0):
         raise ValueError(f"min_win_rate must be in [0.0, 1.0], got {min_win_rate}")
 

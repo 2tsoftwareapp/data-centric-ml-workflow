@@ -255,6 +255,37 @@ def test_bridge_e2e_discard_on_unmet_win_rate_skips_deploy(tmp_path: Path) -> No
     assert f"**Promotion (`v{summary['version']}`)**: `DISCARD`" in changelog_text
 
 
+def test_bridge_e2e_accepts_replay_ratio_above_one(tmp_path: Path) -> None:
+    work_dir = tmp_path / "bridge_replay_2x"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.run_e2e",
+            "--work-dir",
+            str(work_dir),
+            "--bridge",
+            "--count",
+            "150",
+            "--bridge-count",
+            "150",
+            "--replay-ratio",
+            "2.0",
+            "--min-win-rate",
+            "0.0",
+        ],
+        cwd=_REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    summary = json.loads((work_dir / "e2e_summary.json").read_text(encoding="utf-8"))
+    cand_meta = summary["candidate_run"]["checkpoint_meta"]
+    assert cand_meta["replay_ratio"] == 2.0
+    assert cand_meta["replay_samples"] > 0
+
+
 def test_bridge_e2e_rejects_non_minor_bridge_version(tmp_path: Path) -> None:
     proc = subprocess.run(
         [

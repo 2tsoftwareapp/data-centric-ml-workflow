@@ -1681,6 +1681,7 @@ def test_early_stopping_patience_validation_cli_and_best_epoch(tmp_path: Path) -
     ("train_n", "buffer_n", "ratio", "expected_count"),
     [
         (21, 100, 0.0, 0),
+        (3, 100, 0.1, 1),    # floor max(1, round(0.3)) when ratio > 0
         (21, 100, 0.25, 5),
         (21, 100, 0.5, 10),
         (21, 100, 1.0, 21),
@@ -1704,3 +1705,31 @@ def test_select_replay_records_grid_and_buffer_cap(
     )
     assert len(selected) == expected_count
     assert len({r["id"] for r in selected}) == expected_count
+    # Same seed yields deterministic selection.
+    selected_again = _select_replay_records(
+        train_records=train_records,
+        replay_records=replay_records,
+        replay_ratio=ratio,
+        seed=42,
+    )
+    assert [r["id"] for r in selected_again] == [r["id"] for r in selected]
+
+
+def test_select_replay_records_caps_after_dedup_overlap() -> None:
+    from scripts.trainer.backends import _select_replay_records
+
+    train_records = [{"id": f"t-{i}", "reply": f"Reply {i}"} for i in range(10)]
+    # 5 overlap by ID, 3 overlap by reply, leaving only 7 valid candidates < round(10 * 2.0) = 20.
+    replay_records = (
+        [{"id": f"t-{i}", "reply": f"Other {i}"} for i in range(5)]
+        + [{"id": f"dup-reply-{i}", "reply": f"Reply {i}"} for i in range(3)]
+        + [{"id": f"uniq-{i}", "reply": f"Unique old {i}"} for i in range(7)]
+    )
+    selected = _select_replay_records(
+        train_records=train_records,
+        replay_records=replay_records,
+        replay_ratio=2.0,
+        seed=42,
+    )
+    assert len(selected) == 7
+    assert {r["id"] for r in selected} == {f"uniq-{i}" for i in range(7)}
