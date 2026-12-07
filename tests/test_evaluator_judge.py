@@ -15,7 +15,7 @@ from scripts.scorer.models import DEFAULT_DIMENSION_FLOORS, Sample
     (("A", "A"), "order_sensitive", 0.0),
     (("**A**", "Answer: B."), "candidate", 1.0),
     (("TIE", "TIE"), "tie", 0.0),
-    (("I pick A", "B"), "invalid", 0.0),
+    (("I pick A", "B"), "invalid", None),
 ])
 def test_pairwise_audit_uses_the_same_replies_in_both_orders(
     tmp_path, monkeypatch, verdicts, expected, match_rate
@@ -107,9 +107,21 @@ def test_judge_skips_identical_replies_and_reports_transport_errors(monkeypatch)
     different = {**turn, "index": 2, "baseline_reply": "Xong rồi."}
     report = judge_pairs([turn, different], "judge", 42)
     assert report["error"] == "Judge stopped at turn 2: server unavailable"
+    assert report["judged_turns"] == 1
+    assert report["agreement_rate"] == 1.0
     assert report["agreement_by_heuristic"]["tie"]["not_judged"] == 1
     same_model = judge_pairs([turn], "judge", 42, candidate_manifest_digest="judge-digest")
     assert "same Ollama model manifest" in same_model["error"]
+    assert same_model["judged_turns"] == 0
+    assert same_model["agreement_rate"] is None
+
+    # Invalid verdicts are also excluded from the agreement_rate denominator.
+    invalid_outputs = iter(["I pick A", "B"])
+    monkeypatch.setattr("scripts.evaluator.judge.run_ollama_chat", lambda *a, **kw: next(invalid_outputs))
+    mixed = judge_pairs([turn, different], "judge", 42)
+    assert mixed["judged_turns"] == 1
+    assert mixed["agreement_rate"] == 1.0
+    assert mixed["agreement_by_heuristic"]["tie"]["invalid"] == 1
 
 
 def test_pairwise_flags_and_config_validation():

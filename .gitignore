@@ -10,3 +10,6 @@ __pycache__/
 .venv/
 infra/fptcloud/.env
 infra/fptcloud/out/
+# Local pairwise/judge audit outputs with full turn context (use `git add -f` for reviewed evidence)
+*-pairwise*.json
+*-judge*.json
