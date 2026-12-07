@@ -25,11 +25,17 @@ class TrainConfig:
     epochs: int = 3
     learning_rate: float = 2e-4
     lora_r: int = 16
+    lora_alpha: int | None = None
     max_seq_length: int = 512
     replay_ratio: float = 0.1
     previous_checkpoint: str | None = None
     seed: int = 42
     save_merged_dir: str | None = None
+    meta_output: str | None = None
+
+    @property
+    def effective_lora_alpha(self) -> int:
+        return self.lora_alpha if self.lora_alpha is not None else self.lora_r
 
     def __post_init__(self) -> None:
         if not isinstance(self.data_dir, str) or not self.data_dir.strip():
@@ -48,6 +54,12 @@ class TrainConfig:
             raise ValueError(f"learning_rate must be > 0, got {self.learning_rate!r}")
         if not _is_valid_int(self.lora_r) or self.lora_r < 1:
             raise ValueError(f"lora_r must be an integer >= 1, got {self.lora_r!r}")
+        if self.lora_alpha is not None and (not _is_valid_int(self.lora_alpha) or self.lora_alpha < 1):
+            raise ValueError(f"lora_alpha must be None or an integer >= 1, got {self.lora_alpha!r}")
+        if self.meta_output is not None and (
+            not isinstance(self.meta_output, str) or not self.meta_output.strip()
+        ):
+            raise ValueError("meta_output must be None or a non-empty string")
         if not _is_valid_int(self.max_seq_length) or self.max_seq_length < 64:
             raise ValueError(
                 f"max_seq_length must be an integer >= 64, got {self.max_seq_length!r}"
@@ -106,6 +118,11 @@ class TrainMetadata:
     code_version: str | None = None
     hardware: dict[str, Any] | None = None
     merged_checkpoint_dir: str | None = None
+    lora_alpha: int | None = None
+    train_loss: float | None = None
+    train_loss_history: tuple[dict[str, float], ...] = ()
+    val_loss: float | None = None
+    val_loss_history: tuple[dict[str, float], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -122,11 +139,16 @@ class TrainMetadata:
             "epochs": self.epochs,
             "learning_rate": self.learning_rate,
             "lora_r": self.lora_r,
+            "lora_alpha": self.lora_alpha if self.lora_alpha is not None else self.lora_r,
             "max_seq_length": self.max_seq_length,
             "replay_ratio": self.replay_ratio,
             "previous_checkpoint": self.previous_checkpoint,
             "seed": self.seed,
             "training_time_sec": round(self.training_time_sec, 4),
+            "train_loss": round(self.train_loss, 6) if self.train_loss is not None else None,
+            "train_loss_history": list(self.train_loss_history),
+            "val_loss": round(self.val_loss, 6) if self.val_loss is not None else None,
+            "val_loss_history": list(self.val_loss_history),
             "created_at": self.created_at,
             "artifact_files": list(self.artifact_files),
         }

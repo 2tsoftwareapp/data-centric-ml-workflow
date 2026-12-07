@@ -131,8 +131,17 @@ Before promoting a checkpoint, sort frozen rows by ID within each tone and selec
 - Manual release check (not enforced in `EvalConfig`): `examples/vn-groupchat-mvp/eval/v1.0.0-eval.json` evaluates on the 91-turn MVP test split in `v1.0.0`; before a production release, manually confirm the frozen test set has at least 200 turns per `examples/vn-groupchat-mvp/README.md`.
 
 ## Output
-- Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`)
+- Model checkpoint directory (`model.json` or LoRA adapter + `checkpoint_meta.json`, plus optional `trainer_log.jsonl` for Unsloth runs)
 - Evaluation report JSON (`test_sha256`, `frozen_test_verified`, `frozen_test_source`, `metrics`, optional `bridge`, and `promotion` decision)
+
+## Persisting training artifacts (KEEP and DISCARD)
+
+Every GPU (`--backend unsloth`) run must persist its training metadata (`lora_r`, `lora_alpha`, `replay_ratio`, `replay_samples`, `train_samples`, `seed`, `code_version`, `training_time_sec`, `train_loss`, `train_loss_history`, `val_loss`, `val_loss_history`, and `hardware` including `peak_vram_gb`) so runs remain comparable even when discarded:
+
+- Pass `--meta-output examples/<project>/eval/<run>-train-meta.json` to `python3 -m scripts.trainer` to write the compact metadata JSON directly into `eval/` alongside `checkpoint_meta.json`.
+- **On `KEEP`**: run `dvc add` + `dvc push` on the checkpoint (and merged checkpoint if exported), and commit both the `.dvc` pointer and `eval/<run>-train-meta.json`.
+- **On `DISCARD`**: do **not** push model weights to DVC; still commit the compact `eval/<run>-train-meta.json` and `eval/<run>-eval.json` and record the decision in `CHANGELOG.md`.
+- Raw `trainer_log.jsonl` files are gitignored by default; track them with DVC if full step-level logs are needed.
 
 ## Continue-training the curated v1.2.0 batch
 

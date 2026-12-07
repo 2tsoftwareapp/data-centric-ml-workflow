@@ -1202,3 +1202,94 @@ def test_inference_seed_is_shared() -> None:
     assert deploy_seed is common_seed
     assert eval_seed is common_seed
     assert common_seed == 42
+
+
+def test_trainer_metadata_includes_lora_alpha_loss_history_and_meta_output(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from scripts.trainer.backends import _extract_trainer_metrics
+    from scripts.trainer.cli import build_parser as build_train_parser
+
+    # Verify CLI accepts --lora-alpha and --meta-output.
+    parsed = build_train_parser().parse_args([
+        "--data-dir", str(tmp_path / "data"),
+        "--output-dir", str(tmp_path / "ckpt"),
+        "--lora-r", "16",
+        "--lora-alpha", "32",
+        "--meta-output", str(tmp_path / "eval/run-train-meta.json"),
+    ])
+    assert parsed.lora_alpha == 32
+    assert parsed.meta_output == str(tmp_path / "eval/run-train-meta.json")
+
+    # Verify TrainConfig validation and effective_lora_alpha default.
+    default_cfg = TrainConfig(data_dir=str(tmp_path), output_dir=str(tmp_path / "out"), lora_r=16)
+    assert default_cfg.effective_lora_alpha == 16
+    custom_cfg = TrainConfig(
+        data_dir=str(tmp_path), output_dir=str(tmp_path / "out"), lora_r=16, lora_alpha=32
+    )
+    assert custom_cfg.effective_lora_alpha == 32
+    with pytest.raises(ValueError, match="lora_alpha"):
+        TrainConfig(data_dir=str(tmp_path), output_dir=str(tmp_path / "out"), lora_alpha=0)
+
+    # Verify _extract_trainer_metrics parses HF/TRL log_history accurately.
+    train_res = SimpleNamespace(training_loss=0.6589123)
+    log_hist = [
+        {"loss": 1.21, "epoch": 1.0, "step": 6},
+        {"eval_loss": 1.15, "epoch": 1.0, "step": 6},
+        {"loss": 0.84, "epoch": 2.0, "step": 12},
+        {"eval_loss": 0.92, "epoch": 2.0, "step": 12},
+        {"train_runtime": 30.98, "train_loss": 0.6589},
+    ]
+    extracted = _extract_trainer_metrics(train_res, log_hist)
+    assert extracted["train_loss"] == pytest.approx(0.6589123)
+    assert len(extracted["train_loss_history"]) == 2
+    assert extracted["val_loss"] == pytest.approx(0.92)
+    assert len(extracted["val_loss_history"]) == 2
+
+    # End-to-end baseline train_model with meta_output writes required keys cleanly.
+    data_dir = tmp_path / "v_demo"
+    data_dir.mkdir()
+    sample = {
+        "id": "s-1",
+        "context": "Lan: Tối nay đi ăn bún chả không?",
+        "question": "Mọi người đi lúc mấy giờ?",
+        "reply": "Tầm 19h đi luôn nha mọi người.",
+        "tone": "informal",
+    }
+    (data_dir / "train.jsonl").write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
+    (data_dir / "val.jsonl").write_text("", encoding="utf-8")
+    (data_dir / "test.jsonl").write_text("", encoding="utf-8")
+
+    out_dir = tmp_path / "ckpt"
+    meta_out = tmp_path / "eval/discard-train-meta.json"
+    meta = train_model(
+        TrainConfig(
+            data_dir=str(data_dir),
+            output_dir=str(out_dir),
+            backend="baseline",
+            lora_r=16,
+            lora_alpha=32,
+            meta_output=str(meta_out),
+        )
+    )
+    assert meta_out.is_file()
+    saved = json.loads(meta_out.read_text(encoding="utf-8"))
+    ckpt_saved = json.loads((out_dir / "checkpoint_meta.json").read_text(encoding="utf-8"))
+    assert saved == ckpt_saved
+    for key in (
+        "lora_r",
+        "lora_alpha",
+        "replay_ratio",
+        "replay_samples",
+        "train_samples",
+        "seed",
+        "code_version",
+        "training_time_sec",
+        "train_loss",
+        "train_loss_history",
+        "val_loss",
+        "val_loss_history",
+        "hardware",
+    ):
+        assert key in saved, f"Missing key {key!r}"
+    assert saved["lora_alpha"] == 32
+    assert meta.to_dict()["lora_alpha"] == 32

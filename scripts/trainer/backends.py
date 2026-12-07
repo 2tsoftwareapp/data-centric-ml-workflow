@@ -482,13 +482,57 @@ def _collect_hardware_info(*, include_gpu: bool = False) -> dict[str, Any]:
     return info
 
 
+def _extract_trainer_metrics(
+    train_result: Any,
+    log_history: Sequence[dict[str, Any]],
+) -> dict[str, Any]:
+    """Extract final and per-step/epoch train and validation loss from HF/TRL trainer state."""
+    train_loss_history: list[dict[str, float]] = []
+    val_loss_history: list[dict[str, float]] = []
+
+    for entry in log_history:
+        if not isinstance(entry, dict):
+            continue
+        if "loss" in entry and isinstance(entry["loss"], (int, float)):
+            row: dict[str, float] = {"loss": round(float(entry["loss"]), 6)}
+            if isinstance(entry.get("epoch"), (int, float)):
+                row["epoch"] = round(float(entry["epoch"]), 4)
+            if isinstance(entry.get("step"), (int, float)):
+                row["step"] = float(entry["step"])
+            train_loss_history.append(row)
+        if "eval_loss" in entry and isinstance(entry["eval_loss"], (int, float)):
+            row = {"eval_loss": round(float(entry["eval_loss"]), 6)}
+            if isinstance(entry.get("epoch"), (int, float)):
+                row["epoch"] = round(float(entry["epoch"]), 4)
+            if isinstance(entry.get("step"), (int, float)):
+                row["step"] = float(entry["step"])
+            val_loss_history.append(row)
+
+    train_loss: float | None = None
+    raw_train_loss = getattr(train_result, "training_loss", None)
+    if isinstance(raw_train_loss, (int, float)):
+        train_loss = float(raw_train_loss)
+    elif train_loss_history:
+        train_loss = float(train_loss_history[-1]["loss"])
+
+    val_loss: float | None = (
+        float(val_loss_history[-1]["eval_loss"]) if val_loss_history else None
+    )
+    return {
+        "train_loss": train_loss,
+        "train_loss_history": tuple(train_loss_history),
+        "val_loss": val_loss,
+        "val_loss_history": tuple(val_loss_history),
+    }
+
+
 def _train_unsloth(
     config: TrainConfig,
     train_records: list[dict[str, Any]],
     val_records: list[dict[str, Any]],
     replay_records: list[dict[str, Any]],
     excluded_records: Sequence[dict[str, Any]] | None = None,
-) -> tuple[int, list[str], Any, Any]:
+) -> tuple[int, list[str], Any, Any, dict[str, Any]]:
     has_existing_adapter = False
     if config.previous_checkpoint is not None:
         prev_dir = Path(config.previous_checkpoint)
@@ -544,7 +588,7 @@ def _train_unsloth(
                 "up_proj",
                 "down_proj",
             ],
-            lora_alpha=config.lora_r,
+            lora_alpha=config.effective_lora_alpha,
             lora_dropout=0.0,
             bias="none",
             random_state=config.seed,
@@ -590,10 +634,18 @@ def _train_unsloth(
     if val_ds is not None:
         trainer_kwargs["eval_dataset"] = val_ds
     trainer = SFTTrainer(**trainer_kwargs)
-    trainer.train()
+    train_result = trainer.train()
+    log_history = list(getattr(getattr(trainer, "state", None), "log_history", []) or [])
+    train_metrics = _extract_trainer_metrics(train_result, log_history)
 
     model.save_pretrained(str(out_path))
     tokenizer.save_pretrained(str(out_path))
+
+    if log_history:
+        log_path = out_path / "trainer_log.jsonl"
+        with log_path.open("w", encoding="utf-8") as handle:
+            for entry in log_history:
+                handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
     # Persist a compact replay buffer for future continue-training runs.
     replay_path = out_path / "replay_buffer.jsonl"
@@ -602,7 +654,7 @@ def _train_unsloth(
             handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     artifacts = sorted(p.name for p in out_path.iterdir() if p.is_file())
-    return len(selected_replay), artifacts, model, tokenizer
+    return len(selected_replay), artifacts, model, tokenizer, train_metrics
 
 
 def train_model(config: TrainConfig) -> TrainMetadata:
@@ -630,6 +682,12 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     unsloth_pair: tuple[Any, Any] | None = None
+    train_metrics: dict[str, Any] = {
+        "train_loss": None,
+        "train_loss_history": (),
+        "val_loss": None,
+        "val_loss_history": (),
+    }
     if config.backend == "baseline":
         model = BaselineModel().fit(
             train_records=train_records,
@@ -642,7 +700,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         replay_used = model.replay_count
         artifacts = ["model.json", "checkpoint_meta.json"]
     elif config.backend == "unsloth":
-        replay_used, unsloth_artifacts, u_model, u_tokenizer = _train_unsloth(
+        replay_used, unsloth_artifacts, u_model, u_tokenizer, train_metrics = _train_unsloth(
             config=config,
             train_records=train_records,
             val_records=val_records,
@@ -671,6 +729,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             epochs=config.epochs,
             learning_rate=config.learning_rate,
             lora_r=config.lora_r,
+            lora_alpha=config.effective_lora_alpha,
             max_seq_length=config.max_seq_length,
             replay_ratio=config.replay_ratio,
             previous_checkpoint=config.previous_checkpoint,
@@ -681,15 +740,29 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             code_version=code_version,
             hardware=_collect_hardware_info(include_gpu=(config.backend == "unsloth")),
             merged_checkpoint_dir=merged_dir,
+            train_loss=train_metrics["train_loss"],
+            train_loss_history=train_metrics["train_loss_history"],
+            val_loss=train_metrics["val_loss"],
+            val_loss_history=train_metrics["val_loss_history"],
         )
+
+    def _write_meta(meta: TrainMetadata) -> None:
+        payload = meta.to_dict()
+        with meta_path.open("w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        if config.meta_output is not None:
+            extra_path = Path(config.meta_output)
+            extra_path.parent.mkdir(parents=True, exist_ok=True)
+            with extra_path.open("w", encoding="utf-8") as handle:
+                json.dump(payload, handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
 
     # Write checkpoint_meta.json before optional merged-16bit export so an OOM/disk
     # error during merge never leaves the saved LoRA adapter without metadata.
     meta_path = out_dir / "checkpoint_meta.json"
     metadata = _build_meta(merged_dir=None)
-    with meta_path.open("w", encoding="utf-8") as handle:
-        json.dump(metadata.to_dict(), handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    _write_meta(metadata)
 
     if config.save_merged_dir is not None and unsloth_pair is not None:
         u_model, u_tokenizer = unsloth_pair
@@ -701,8 +774,6 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             save_method="merged_16bit",
         )
         metadata = _build_meta(merged_dir=config.save_merged_dir)
-        with meta_path.open("w", encoding="utf-8") as handle:
-            json.dump(metadata.to_dict(), handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
+        _write_meta(metadata)
 
     return metadata

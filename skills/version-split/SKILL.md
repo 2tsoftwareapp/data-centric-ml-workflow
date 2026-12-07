@@ -63,6 +63,7 @@ python3 -m scripts.versioner \
 - Datasets are immutable once versioned (`scripts/versioner` refuses to overwrite an existing `manifest.json` or duplicate changelog header).
 - Test set must stay frozen across `MINOR` and `PATCH` versions for fair model comparison.
 - Zero leakage is enforced: `id` and normalized `reply` values must be disjoint across `train`, `val`, and `test`.
+- For GPU runs, `KEEP` checkpoints are tracked via `dvc add` / `dvc push`; `DISCARD` runs must not push weights to DVC, but still commit compact training metadata (`eval/<run>-train-meta.json`) so `dvc.lock` stays clean and runs stay auditable.
 
 ## Output
 - Versioned split directory (`train.jsonl`, `val.jsonl`, `test.jsonl`, `manifest.json` with SHA-256 checksums)

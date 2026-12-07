@@ -10,3 +10,4 @@ __pycache__/
 .venv/
 infra/fptcloud/.env
 infra/fptcloud/out/
+trainer_log.jsonl
