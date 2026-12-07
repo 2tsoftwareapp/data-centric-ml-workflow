@@ -37,23 +37,34 @@ Scripts and configuration for using **FPT Cloud Prepaid** services with this rep
 
 ---
 
-## 2. Tracking the Merged GPU Checkpoint in DVC (GPU Host Handoff)
+## 2. Tracking the GPU Checkpoints in DVC (GPU Host Handoff)
 
-`dvc.yaml` tracks the baseline checkpoint (`models/v1.1.0-baseline`), not an exported merged Hugging Face checkpoint (`models/<version>-merged`). Before running `deploy_and_benchmark.sh --pull` on the CPU VM, track and push your merged checkpoint and its `KEEP` evaluation report from the GPU training host:
+`dvc.yaml` tracks the CPU baseline checkpoint (`models/v1.1.0-baseline`). The GPU run (`--backend unsloth`, see `skills/train-eval/SKILL.md`) produces two directories that are tracked as standalone `dvc add` outputs instead:
+
+- `models/v1.1.0-unsloth`: the LoRA adapter plus `checkpoint_meta.json` (backend, hyper-params, GPU, `merged_checkpoint_dir`)
+- `models/v1.1.0-unsloth-merged`: the merged 16-bit Hugging Face checkpoint written by `--save-merged-dir`, which is what `convert_and_quantize.sh` converts to GGUF
+
+The promotion decision comes from evaluating the adapter on the frozen test set (`eval/v1.1.0-unsloth-eval.json`; do NOT overwrite `eval/v1.1.0-eval.json`, which is the DVC `evaluate` stage output for the baseline). The merged checkpoint is linked to that report through the adapter's `checkpoint_meta.json` (`merged_checkpoint_dir`).
 
 ```bash
-# On the GPU host after `python3 -m scripts.trainer --backend unsloth ...` and evaluating the merged checkpoint
-# into a dedicated report (do NOT overwrite `eval/v1.1.0-eval.json`, which is a DVC `evaluate` stage output):
-python3 -m scripts.evaluator \
-  --checkpoint examples/vn-groupchat-mvp/models/v1.1.0-merged \
-  --test examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl \
-  --output examples/vn-groupchat-mvp/eval/v1.1.0-merged-eval.json
-
-dvc add examples/vn-groupchat-mvp/models/v1.1.0-merged
-git add examples/vn-groupchat-mvp/models/v1.1.0-merged.dvc examples/vn-groupchat-mvp/eval/v1.1.0-merged-eval.json
-git commit -m "chore(models): track v1.1.0-merged checkpoint and eval report"
+# On the GPU host after training with --save-merged-dir and evaluating the adapter:
+dvc add examples/vn-groupchat-mvp/models/v1.1.0-unsloth examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged
+git add examples/vn-groupchat-mvp/models/v1.1.0-unsloth.dvc \
+  examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged.dvc \
+  examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-eval.json
+git commit -m "chore(models): track v1.1.0-unsloth adapter, merged checkpoint and eval report"
 dvc push
 git push
+```
+
+`scripts/check_dvc_lock.py` (CI) treats outputs of these standalone `.dvc` files like `cache: true` stage outputs: `not in cache` on a fresh clone is expected, any other change still fails.
+
+**Path-style addressing:** FPT Object Storage needs path-style S3 requests, and DVC 3.67 rejects `addressing_style` in `.dvc/config.local`. Set it in the AWS config file that DVC's S3 client reads. A repo-specific file keeps other tools on the machine unaffected:
+
+```bash
+mkdir -p ~/.aws
+printf '[default]\ns3 =\n    addressing_style = path\n' > ~/.aws/fpt-dvc.config
+export AWS_CONFIG_FILE=~/.aws/fpt-dvc.config   # or add the same block to ~/.aws/config
 ```
 
 ---

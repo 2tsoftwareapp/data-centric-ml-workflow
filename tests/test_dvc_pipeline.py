@@ -370,3 +370,41 @@ def test_check_dvc_lock_ignores_unpulled_cached_outputs_but_flags_stale_lock() -
         "generate: changed outs examples/vn-groupchat-mvp/raw/collection_report.json (deleted)"
     ]
     assert find_stale({}, cached) == []
+
+
+def test_check_dvc_lock_ignores_unpulled_standalone_dvc_outputs(tmp_path: Path) -> None:
+    from scripts.check_dvc_lock import find_stale, standalone_output_paths
+
+    models = tmp_path / "examples" / "demo" / "models"
+    models.mkdir(parents=True)
+    (models / "v9-unsloth.dvc").write_text(
+        "outs:\n- md5: abc.dir\n  path: v9-unsloth\n", encoding="utf-8"
+    )
+    (models / "v9-uncached.dvc").write_text(
+        "outs:\n- md5: def\n  path: notes.txt\n  cache: false\n", encoding="utf-8"
+    )
+    (tmp_path / ".dvc").mkdir()
+    (tmp_path / ".dvc" / "ignored.dvc").write_text("outs:\n- path: x\n", encoding="utf-8")
+
+    cached = standalone_output_paths(tmp_path)
+    assert cached == {"examples/demo/models/v9-unsloth"}
+
+    # Real `dvc status --json` shape (DVC 3.67) for a `dvc add`-ed dir on a fresh clone.
+    dvc_file = "examples/demo/models/v9-unsloth.dvc"
+    fresh_clone = {dvc_file: [{"changed outs": {"examples/demo/models/v9-unsloth": "not in cache"}}]}
+    assert find_stale(fresh_clone, cached) == []
+
+    modified = {dvc_file: [{"changed outs": {"examples/demo/models/v9-unsloth": "modified"}}]}
+    assert find_stale(modified, cached) == [
+        f"{dvc_file}: changed outs examples/demo/models/v9-unsloth (modified)"
+    ]
+
+
+def test_check_dvc_lock_covers_repo_standalone_dvc_files() -> None:
+    from scripts.check_dvc_lock import standalone_output_paths
+
+    tracked = {
+        p.relative_to(_REPO_ROOT).with_suffix("").as_posix()
+        for p in _REPO_ROOT.glob("examples/*/models/*.dvc")
+    }
+    assert tracked <= standalone_output_paths(_REPO_ROOT)

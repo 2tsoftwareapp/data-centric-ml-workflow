@@ -1,8 +1,9 @@
 """Fail when `dvc.lock` is stale relative to code, params, or Git-tracked data.
 
 Reads `dvc status --json` from stdin. Outputs declared `cache: true` in
-`dvc.yaml` (model checkpoints) are exempt from `deleted` / `not in cache`
-because they are intentionally absent from a clone until `dvc pull` is run.
+`dvc.yaml` and outputs of standalone `*.dvc` files created by `dvc add`
+(model checkpoints) are exempt from `deleted` / `not in cache` because they are
+intentionally absent from a clone until `dvc pull` is run.
 Every other difference, including a missing Git-tracked (`cache: false`) file,
 means the lock file is stale.
 """
@@ -42,6 +43,22 @@ def cached_output_paths(dvc_doc: dict[str, Any], params: dict[str, Any]) -> set[
     return cached
 
 
+def standalone_output_paths(repo_root: Path) -> set[str]:
+    """Collect cached outputs of standalone `*.dvc` files (from `dvc add`)."""
+    import yaml
+
+    cached: set[str] = set()
+    for dvc_file in sorted(repo_root.rglob("*.dvc")):
+        rel = dvc_file.relative_to(repo_root)
+        if rel.parts[0] in {".dvc", ".git"} or not dvc_file.is_file():
+            continue
+        doc = yaml.safe_load(dvc_file.read_text(encoding="utf-8")) or {}
+        for out in doc.get("outs", []):
+            if isinstance(out, dict) and out.get("cache", True) and out.get("path"):
+                cached.add((rel.parent / out["path"]).as_posix())
+    return cached
+
+
 def find_stale(status: dict[str, Any], cached_paths: set[str]) -> list[str]:
     stale: list[str] = []
     for stage, entries in status.items():
@@ -73,7 +90,8 @@ def main() -> int:
         print(f"Error: expected `dvc status --json` on stdin ({exc})", file=sys.stderr)
         return 1
     dvc_doc = yaml.safe_load((_REPO_ROOT / "dvc.yaml").read_text(encoding="utf-8"))
-    stale = find_stale(status, cached_output_paths(dvc_doc, load_params()))
+    cached_paths = cached_output_paths(dvc_doc, load_params()) | standalone_output_paths(_REPO_ROOT)
+    stale = find_stale(status, cached_paths)
     if stale:
         print("dvc.lock is stale; run `dvc repro` and commit dvc.lock:", file=sys.stderr)
         for line in stale:

@@ -47,6 +47,6 @@ jobs:
           if [ -n "${DVC_REMOTE_REGION:-}" ]; then
             dvc remote modify --local localstore region "$DVC_REMOTE_REGION"
           fi
-          dvc pull
+          dvc pull --allow-missing dvc.yaml
       - name: Verify dvc.lock is not stale
         run: dvc status --json | python3 -m scripts.check_dvc_lock
