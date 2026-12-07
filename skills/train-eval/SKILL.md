@@ -103,7 +103,7 @@ If any gate fails, the decision is `DISCARD` with concrete failure reasons, and 
 
 The automated bridge gate uses the larger `0.6 × quality_score + 0.4 × token_F1` per turn. Absolute differences at or below 0.01 are ties. Candidate win-rate is `(wins + 0.5 × ties) / turns`. The heuristic threshold stays at 55%. Judge agreement is audit evidence and does not change the automated decision.
 
-For a full audit, use a separate instruction model installed on the Ollama server as `--judge <ollama-model>` in the bridge command. Keep the frozen test, the incumbent checkpoint and the inference seed fixed. Use `--pairwise-details` to export both replies and heuristic outcomes when you do not have a judge. These options add the test prompts and model replies to the report.
+For a full audit, use a separate instruction model installed on the Ollama server as `--judge <ollama-model>` in the bridge command. Keep the frozen test, the incumbent checkpoint and the inference seed fixed. Use `--pairwise-details` to export both replies and heuristic outcomes when you do not have a judge. These options add the test prompts and model replies to the report. Keep the detailed report outside Git. Commit aggregate counts and selected examples cleared for release.
 
 For example, after restoring the benchmark artifacts and importing the GGUF into Ollama:
 
@@ -117,7 +117,7 @@ python3 -m scripts.evaluator \
   --judge "$JUDGE_MODEL" --output /tmp/v1.1.0-judge-audit.json
 ```
 
-The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` and counts the turn as a disagreement. Read the overall agreement and the outcome counts grouped by heuristic outcome. Join `judge.turns` to `pairwise_details` on `index`. Inspect the heuristic baseline wins and the IDs in the existing [24-turn quality sample](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md) separately. A rerun can change the loss cohort, so use the observed IDs and counts.
+The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` and counts the turn as a disagreement. Invalid verdicts also count as disagreements. A server error stops judging and records `not_judged` for the remaining turns. The CLI still writes the heuristic report and exits nonzero for the incomplete audit. Read the overall agreement and the outcome counts grouped by heuristic outcome. Join `judge.turns` to `pairwise_details` on `index`. Inspect the heuristic baseline wins and the IDs in the existing [24-turn quality sample](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md) separately. A rerun can change the loss cohort, so use the observed IDs and counts.
 
 The `off_topic_rate` guardrail detects low lexical overlap. It can pass a reply that repeats on-topic terms while inventing an address or claiming to have placed an order. Check those errors against the prompt with the judge and human review. Keep the lexical floor for comparison with previous reports.
 

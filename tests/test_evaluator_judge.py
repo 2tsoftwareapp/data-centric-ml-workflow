@@ -5,11 +5,21 @@ import json
 import pytest
 
 from scripts.evaluator import EvalConfig, evaluate_checkpoint
+from scripts.evaluator.cli import build_parser
+from scripts.evaluator.judge import judge_pairs
 from scripts.scorer.engine import score_samples
 from scripts.scorer.models import DEFAULT_DIMENSION_FLOORS, Sample
 
 
-def test_pairwise_audit_uses_the_same_replies_in_both_orders(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("verdicts", "expected", "match_rate"), [
+    (("A", "A"), "order_sensitive", 0.0),
+    (("**A**", "Answer: B."), "candidate", 1.0),
+    (("TIE", "TIE"), "tie", 0.0),
+    (("I pick A", "B"), "invalid", 0.0),
+])
+def test_pairwise_audit_uses_the_same_replies_in_both_orders(
+    tmp_path, monkeypatch, verdicts, expected, match_rate
+):
     test_path = tmp_path / "test.jsonl"
     record = {
         "id": "test-1",
@@ -21,6 +31,7 @@ def test_pairwise_audit_uses_the_same_replies_in_both_orders(tmp_path, monkeypat
     test_path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
     candidate, baseline = record["reply"], "Mình đặt phòng B rồi."
     calls = []
+    outputs = iter(verdicts)
 
     class Predictor:
         def __init__(self, reply):
@@ -42,9 +53,9 @@ def test_pairwise_audit_uses_the_same_replies_in_both_orders(tmp_path, monkeypat
         prompt = json.loads(messages[1]["content"])
         assert prompt["tone"] == "formal"
         calls.append((prompt["A"], prompt["B"]))
-        return "A"  # A position-biased judge disagrees when the replies swap.
+        return next(outputs)
 
-    monkeypatch.setattr("scripts.evaluator.judge._run_ollama", fake_ollama)
+    monkeypatch.setattr("scripts.evaluator.judge.run_ollama_chat", fake_ollama)
     report = evaluate_checkpoint(EvalConfig(
         checkpoint_dir=str(tmp_path / "candidate"),
         baseline_checkpoint_dir=str(tmp_path / "baseline"),
@@ -59,17 +70,63 @@ def test_pairwise_audit_uses_the_same_replies_in_both_orders(tmp_path, monkeypat
     assert report["pairwise_details"][0]["id"] == "test-1"
     assert report["pairwise_details"][0]["candidate_reply"] == candidate
     assert report["pairwise_details"][0]["baseline_reply"] == baseline
-    assert report["judge"]["agreement_rate"] == 0.0
-    assert report["judge"]["agreement_by_heuristic"]["candidate"]["order_sensitive"] == 1
+    assert report["judge"]["agreement_rate"] == match_rate
+    assert report["judge"]["agreement_by_heuristic"]["candidate"][expected] == 1
 
-    monkeypatch.setattr("scripts.evaluator.judge._run_ollama", lambda *args, **kwargs: "I pick A")
-    with pytest.raises(RuntimeError, match="invalid verdict for turn 1"):
-        evaluate_checkpoint(EvalConfig(
-            checkpoint_dir=str(tmp_path / "candidate"),
-            baseline_checkpoint_dir=str(tmp_path / "baseline"),
-            test_path=str(test_path),
-            judge="judge:latest",
-        ))
+    details = evaluate_checkpoint(EvalConfig(
+        checkpoint_dir=str(tmp_path / "candidate"),
+        baseline_checkpoint_dir=str(tmp_path / "baseline"),
+        test_path=str(test_path),
+        pairwise_details=True,
+    )).to_dict()
+    assert details["pairwise_details"] == report["pairwise_details"]
+    assert "judge" not in details
+
+
+def test_judge_skips_identical_replies_and_reports_transport_errors(monkeypatch):
+    turn = {
+        "index": 1,
+        "id": "turn-1",
+        "context": "Còn chờ xác nhận.",
+        "question": "Xong chưa?",
+        "tone": "informal",
+        "candidate_reply": "Chưa thấy xác nhận.",
+        "baseline_reply": "Chưa thấy xác nhận.",
+        "heuristic": "tie",
+    }
+    monkeypatch.setattr(
+        "scripts.evaluator.judge.ollama_model_metadata",
+        lambda model, timeout_sec: {"ollama_manifest_digest": "judge-digest"},
+    )
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("server unavailable")
+
+    monkeypatch.setattr("scripts.evaluator.judge.run_ollama_chat", unavailable)
+    assert judge_pairs([turn], "judge", 42)["agreement_rate"] == 1.0
+    different = {**turn, "index": 2, "baseline_reply": "Xong rồi."}
+    report = judge_pairs([turn, different], "judge", 42)
+    assert report["error"] == "Judge stopped at turn 2: server unavailable"
+    assert report["agreement_by_heuristic"]["tie"]["not_judged"] == 1
+    same_model = judge_pairs([turn], "judge", 42, candidate_manifest_digest="judge-digest")
+    assert "same Ollama model manifest" in same_model["error"]
+
+
+def test_pairwise_flags_and_config_validation():
+    cli = build_parser().parse_args([
+        "--checkpoint", "candidate", "--test", "frozen.jsonl", "--output", "eval.json",
+        "--baseline-checkpoint", "baseline", "--pairwise-details", "--judge", "judge:latest",
+    ])
+    assert cli.pairwise_details is True
+    assert cli.judge == "judge:latest"
+    with pytest.raises(ValueError, match="require a baseline checkpoint"):
+        EvalConfig(checkpoint_dir="candidate", test_path="frozen.jsonl", judge="judge")
+    with pytest.raises(ValueError, match="separate Ollama models"):
+        EvalConfig(
+            checkpoint_dir="candidate", test_path="frozen.jsonl",
+            baseline_checkpoint_dir="baseline", infer_backend="ollama",
+            model_name="same", judge="same:latest",
+        )
 
 
 @pytest.mark.parametrize("reply", [
@@ -77,6 +134,7 @@ def test_pairwise_audit_uses_the_same_replies_in_both_orders(tmp_path, monkeypat
     "Mình đã đặt soda chanh muối cho buổi tân gia rồi.",
 ])
 def test_overlap_guardrail_does_not_measure_grounding(reply):
+    # A lexical relevance score and a grounding judgment measure different properties.
     sample = Sample(
         raw={},
         context="Cả nhóm sắp ghé tiệm lấy bánh kem mang qua nhà mới.",

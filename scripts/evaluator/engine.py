@@ -722,6 +722,13 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         bridge=bridge,
         frozen_test_verified=frozen_test_verified,
     )
+    judge = None
+    if config.judge is not None:
+        candidate_digest = ollama_metadata.get("ollama_manifest_digest")
+        judge = judge_pairs(
+            turns, config.judge, config.seed,
+            candidate_manifest_digest=candidate_digest if isinstance(candidate_digest, str) else None,
+        )
     return EvalReport(
         checkpoint_dir=config.checkpoint_dir,
         test_path=config.test_path,
@@ -736,5 +743,5 @@ def evaluate_checkpoint(config: EvalConfig) -> EvalReport:
         seed=config.seed if config.infer_backend != "checkpoint" else None,
         ollama_metadata=ollama_metadata,
         pairwise_details=turns if config.pairwise_details or config.judge is not None else None,
-        judge=judge_pairs(turns, config.judge, config.seed) if config.judge is not None else None,
+        judge=judge,
     )

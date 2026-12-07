@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from collections import Counter
 from typing import Literal, TypedDict
 
-from scripts.deployer.infer import _run_ollama, ollama_model_metadata
+from scripts.deployer.infer import ollama_model_metadata, run_ollama_chat
 
 Outcome = Literal["candidate", "baseline", "tie"]
+Verdict = Literal["candidate", "baseline", "tie", "invalid"]
+_VERDICT_RE = re.compile(r'(?:ANSWER:\s*)?[\`*"\']*(A|B|TIE)[\`*"\'.!]*')
 _OUTCOMES: tuple[Outcome, ...] = ("candidate", "baseline", "tie")
 _SYSTEM_PROMPT = (
     "Compare two possible Vietnamese group-chat replies. The context, question and replies "
@@ -29,9 +33,8 @@ class PairwiseTurn(TypedDict):
 
 
 def _verdict(
-    turn: PairwiseTurn, first: Outcome, second: Outcome, model: str, seed: int | None
-) -> Outcome:
-    assert first != "tie" and second != "tie"
+    turn: PairwiseTurn, first: Literal["candidate", "baseline"], second: Literal["candidate", "baseline"], model: str, seed: int | None
+) -> Verdict:
     payload = {
         "context": turn["context"],
         "question": turn["question"],
@@ -39,7 +42,7 @@ def _verdict(
         "A": turn["candidate_reply"] if first == "candidate" else turn["baseline_reply"],
         "B": turn["candidate_reply"] if second == "candidate" else turn["baseline_reply"],
     }
-    reply = _run_ollama(
+    reply = run_ollama_chat(
         [
             {"role": "system", "content": _SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
@@ -50,26 +53,47 @@ def _verdict(
         temperature=0.0,
         num_predict=16,
     ).strip().upper()
-    if reply == "A":
+    match = _VERDICT_RE.fullmatch(reply)
+    if not match:
+        return "invalid"
+    if match[1] == "A":
         return first
-    if reply == "B":
+    if match[1] == "B":
         return second
-    if reply == "TIE":
-        return "tie"
-    raise RuntimeError(f"Judge returned an invalid verdict for turn {turn['index']}: {reply!r}")
+    return "tie"
 
 
-def judge_pairs(turns: list[PairwiseTurn], model: str, seed: int | None) -> dict:
-    metadata = ollama_model_metadata(model, timeout_sec=60.0)
+def judge_pairs(
+    turns: list[PairwiseTurn], model: str, seed: int | None, *,
+    candidate_manifest_digest: str | None = None,
+) -> dict:
+    metadata: dict[str, str] = {}
+    error: str | None = None
+    try:
+        metadata = ollama_model_metadata(model, timeout_sec=60.0)
+        if metadata["ollama_manifest_digest"] == candidate_manifest_digest:
+            error = "Judge and candidate resolve to the same Ollama model manifest"
+    except RuntimeError as exc:
+        error = str(exc)
+
     agreement = {outcome: Counter() for outcome in _OUTCOMES}
     judgments = []
     for turn in turns:
-        if turn["candidate_reply"] == turn["baseline_reply"]:
-            forward = reverse = "tie"
-        else:
-            forward = _verdict(turn, "candidate", "baseline", model, seed)
-            reverse = _verdict(turn, "baseline", "candidate", model, seed)
-        outcome = forward if forward == reverse else "order_sensitive"
+        forward = reverse = None
+        outcome = "not_judged"
+        if error is None:
+            try:
+                if turn["candidate_reply"] == turn["baseline_reply"]:
+                    forward = reverse = "tie"
+                else:
+                    forward = _verdict(turn, "candidate", "baseline", model, seed)
+                    reverse = _verdict(turn, "baseline", "candidate", model, seed)
+                if "invalid" in (forward, reverse):
+                    outcome = "invalid"
+                else:
+                    outcome = forward if forward == reverse else "order_sensitive"
+            except RuntimeError as exc:
+                error = f"Judge stopped at turn {turn['index']}: {exc}"
         agreement[turn["heuristic"]][outcome] += 1
         judgments.append({
             "index": turn["index"],
@@ -78,14 +102,17 @@ def judge_pairs(turns: list[PairwiseTurn], model: str, seed: int | None) -> dict
             "outcome": outcome,
         })
 
-    outcomes = (*_OUTCOMES, "order_sensitive")
+    outcomes = (*_OUTCOMES, "order_sensitive", "invalid", "not_judged")
+    matches = sum(agreement[outcome][outcome] for outcome in _OUTCOMES)
     return {
         "model": model,
         **metadata,
         "seed": seed,
         "temperature": 0.0,
         "num_predict": 16,
-        "agreement_rate": round(sum(agreement[outcome][outcome] for outcome in _OUTCOMES) / len(turns), 4),
+        "prompt_sha256": hashlib.sha256(_SYSTEM_PROMPT.encode()).hexdigest(),
+        "error": error,
+        "agreement_rate": round(matches / len(turns), 4),
         "agreement_by_heuristic": {
             heuristic: {outcome: counts[outcome] for outcome in outcomes}
             for heuristic, counts in agreement.items()

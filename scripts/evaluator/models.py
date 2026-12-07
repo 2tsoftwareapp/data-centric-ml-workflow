@@ -83,8 +83,12 @@ class EvalConfig:
             not isinstance(self.dataset_version, str) or not self.dataset_version.strip()
         ):
             raise ValueError("dataset_version must be None or a non-empty string")
-        if self.judge is not None and not self.judge.strip():
-            raise ValueError("judge model must be non-empty")
+        if self.judge is not None:
+            if not isinstance(self.judge, str) or not self.judge.strip():
+                raise ValueError("judge model must be non-empty")
+            if self.infer_backend == "ollama" and self.model_name is not None:
+                if self.judge.removesuffix(":latest") == self.model_name.removesuffix(":latest"):
+                    raise ValueError("judge and candidate must use separate Ollama models")
         if (self.judge is not None or self.pairwise_details) and self.baseline_checkpoint_dir is None:
             raise ValueError("judge and pairwise details require a baseline checkpoint")
         if self.versions_root is not None and (

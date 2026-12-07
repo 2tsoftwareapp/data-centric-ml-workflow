@@ -177,6 +177,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    if report.judge is not None and report.judge["error"] is not None:
+        print(f"Judge audit incomplete: {report.judge['error']}", file=sys.stderr)
+        return 1
+
     if report.promotion.decision == "KEEP":
         return 0
     if args.no_fail_on_discard:

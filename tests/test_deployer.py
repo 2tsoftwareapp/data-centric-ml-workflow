@@ -740,6 +740,22 @@ def test_http_open_bypasses_proxy_for_loopback(monkeypatch, host, expected):
     assert _http_open(urllib.request.Request(f"http://{host}:11434"), timeout=1) == expected
 
 
+@pytest.mark.parametrize(("modelfile", "has_blob"), [
+    (None, False),
+    ("FROM qwen2.5:latest", False),
+    ("FROM /models/blobs/sha256-" + "a" * 64, True),
+    (r"FROM C:\models\blobs\sha256-" + "a" * 64, True),
+])
+def test_ollama_model_blob_sha256(monkeypatch, modelfile, has_blob):
+    from scripts.deployer.infer import ollama_model_blob_sha256
+
+    monkeypatch.setattr(
+        "scripts.deployer.infer._ollama_metadata_request",
+        lambda *args, **kwargs: {"modelfile": modelfile},
+    )
+    assert ollama_model_blob_sha256("example", 1) == ("a" * 64 if has_blob else None)
+
+
 def test_ollama_backend_sends_training_system_prompt_per_tone(monkeypatch: pytest.MonkeyPatch) -> None:
     from scripts.trainer.backends import TONE_INSTRUCTIONS, format_chat_sample
 
