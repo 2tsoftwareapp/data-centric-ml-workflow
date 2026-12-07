@@ -62,8 +62,13 @@ jobs:
           GGUF=examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf
           dvc pull "$GGUF.dvc"
           python3 -m scripts.check_gguf_checksum "$GGUF.dvc"
-      - name: Report skipped GGUF download when the DVC remote is unset
-        if: ${{ env.DVC_REMOTE_URL == '' }}
-        run: echo "::notice::Skipped GGUF download and checksum because DVC_REMOTE_URL is unset."
+      - name: Report skipped GGUF download
+        if: ${{ env.DVC_REMOTE_URL == '' || github.ref != 'refs/heads/main' }}
+        run: |
+          if [ -z "$DVC_REMOTE_URL" ]; then
+            echo "::notice::Skipped GGUF download and checksum because DVC_REMOTE_URL is unset."
+          else
+            echo "::notice::The authenticated GGUF download only runs on main."
+          fi
       - name: Verify dvc.lock is not stale
         run: dvc status --json | python3 -m scripts.check_dvc_lock

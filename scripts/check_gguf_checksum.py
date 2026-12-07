@@ -18,10 +18,11 @@ def main() -> int:
         (output,) = yaml.safe_load(pointer.read_text(encoding="utf-8"))["outs"]
         gguf = pointer.parent / output["path"]
         expected_md5 = output["md5"]
+        digest = hashlib.md5(usedforsecurity=False)
         with gguf.open("rb") as stream:
-            actual_md5 = hashlib.file_digest(
-                stream, lambda: hashlib.md5(usedforsecurity=False)
-            ).hexdigest()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual_md5 = digest.hexdigest()
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError) as exc:
         parser.exit(1, f"Could not verify {pointer}: {exc}\n")
 
