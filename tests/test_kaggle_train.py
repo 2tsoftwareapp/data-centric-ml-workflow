@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+import ast
+import json
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+from scripts.kaggle_train import (
+    build_evaluator_command,
+    build_parser,
+    build_trainer_command,
+    main,
+    package_kernel,
+    push_and_collect,
+    resolve_config,
+    run_loop,
+    wrap_train_meta,
+)
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_resolve_config_reads_params_yaml_and_applies_overrides() -> None:
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "run",
+            "--run-id",
+            "v1.2.0-smoke",
+            "--params-section",
+            "train_gpu_v120",
+            "--epochs",
+            "1",
+            "--learning-rate",
+            "5e-5",
+            "--eval-subset",
+            "20",
+        ]
+    )
+    cfg = resolve_config(args)
+    assert cfg.run_id == "v1.2.0-smoke"
+    assert cfg.epochs == 1
+    assert cfg.learning_rate == 5e-5
+    assert cfg.lora_r == 16
+    assert cfg.replay_ratio == 1.0
+    assert cfg.previous_checkpoint == "examples/vn-groupchat-mvp/models/v1.1.0-unsloth"
+    assert cfg.val_path == "examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl"
+    assert cfg.eval_subset == 20
+    assert cfg.dvc_targets == ["examples/vn-groupchat-mvp/models/v1.1.0-unsloth.dvc"]
+
+    trainer_cmd = build_trainer_command(cfg, python_exe="python3")
+    assert "--backend" in trainer_cmd and "unsloth" in trainer_cmd
+    assert "--epochs" in trainer_cmd and "1" in trainer_cmd
+    assert "--val" in trainer_cmd and "examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl" in trainer_cmd
+    assert "--previous-checkpoint" in trainer_cmd
+
+    eval_cmd_full = build_evaluator_command(cfg, python_exe="python3")
+    assert "--allow-unverified-test" not in eval_cmd_full
+    assert "--no-fail-on-discard" in eval_cmd_full
+    assert "--pairwise-details" in eval_cmd_full
+
+    eval_cmd_smoke = build_evaluator_command(cfg, test_path_override="/tmp/sub.jsonl", python_exe="python3")
+    assert "--allow-unverified-test" in eval_cmd_smoke
+
+
+def test_package_kernel_emits_valid_metadata_and_python_without_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KAGGLE_KEY", "super-secret-kaggle-token-12345")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "super-secret-fpt-s3-key-98765")
+
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "package",
+            "--run-id",
+            "v1.1.0-smoke",
+            "--kaggle-username",
+            "truongdq",
+            "--kernel-slug",
+            "dcmw-train-eval",
+            "--epochs",
+            "1",
+            "--eval-subset",
+            "15",
+            "--build-dir",
+            str(tmp_path / "pkg"),
+        ]
+    )
+    cfg = resolve_config(args)
+    out_dir = package_kernel(
+        cfg,
+        kaggle_username="truongdq",
+        kernel_slug="dcmw-train-eval",
+        build_dir=tmp_path / "pkg",
+        repo_sha="deadbeef1234567890",
+    )
+
+    meta = json.loads((out_dir / "kernel-metadata.json").read_text(encoding="utf-8"))
+    assert meta["id"] == "truongdq/dcmw-train-eval"
+    assert meta["code_file"] == "kernel_entry.py"
+    assert meta["enable_gpu"] is True
+    assert meta["enable_internet"] is True
+    assert meta["is_private"] is True
+
+    entry_src = (out_dir / "kernel_entry.py").read_text(encoding="utf-8")
+    ast.parse(entry_src)  # must be syntactically valid Python
+    assert "deadbeef1234567890" in entry_src
+    assert "super-secret-kaggle-token-12345" not in entry_src
+    assert "super-secret-fpt-s3-key-98765" not in entry_src
+
+
+def test_run_loop_dry_run_and_wrap_train_meta() -> None:
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "run",
+            "--run-id",
+            "v1.1.0-dry",
+            "--epochs",
+            "1",
+            "--eval-subset",
+            "5",
+            "--dry-run",
+            "--kernel-slug",
+            "truongdq/dcmw-train-eval",
+            "--kernel-version",
+            "3",
+        ]
+    )
+    cfg = resolve_config(args)
+    plan = run_loop(cfg, cwd=_REPO_ROOT)
+    assert plan["dry_run"] is True
+    assert "--epochs" in plan["trainer_cmd"]
+    assert "--allow-unverified-test" in plan["evaluator_cmd"]
+
+    wrapped = wrap_train_meta(
+        {"dataset_version": "1.1.0", "code_version": "abc1234", "epochs": 1},
+        cfg,
+        promotion_decision="DISCARD",
+    )
+    assert wrapped["checkpoint_meta"]["epochs"] == 1
+    assert wrapped["annotations"]["kernel_slug"] == "truongdq/dcmw-train-eval"
+    assert wrapped["annotations"]["kernel_version"] == "3"
+    assert wrapped["annotations"]["promotion_decision"] == "DISCARD"
+
+
+def test_push_and_collect_happy_path_and_queued_fallback(tmp_path: Path) -> None:
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "push",
+            "--run-id",
+            "v1.1.0-smoke",
+            "--kaggle-username",
+            "truongdq",
+            "--kernel-slug",
+            "dcmw-train-eval",
+            "--epochs",
+            "1",
+        ]
+    )
+    cfg = resolve_config(args)
+
+    # 1) Happy path: push -> running -> complete -> output
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **kwargs):  # type: ignore[no-untyped-def]
+        calls.append(cmd)
+        if cmd[1:3] == ["kernels", "push"]:
+            return SimpleNamespace(stdout="Kernel version 1 successfully pushed.", stderr="")
+        if cmd[1:3] == ["kernels", "status"]:
+            status_calls = sum(1 for c in calls if c[1:3] == ["kernels", "status"])
+            out = 'Kernel has status "running"' if status_calls == 1 else 'Kernel has status "complete"'
+            return SimpleNamespace(stdout=out, stderr="")
+        if cmd[1:3] == ["kernels", "output"]:
+            return SimpleNamespace(stdout="Downloaded outputs", stderr="")
+        raise AssertionError(f"Unexpected cmd: {cmd}")
+
+    with (
+        patch("scripts.kaggle_train.shutil.which", return_value="/usr/local/bin/kaggle"),
+        patch("scripts.kaggle_train.subprocess.run", side_effect=fake_run),
+        patch("scripts.kaggle_train.time.sleep", return_value=None),
+    ):
+        res = push_and_collect(
+            cfg,
+            kaggle_username="truongdq",
+            kernel_slug="dcmw-train-eval",
+            build_dir=tmp_path / "build1",
+            download_dir=tmp_path / "out1",
+            repo_sha="abc1234",
+            poll_interval_sec=0,
+        )
+    assert res["status"] == "complete"
+    assert any(c[1:3] == ["kernels", "output"] for c in calls)
+
+    # 2) QUEUED timeout triggers interactive fallback cleanly
+    def fake_queued_run(cmd: list[str], **kwargs):  # type: ignore[no-untyped-def]
+        if cmd[1:3] == ["kernels", "push"]:
+            return SimpleNamespace(stdout="Kernel pushed.", stderr="")
+        if cmd[1:3] == ["kernels", "status"]:
+            return SimpleNamespace(stdout='Kernel has status "queued"', stderr="")
+        raise AssertionError(f"Unexpected cmd: {cmd}")
+
+    monotonic_vals = iter([0.0, 0.0, 1.0, 10.0, 20.0])
+    with (
+        patch("scripts.kaggle_train.shutil.which", return_value="/usr/local/bin/kaggle"),
+        patch("scripts.kaggle_train.subprocess.run", side_effect=fake_queued_run),
+        patch("scripts.kaggle_train.time.sleep", return_value=None),
+        patch("scripts.kaggle_train.time.monotonic", side_effect=lambda: next(monotonic_vals, 999.0)),
+    ):
+        res_q = push_and_collect(
+            cfg,
+            kaggle_username="truongdq",
+            kernel_slug="dcmw-train-eval",
+            build_dir=tmp_path / "build2",
+            download_dir=tmp_path / "out2",
+            repo_sha="abc1234",
+            poll_interval_sec=0,
+            queue_timeout_sec=5,
+        )
+    assert res_q["status"] == "queued_timeout"
+    assert Path(res_q["entry_script"]).name == "kernel_entry.py"
+
+
+def test_cli_dry_run_exits_zero() -> None:
+    rc = main(
+        [
+            "run",
+            "--run-id",
+            "v1.1.0-cli-dry",
+            "--epochs",
+            "1",
+            "--dry-run",
+        ]
+    )
+    assert rc == 0
