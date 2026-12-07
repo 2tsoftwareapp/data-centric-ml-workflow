@@ -103,7 +103,7 @@ If any gate fails, the decision is `DISCARD` with concrete failure reasons, and 
 
 The automated bridge gate uses the larger `0.6 × quality_score + 0.4 × token_F1` per turn. Absolute differences at or below 0.01 are ties. Candidate win-rate is `(wins + 0.5 × ties) / turns`. The heuristic threshold stays at 55%. Judge agreement is audit evidence and does not change the automated decision.
 
-For a full audit, use a separate instruction model installed on the Ollama server as `--judge <ollama-model>` in the bridge command. Keep the frozen test, the incumbent checkpoint and the inference seed fixed. Use `--pairwise-details` to export both replies and heuristic outcomes when you do not have a judge. These options add the test prompts and model replies to the report. Keep the detailed report outside Git. Commit aggregate counts and selected examples cleared for release.
+For a full audit, use a separate instruction model installed on the Ollama server as `--judge <ollama-model>` in the bridge command. Keep the frozen test, the incumbent checkpoint and the inference seed fixed. Use `--pairwise-details` to export both replies and heuristic outcomes when you do not have a judge. These options add the test prompts and model replies to the report. Keep the detailed report outside Git (`*-pairwise*.json` and `*-judge*.json` are gitignored by default; use `git add -f` only for reviewed evidence artifacts cleared for release). Commit aggregate counts and selected examples cleared for release.
 
 For example, after restoring the benchmark artifacts and importing the GGUF into Ollama:
 
@@ -160,6 +160,14 @@ subprocess.run([
     "--lora-r", str(cfg["lora_r"]),
     "--max-seq-length", str(cfg["max_seq_length"]),
     "--seed", str(cfg["seed"]),
+], check=True)
+subprocess.run([
+    sys.executable, "-m", "scripts.evaluator",
+    "--checkpoint", cfg["output_dir"],
+    "--baseline-checkpoint", cfg["previous_checkpoint"],
+    "--test", "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl",
+    "--pairwise-details", "--no-fail-on-discard",
+    "--output", "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-eval.json",
 ], check=True)
 PY
 ```

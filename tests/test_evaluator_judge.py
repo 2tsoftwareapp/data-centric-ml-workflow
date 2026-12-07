@@ -15,7 +15,7 @@ from scripts.scorer.models import DEFAULT_DIMENSION_FLOORS, Sample
     (("A", "A"), "order_sensitive", 0.0),
     (("**A**", "Answer: B."), "candidate", 1.0),
     (("TIE", "TIE"), "tie", 0.0),
-    (("I pick A", "B"), "invalid", 0.0),
+    (("I pick A", "B"), "invalid", None),
 ])
 def test_pairwise_audit_uses_the_same_replies_in_both_orders(
     tmp_path, monkeypatch, verdicts, expected, match_rate
@@ -113,7 +113,7 @@ def test_judge_skips_identical_replies_and_reports_transport_errors(monkeypatch)
     same_model = judge_pairs([turn], "judge", 42, candidate_manifest_digest="judge-digest")
     assert "same Ollama model manifest" in same_model["error"]
     assert same_model["judged_turns"] == 0
-    assert same_model["agreement_rate"] == 0.0
+    assert same_model["agreement_rate"] is None
 
     # Invalid verdicts are also excluded from the agreement_rate denominator.
     invalid_outputs = iter(["I pick A", "B"])

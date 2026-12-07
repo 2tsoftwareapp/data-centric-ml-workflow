@@ -109,7 +109,7 @@ def judge_pairs(
         for outcome in (*_OUTCOMES, "order_sensitive")
     )
     matches = sum(agreement[outcome][outcome] for outcome in _OUTCOMES)
-    agreement_rate = round(matches / judged_turns, 4) if judged_turns else 0.0
+    agreement_rate = round(matches / judged_turns, 4) if judged_turns else None
     return {
         "model": model,
         **metadata,

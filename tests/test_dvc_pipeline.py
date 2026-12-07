@@ -455,14 +455,21 @@ def test_v120_train_gpu_params_and_discard_metadata_consistent() -> None:
     assert gpu_v120["replay_ratio"] == 1.0
     assert gpu_v120["previous_checkpoint"] == "examples/vn-groupchat-mvp/models/v1.1.0-unsloth"
 
+    skill_text = (_REPO_ROOT / "skills/train-eval/SKILL.md").read_text(encoding="utf-8")
+    assert "train_gpu_v120" in skill_text
+    assert "--replay-ratio" in skill_text
+
     meta_path = _REPO_ROOT / "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-train-meta.json"
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    doc = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta = doc["checkpoint_meta"]
+    ann = doc["annotations"]
+    assert doc["source"]
     assert meta["dataset_version"] == "1.2.0"
     assert meta["code_version"] == "cfc6ddd"
     assert meta["train_samples"] == 21
     assert meta["replay_samples"] == 21
     assert meta["total_effective_samples"] == 42
     assert meta["replay_ratio"] == gpu_v120["replay_ratio"]
-    assert meta["promotion_decision"] == "DISCARD"
-    assert meta["train_loss"] > 0
     assert meta["hardware"]["peak_vram_gb"] > 0
+    assert ann["promotion_decision"] == "DISCARD"
+    assert ann["train_loss"] > 0
