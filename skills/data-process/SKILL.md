@@ -29,6 +29,7 @@ python3 -m scripts.cleaner \
 Optional flags:
 - `--no-pii-mask` — skip PII regex masking.
 - `--no-nfc` — skip Unicode NFC normalization.
+- `--dedup-skeleton` — also drop slot-swapped template duplicates (numbers/times and mid-sentence capitalized entities masked via `reply_skeleton`). Required alongside `--near-dedup-threshold 0.50` for all `v1.3.0+` batches before scoring and versioning.
 
 ## Rules
 - Keep a processing report recording dropped counts, reasons, PII mask counts, and dedup stats.

@@ -103,7 +103,7 @@ If any gate fails, the decision is `DISCARD` with concrete failure reasons, and 
 
 The automated bridge gate uses the larger `0.6 × quality_score + 0.4 × token_F1` per turn. Absolute differences at or below 0.01 are ties. Candidate win-rate is `(wins + 0.5 × ties) / turns`. The heuristic threshold stays at 55%. Judge agreement is audit evidence and does not change the automated decision.
 
-For a full audit, use a separate instruction model installed on the Ollama server as `--judge <ollama-model>` in the bridge command. Keep the frozen test, the incumbent checkpoint and the inference seed fixed. Use `--pairwise-details` to export both replies and heuristic outcomes when you do not have a judge. These options add the test prompts and model replies to the report. Keep the detailed report outside Git. Commit aggregate counts and selected examples cleared for release.
+For a full audit, use a separate instruction model installed on the Ollama server as `--judge <ollama-model>` in the bridge command. Keep the frozen test, the incumbent checkpoint and the inference seed fixed. Use `--pairwise-details` to export both replies and heuristic outcomes when you do not have a judge. These options add the test prompts and model replies to the report. Keep the detailed report outside Git (`*-pairwise*.json` and `*-judge*.json` are gitignored by default; use `git add -f` only for reviewed evidence artifacts cleared for release). Commit aggregate counts and selected examples cleared for release.
 
 For example, after restoring the benchmark artifacts and importing the GGUF into Ollama:
 
@@ -117,7 +117,7 @@ python3 -m scripts.evaluator \
   --judge "$JUDGE_MODEL" --output /tmp/v1.1.0-judge-audit.json
 ```
 
-The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` and counts the turn as a disagreement. Invalid verdicts also count as disagreements. A server error stops judging and records `not_judged` for the remaining turns. The CLI still writes the heuristic report and exits nonzero for the incomplete audit. Read the overall agreement and the outcome counts grouped by heuristic outcome. Join `judge.turns` to `pairwise_details` on `index`. Inspect the heuristic baseline wins and the IDs in the existing [24-turn quality sample](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md) separately. A rerun can change the loss cohort, so use the observed IDs and counts.
+The judge sees the replies in both orders. Identical replies are ties. When swapping the order changes the verdict, the report records `order_sensitive` and counts the turn as a disagreement. Invalid verdicts (`invalid`) and transport-aborted turns (`not_judged`) are recorded in `agreement_by_heuristic` and excluded from `judged_turns` and the `agreement_rate` denominator. A server error stops judging and records `not_judged` for the remaining turns. The CLI still writes the heuristic report and exits nonzero for the incomplete audit. Read `judged_turns`, `agreement_rate`, and the outcome counts grouped by heuristic outcome. Join `judge.turns` to `pairwise_details` on `index`. Inspect the heuristic baseline wins and the IDs in the existing [24-turn quality sample](../../examples/vn-groupchat-mvp/deploy/v1.1.0-unsloth/quality_sample.md) separately. A rerun can change the loss cohort, so use the observed IDs and counts.
 
 The `off_topic_rate` guardrail detects low lexical overlap. It can pass a reply that repeats on-topic terms while inventing an address or claiming to have placed an order. Check those errors against the prompt with the judge and human review. Keep the lexical floor for comparison with previous reports.
 
@@ -140,6 +140,42 @@ Before promoting a checkpoint, sort frozen rows by ID within each tone and selec
 - Record `win_rate_ci95` in `CHANGELOG.md` alongside the point estimate.
 - **Proposed promotion gate** (do not silently change `params.yaml` defaults without explicit sign-off): require `candidate_win_rate >= 0.55` AND `win_rate_ci95[0] >= 0.50`, in-session latency comparison, passing guardrails, and (once debiased pairwise judge calibration against human labels reaches `κ >= 0.4`) a passing judge secondary audit.
 
+## Validation split policy (val_loss & early stopping)
+- Never run early stopping or draw overfitting conclusions on a small nominal split (such as `v1.2.0/val.jsonl` with 6 turns).
+- For every GPU (`--backend unsloth`) run, pass `--val examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl` (`216` stratified turns, or a `v1.3.0+` val split with `>= 200` turns disjoint from frozen test).
+- `scripts/trainer` enables `eval_strategy="epoch"` when validation data is present and warns (or fails with `--strict-val`) if validation size is below `--min-val-samples` (`50`).
+
 ## Continue-training the curated v1.2.0 batch
 
-Use the [v1.2.0 snapshot](../../examples/vn-groupchat-mvp/versions/v1.2.0/manifest.json) on a CUDA host with the `train_gpu_v120` settings in `params.yaml`. Pass the published `v1.1.0-unsloth` adapter to both `--previous-checkpoint` and `--baseline-checkpoint`. Because `v1.2.0` is a 21-turn training delta batch, use `train_gpu_v120.replay_ratio` (`1.0`, yielding `21` replay rows from `v1.1.0-unsloth/replay_buffer.jsonl` for `42` effective rows) rather than `0.10` (`2` replay rows). Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-only and should not be used for early stopping; evaluate both checkpoints on frozen `versions/v1.1.0/test.jsonl` and record the result in the dataset changelog. Review the before/after examples against [ERROR_ANALYSIS.md](../../examples/vn-groupchat-mvp/scored/ERROR_ANALYSIS.md) and [v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json](../../examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json) before promoting.
+Use the [v1.2.0 snapshot](../../examples/vn-groupchat-mvp/versions/v1.2.0/manifest.json) on a CUDA host with the `train_gpu_v120` settings in `params.yaml`. Pass the published `v1.1.0-unsloth` adapter to both `--previous-checkpoint` and `--baseline-checkpoint`. Because `v1.2.0` is a 21-turn training delta batch, explicitly pass `--replay-ratio 1.0` from `train_gpu_v120.replay_ratio` (yielding `21` replay rows from `v1.1.0-unsloth/replay_buffer.jsonl` for `42` effective rows) rather than relying on the CLI default `0.10` (`2` replay rows):
+
+```bash
+python3 - <<'PY'
+import subprocess, sys, yaml
+cfg = yaml.safe_load(open("params.yaml"))["train_gpu_v120"]
+subprocess.run([
+    sys.executable, "-m", "scripts.trainer",
+    "--backend", cfg["backend"],
+    "--base-model", cfg["base_model"],
+    "--data-dir", "examples/vn-groupchat-mvp/versions/v1.2.0",
+    "--output-dir", cfg["output_dir"],
+    "--previous-checkpoint", cfg["previous_checkpoint"],
+    "--replay-ratio", str(cfg["replay_ratio"]),
+    "--epochs", str(cfg["epochs"]),
+    "--learning-rate", str(cfg["learning_rate"]),
+    "--lora-r", str(cfg["lora_r"]),
+    "--max-seq-length", str(cfg["max_seq_length"]),
+    "--seed", str(cfg["seed"]),
+], check=True)
+subprocess.run([
+    sys.executable, "-m", "scripts.evaluator",
+    "--checkpoint", cfg["output_dir"],
+    "--baseline-checkpoint", cfg["previous_checkpoint"],
+    "--test", "examples/vn-groupchat-mvp/versions/v1.1.0/test.jsonl",
+    "--pairwise-details", "--no-fail-on-discard",
+    "--output", "examples/vn-groupchat-mvp/eval/v1.2.0-unsloth-eval.json",
+], check=True)
+PY
+```
+
+Note that `versions/v1.2.0/val.jsonl` (6 turns, 2 per tone) is nominal/sanity-only and should not be used for early stopping; evaluate both checkpoints on frozen `versions/v1.1.0/test.jsonl` and record the result (plus training metadata even on `DISCARD`) in the dataset changelog. Review the before/after examples against [ERROR_ANALYSIS.md](../../examples/vn-groupchat-mvp/scored/ERROR_ANALYSIS.md) and [v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json](../../examples/vn-groupchat-mvp/eval/v1.1.0-unsloth-gguf-q4_k_m-ollama-mac-pairwise.json) before promoting.

@@ -84,6 +84,27 @@ def build_parser() -> argparse.ArgumentParser:
             "(unsloth backend only; ready for scripts/deployer GGUF conversion)."
         ),
     )
+    parser.add_argument(
+        "--val",
+        "--val-path",
+        dest="val_path",
+        default=None,
+        help=(
+            "Optional explicit validation JSONL path overriding <data_dir>/val.jsonl "
+            "(e.g. examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl)."
+        ),
+    )
+    parser.add_argument(
+        "--min-val-samples",
+        type=int,
+        default=50,
+        help="Minimum recommended validation samples for GPU runs (default: 50).",
+    )
+    parser.add_argument(
+        "--strict-val",
+        action="store_true",
+        help="Fail instead of warning when validation samples are below --min-val-samples.",
+    )
     return parser
 
 
@@ -105,6 +126,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             previous_checkpoint=args.previous_checkpoint,
             seed=args.seed,
             save_merged_dir=args.save_merged_dir,
+            val_path=args.val_path,
+            min_val_samples=args.min_val_samples,
+            strict_val=args.strict_val,
         )
         metadata = train_model(config)
         print(json.dumps(metadata.to_dict(), ensure_ascii=False, indent=2))

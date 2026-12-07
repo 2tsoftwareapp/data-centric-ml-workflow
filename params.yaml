@@ -34,6 +34,7 @@ train_gpu:
   seed: 42
   output_dir: examples/vn-groupchat-mvp/models/v1.1.0-unsloth
   save_merged_dir: examples/vn-groupchat-mvp/models/v1.1.0-unsloth-merged
+  val_path: examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl
   gpu: Tesla T4
   code_version: acad515
 
@@ -51,6 +52,7 @@ train_gpu_v120:
   replay_ratio: 1.0
   seed: 42
   previous_checkpoint: examples/vn-groupchat-mvp/models/v1.1.0-unsloth
+  val_path: examples/vn-groupchat-mvp/versions/v1.1.0/val.jsonl
   output_dir: examples/vn-groupchat-mvp/models/v1.2.0-unsloth
   save_merged_dir: examples/vn-groupchat-mvp/models/v1.2.0-unsloth-merged
 
