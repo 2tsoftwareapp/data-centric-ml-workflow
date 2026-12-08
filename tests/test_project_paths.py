@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -107,3 +109,55 @@ def test_linked_worktree_with_params_is_not_treated_as_submodule(
     (worktree / ".git").write_text("gitdir: ../.git/worktrees/wt\n", encoding="utf-8")
 
     assert find_project_root(worktree) == worktree.resolve()
+
+
+def test_worktree_with_absolute_gitdir_under_a_modules_folder_is_not_a_submodule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DCMW_PROJECT_ROOT", raising=False)
+    repo = tmp_path / "modules" / "repo"
+    worktree = repo / "wt"
+    worktree.mkdir(parents=True)
+    (repo / ".git").mkdir()
+    (repo / "params.yaml").write_text("{}\n", encoding="utf-8")
+    (worktree / "params.yaml").write_text("{}\n", encoding="utf-8")
+    (worktree / ".git").write_text(f"gitdir: {repo}/.git/worktrees/wt\n", encoding="utf-8")
+
+    assert find_project_root(worktree) == worktree.resolve()
+
+
+def test_submodule_does_not_jump_above_its_host_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DCMW_PROJECT_ROOT", raising=False)
+    far = tmp_path / "far"
+    framework = far / "host" / "framework"
+    framework.mkdir(parents=True)
+    (far / "dvc.yaml").write_text("stages: {}\n", encoding="utf-8")
+    (far / "host" / ".git").mkdir()
+    (framework / ".git").write_text("gitdir: ../.git/modules/framework\n", encoding="utf-8")
+    (framework / "params.yaml").write_text("{}\n", encoding="utf-8")
+
+    assert find_project_root(framework) == framework.resolve()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_real_git_submodule_resolves_parent_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DCMW_PROJECT_ROOT", raising=False)
+
+    def git(cwd: Path, *args: str) -> None:
+        base = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always"]
+        subprocess.run([*base, *args], cwd=cwd, check=True, capture_output=True)
+
+    lib, parent = tmp_path / "lib", tmp_path / "parent"
+    for repo in (lib, parent):
+        repo.mkdir()
+        git(repo, "init", "-q")
+        (repo / "params.yaml").write_text("{}\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "init")
+    git(parent, "submodule", "add", "-q", str(lib), "framework")
+
+    assert find_project_root(parent / "framework") == parent.resolve()
