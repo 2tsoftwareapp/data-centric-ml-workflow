@@ -916,7 +916,8 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     def _build_meta(merged_dir: str | None) -> TrainMetadata:
         return TrainMetadata(
             backend=config.backend,
-            base_model=config.base_model,
+            # The TF-IDF baseline loads no base model; do not record the configured LLM for it.
+            base_model="tfidf-char-word" if config.backend == "baseline" else config.base_model,
             data_dir=str(config.data_dir),
             output_dir=str(config.output_dir),
             dataset_version=dataset_version,

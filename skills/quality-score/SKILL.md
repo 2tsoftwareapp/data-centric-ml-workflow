@@ -23,7 +23,7 @@ python3 -m scripts.scorer \
   --input <project>/sample_input.jsonl \
   --output <project>/sample_output.jsonl \
   --report <project>/sample_report.json \
-  --threshold 0.65
+  --threshold 0.85
 ```
 
 Optional flags:
