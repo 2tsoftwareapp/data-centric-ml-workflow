@@ -130,7 +130,7 @@ Converted in one run from the same merged `v1.1.0-unsloth-merged` checkpoint wit
 | `Q8_0` − `Q5_K_M` | +2.09 pp `[-0.85, +5.12]` | 0.86 | not significant |
 
   Mean win-rate over seeds: `Q4_K_M` 71.47%, `Q5_K_M` 77.67%, `Q8_0` 79.77%; worst p95 426.7 / 519.7 / 589.6 ms. Both comparisons against `Q4_K_M` still pass with a Holm correction. The metric is the lexical/quality heuristic, not a human judgment.
-- **Default policy**: for T4 GPU serving the selected quantization is `Q5_K_M` (the smallest quant that beats `Q4_K_M` and is not significantly beaten by a larger one). `params.yaml` (`deploy.quantization`), the Modelfile and the published DVC artifact **still point at `Q4_K_M`** until the `Q5_K_M` artifact is on the DVC remote (Issue #88). On the measured CPU-only Xeon host even `Q4_K_M` exceeds the `1500 ms` gate (`1505–1653 ms`), so no quantization passes the CPU latency gate.
+- **Default policy**: for T4 GPU serving the selected quantization is `Q5_K_M` (the smallest quant that beats `Q4_K_M` and is not significantly beaten by a larger one; this tie-break was chosen after seeing the results). `params.yaml` (`deploy.quantization`), the Modelfile and the published DVC artifact **still point at `Q4_K_M`** until the `Q5_K_M` artifact is on the DVC remote (Issue #88). On the measured CPU-only Xeon host even `Q4_K_M` exceeds the `1500 ms` gate (`1505–1653 ms`), so no quantization passes the CPU latency gate.
 
 
 ## GGUF smoke check
