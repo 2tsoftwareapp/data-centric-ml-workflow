@@ -3,11 +3,12 @@
 # Resolver-checked with `uv pip compile` (Python 3.12). Only trl 1.15.0 itself is confirmed
 # by a real run (Kaggle T4 ORPO, #61); the other versions of that run were not recorded.
 # trl 1.15.0 needs datasets>=4.7, and only recent unsloth releases allow it.
-torch>=2.5.0
-transformers>=4.56.2
+# Needs Python 3.11-3.13 (trl 1.15 requires >=3.11); the markers keep `uv lock` resolvable.
+torch>=2.5.0,<2.15
+transformers>=4.56.2,<5.0.0
 datasets>=4.7.0,<5.0.0
-peft>=0.18.0
-trl>=1.15.0,<1.16.0
+peft>=0.18.0,<0.23
+trl>=1.15.0,<1.16.0; python_version >= '3.11' and python_version < '3.14'
 accelerate>=1.4.0,<2.0.0
-bitsandbytes>=0.45.0
-unsloth>=2026.1.0
+bitsandbytes>=0.45.0,<0.51
+unsloth>=2026.10.4,<2027; python_version >= '3.11' and python_version < '3.14' and sys_platform != 'darwin'

@@ -1757,3 +1757,18 @@ def test_select_replay_records_caps_after_dedup_overlap() -> None:
     )
     assert len(selected) == 7
     assert {r["id"] for r in selected} == {f"uniq-{i}" for i in range(7)}
+
+
+@pytest.mark.parametrize(
+    ("extra", "filename"),
+    [("train", "requirements-train.txt"), ("train-trl115", "requirements-train-trl115.txt")],
+)
+def test_training_extras_match_requirements_files(extra: str, filename: str) -> None:
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    # tomllib needs Python 3.11, so read the extra's string list directly.
+    block = re.search(rf"^{extra} = \[\n(.*?)^\]", (root / "pyproject.toml").read_text(encoding="utf-8"), re.M | re.S)
+    assert block is not None
+    lines = (root / filename).read_text(encoding="utf-8").splitlines()
+    assert re.findall(r'"([^"]+)"', block[1]) == [ln for ln in lines if ln and not ln.startswith("#")]

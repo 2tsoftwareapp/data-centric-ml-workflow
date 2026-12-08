@@ -244,7 +244,7 @@ def train_preference(
     if missing:
         raise RuntimeError(
             f"Preference training requires optional GPU packages ({', '.join(missing)}). "
-            "Install them with: pip install -r requirements-train.txt"
+            "Install them with: pip install -r requirements-train.txt (or requirements-train-trl115.txt)"
         )
 
     from datasets import Dataset  # type: ignore[import-not-found]
