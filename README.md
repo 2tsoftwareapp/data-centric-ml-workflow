@@ -153,3 +153,6 @@ When installed in a downstream project repository (such as `2tsoftwareapp/vitext
 
 ---
 General-purpose data-centric ML workflow framework.
+## License
+
+MIT, see [`LICENSE`](LICENSE).
