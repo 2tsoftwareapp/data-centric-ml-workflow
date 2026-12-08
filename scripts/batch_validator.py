@@ -45,6 +45,10 @@ _TEENCODE: dict[str, str] = {
     "đc": "được",
 }
 
+# A bare "minh" after a form of address is the name Minh, not the pronoun "mình".
+# Only unambiguous spellings are listed ("co minh" could be "có mình").
+_NAME_MINH = re.compile(r"\b(anh|chị|chi|bạn|cô|chú|bác|ông|bà|thầy|bé|thằng)\s+minh\b")
+
 # Contextual regexes for Vietnamese refusal/deferral/non-committal replies, matched
 # against diacritic-free text so unaccented chat is covered too.
 # Anchored or phrasing-specific to avoid flagging direct answers such as
@@ -87,11 +91,8 @@ def _prompt_tokens(rec: dict[str, Any]) -> frozenset[str]:
 def is_refusal(reply: str) -> bool:
     """Detect non-committal/refusal/deferral replies without flagging direct answers."""
     lowered = " ".join(unicodedata.normalize("NFC", reply).lower().split())
-    words = _TEENCODE
-    if strip_diacritics(lowered) != lowered:
-        # In accented text a bare "minh" is the name Minh, not the pronoun "mình".
-        words = {**_TEENCODE, "minh": "_"}
-    expanded = re.sub(r"\w+", lambda m: words.get(m[0], m[0]), lowered)
+    lowered = _NAME_MINH.sub(r"\1 _", lowered)
+    expanded = re.sub(r"\w+", lambda m: _TEENCODE.get(m[0], m[0]), lowered)
     folded = strip_diacritics(expanded)
     return any(pat.search(folded) for pat in _REFUSAL_PATTERNS)
 

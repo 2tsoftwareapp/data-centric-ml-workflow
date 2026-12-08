@@ -39,6 +39,11 @@ def test_is_refusal_and_jaccard() -> None:
         "Để t xem lại đã",
         "Khum rõ nữa, để e hỏi lại",
         "Mình chưa bít nữa",
+        # Mixed accented / unaccented typing
+        "Để minh xem lại nhé",
+        "Minh chua chac nhé",
+        "Xin lỗi, minh chua ro thong tin do",
+        "Đc, minh se kiem tra",
     ):
         assert is_refusal(reply), reply
     # Unaccented / teencode direct answers
@@ -49,6 +54,8 @@ def test_is_refusal_and_jaccard() -> None:
         "Ê, 50k một người, mk chốt rồi",
         "k cần mang gì đâu, t lo hết",
         "Anh Minh chưa rõ đường nên mình đón ở cổng 19h nhé",
+        "Anh Minh chua ro duong nen minh don o cong 19h nhe",
+        "Chị Minh sẽ kiểm tra lại rồi báo",
     ):
         assert not is_refusal(reply), reply
 
