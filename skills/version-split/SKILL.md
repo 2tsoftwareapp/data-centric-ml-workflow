@@ -53,7 +53,7 @@ python3 -m scripts.versioner \
 This framework repository ships no `dvc.yaml`, `dvc.lock` or `.dvc/config`; each project owns them (see `GETTING_STARTED.md`). The commands below assume a project that has a remote named `localstore`; model checkpoints use `cache: true` and are restored with `dvc pull`. Small MVP artifacts (datasets, reports) use `cache: false` and stay in Git so tests run without credentials. To use a shared remote or move more data under DVC caching:
 
 1. Install DVC with the backend extra you need (e.g., `pip install "dvc[s3,gs,ssh]"` for cloud/SSH remotes, or `pip install dvc` / `brew install dvc` for local storage).
-2. Configure a persistent remote (avoid ephemeral `/tmp` paths). See `.dvc/config` for templates, or run one of:
+2. Configure a persistent remote (avoid ephemeral `/tmp` paths). Run one of:
    - S3: `dvc remote modify --local localstore url s3://your-bucket/data-centric-ml-workflow/dvc`
    - GCS: `dvc remote modify --local localstore url gs://your-bucket/data-centric-ml-workflow/dvc`
    - SSH: `dvc remote modify --local localstore url ssh://user@your-host/srv/dvc/data-centric-ml-workflow`

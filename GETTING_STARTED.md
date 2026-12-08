@@ -36,7 +36,7 @@ The evaluator exits `0` for `KEEP` and `2` for `DISCARD`. `DISCARD` is a valid r
 
 ## 4. Record the run
 
-Record every run, including `DISCARD`:
+Record every run, including `DISCARD`, and note the keep/discard decision in `CHANGELOG.md`:
 
 ```bash
 python3 -m scripts.leaderboard record --run-id v1.0.0-baseline --method baseline --hardware CPU \
