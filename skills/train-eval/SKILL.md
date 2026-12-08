@@ -63,7 +63,7 @@ CUDA_VISIBLE_DEVICES=0 python3 -m scripts.evaluator \
   --min-win-rate 0.55
 ```
 
-`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM) alongside hyperparameters and `merged_checkpoint_dir`, and `SFTConfig` automatically selects `fp16` on Turing GPUs (Tesla T4) vs `bf16` on Ampere+ GPUs via `is_bfloat16_supported()`. Track and push GPU checkpoints via DVC (`dvc add <project>/models/v1.1.0-unsloth <project>/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
+`checkpoint_meta.json` automatically records `hardware` (platform, CUDA GPU name, GPU count, total/peak VRAM), `packages` (installed `trl`, `unsloth`, `transformers`, `peft`, and `torch` versions; missing packages are `null`), `trainer_import_source` (the imported trainer class module), and `merged_checkpoint_dir` alongside hyperparameters. `SFTConfig` automatically selects `fp16` on Turing GPUs (Tesla T4) vs `bf16` on Ampere+ GPUs via `is_bfloat16_supported()`. Track and push GPU checkpoints via DVC (`dvc add <project>/models/v1.1.0-unsloth <project>/models/v1.1.0-unsloth-merged`, commit the generated `.dvc` files, then `dvc push`) rather than committing model weights to Git.
 
 **Verified Tesla T4 reference run (`<project>/eval/v1.1.0-unsloth-eval.json`; Kaggle batch rerun at code `acad515`, the checkpoint tracked in DVC as `models/v1.1.0-unsloth*.dvc`):**
 - Hardware: Kaggle `Tesla T4` (`14.56 GB` VRAM, peak `5.49 GB`), training `516.4s` (3 epochs / 378 steps); the 16-bit merge and frozen-test evaluation run after training and are not included in that number.
