@@ -109,7 +109,7 @@ Concrete project datasets, DVC pipelines (`dvc.yaml` / `dvc.lock`), checkpoints,
 
 ## Installation & Quickstart
 
-**Starting your own project (people or agents): follow [`docs/new-project.md`](docs/new-project.md).**
+**Starting your own project (people or agents): follow [`GETTING_STARTED.md`](GETTING_STARTED.md).**
 
 Install the framework package directly (editable or from Git):
 ```bash

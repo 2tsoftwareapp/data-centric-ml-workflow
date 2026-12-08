@@ -1777,9 +1777,9 @@ def test_training_extras_match_requirements_files(extra: str, filename: str) -> 
 def test_baseline_checkpoint_does_not_record_an_llm_base_model(tmp_path: Path) -> None:
     data = tmp_path / "data"
     data.mkdir()
-    row = json.dumps({"id": "a", "context": "c", "question": "q", "reply": "r", "tone": "informal"})
     for split in ("train", "val"):
-        (data / f"{split}.jsonl").write_text(row + "\n", encoding="utf-8")
+        row = {"id": split, "context": split, "question": split, "reply": f"reply {split}", "tone": "informal"}
+        (data / f"{split}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
     from scripts.trainer.cli import main
 
     assert main(["--data-dir", str(data), "--output-dir", str(tmp_path / "out"), "--backend", "baseline"]) == 0

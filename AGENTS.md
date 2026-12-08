@@ -4,7 +4,7 @@ Repository instructions for coding agents working in `data-centric-ml-workflow`.
 
 ## Using the framework vs. changing it
 
-To build your own project with this framework, follow `docs/new-project.md`; the rules below are for contributors to this repository.
+To build your own project with this framework, follow `GETTING_STARTED.md`; the rules below are for contributors to this repository.
 
 ## Skills & Workflows
 
