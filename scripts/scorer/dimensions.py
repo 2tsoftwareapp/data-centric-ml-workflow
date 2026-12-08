@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable, Sequence
 
 from scripts.common.text import shingles as _shingles
+from scripts.common.text import strip_diacritics
 from scripts.common.text import tokenize as _tokenize
 
 from .models import DimensionResult, Sample, ScorerConfig
@@ -148,12 +148,6 @@ def _clamp(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
-def _strip_diacritics(text: str) -> str:
-    decomposed = unicodedata.normalize("NFD", text)
-    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-    return stripped.replace("đ", "d").replace("Đ", "D")
-
-
 class CorpusIndex:
     """Precomputed batch index for deterministic prior-only duplicate detection."""
 
@@ -248,8 +242,8 @@ def score_relevance(sample: Sample, index: CorpusIndex) -> DimensionResult:
     reply_content = {t for t in reply_tokens if t not in _STOPWORDS} or set(reply_tokens)
 
     exact_overlap = query_content & reply_content
-    query_folded = {_strip_diacritics(t) for t in query_content - exact_overlap}
-    reply_folded = {_strip_diacritics(t) for t in reply_content - exact_overlap}
+    query_folded = {strip_diacritics(t) for t in query_content - exact_overlap}
+    reply_folded = {strip_diacritics(t) for t in reply_content - exact_overlap}
     folded_overlap = query_folded & reply_folded
 
     matched = len(exact_overlap) + 0.85 * len(folded_overlap)
