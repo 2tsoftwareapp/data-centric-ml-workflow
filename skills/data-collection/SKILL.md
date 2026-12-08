@@ -6,7 +6,7 @@ description: Collect or generate raw data for the defined task. Supports real so
 # Data Collection Skill
 
 ## When to use
-After the task, schema, and metrics are locked in `define` (for example, `<project>/README.md`).
+After `skills/grill` has produced a confirmed brief and the task, schema, and metrics are locked in `define` (for example, `<project>/README.md`).
 
 ## Implementation
 Synthetic generator package: `scripts/generator/` (pure Python stdlib, runnable as `python3 -m scripts.generator`).
@@ -51,10 +51,20 @@ The skill does not fix a source. Pick any that gives data for the locked task, w
 
 **Privacy.** `scripts.cleaner` masks emails, phone numbers and labelled ID or account numbers only. It does not mask personal names, `@handles`, links or addresses: remove those in the collector, before anything is written under `raw/`. Keep collected text in a private repository or storage, never in a public one.
 
+## What not to collect
+
+Apply the include and exclude rules in `<project>/BRIEF.md` (`skills/grill`) in the collector; without a confirmed brief, stop. Drop, and count in the collection report:
+
+- a message id already collected in any earlier round;
+- the same text posted again (reposts, forwards, copy-paste, ads, bot messages);
+- a reply with no message it answers, or one that is only a sticker, link or emoji;
+- text written by this project's own model;
+- more of a kind the brief says is already enough (one author, topic or reply pattern).
+
 ## Repeated rounds
 
 1. Collect only records not seen before.
-2. Clean and score, then gate the batch: `python3 -m scripts.batch_validator --batch <batch.jsonl> --frozen-test <test.jsonl> --source-prompts <train.jsonl>`. It needs 250 turns by default; keep collecting until the batch passes instead of lowering a gate.
+2. Clean and score, then gate the batch: `python3 -m scripts.batch_validator --batch <batch.jsonl> --frozen-test <test.jsonl> --source-prompts <v1/train.jsonl> --source-prompts <v1/val.jsonl>`, repeating `--source-prompts` for the train and val of every earlier version. It needs 250 turns by default; keep collecting until the batch passes instead of lowering a gate.
 3. Version it as a new MINOR dataset with the same frozen test, then train and evaluate (`skills/version-split`, `skills/train-eval`).
 4. Record every run. Deploy only after the project owner approves the result.
 
