@@ -25,7 +25,7 @@ To exercise the 2-version bridge flow (`v(N)` → new scored batch as `v(N+1)` w
 python3 -m scripts.run_e2e --work-dir "$(mktemp -d /tmp/mvp-e2e-bridge.XXXXXX)" --bridge --count 150 --bridge-count 450
 ```
 
-Or reproduce the full committed MVP pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) via DVC:
+Or, in a project that has its own `dvc.yaml` (this repository ships none), reproduce its full pipeline (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`) via DVC:
 
 ```bash
 dvc repro

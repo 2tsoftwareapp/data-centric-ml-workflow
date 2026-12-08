@@ -1772,3 +1772,16 @@ def test_training_extras_match_requirements_files(extra: str, filename: str) -> 
     assert block is not None
     lines = (root / filename).read_text(encoding="utf-8").splitlines()
     assert re.findall(r'"([^"]+)"', block[1]) == [ln for ln in lines if ln and not ln.startswith("#")]
+
+
+def test_baseline_checkpoint_does_not_record_an_llm_base_model(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    row = json.dumps({"id": "a", "context": "c", "question": "q", "reply": "r", "tone": "informal"})
+    for split in ("train", "val"):
+        (data / f"{split}.jsonl").write_text(row + "\n", encoding="utf-8")
+    from scripts.trainer.cli import main
+
+    assert main(["--data-dir", str(data), "--output-dir", str(tmp_path / "out"), "--backend", "baseline"]) == 0
+    meta = json.loads((tmp_path / "out" / "checkpoint_meta.json").read_text(encoding="utf-8"))
+    assert meta["base_model"] == "tfidf-char-word"

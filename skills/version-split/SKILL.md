@@ -12,6 +12,8 @@ After `skills/quality-score` has produced a filtered, high-quality JSONL dataset
 Core versioning and splitting package: `scripts/versioner/` (pure Python stdlib, runnable as `python3 -m scripts.versioner`), paired with `params.yaml`, `dvc.yaml`, `dvc.lock`, and `.dvc/config` at the repo root.
 
 ## Reproducing the Full Pipeline with DVC
+This section applies to a project that already has its own `dvc.yaml`; without one, run the stages from `docs/new-project.md`.
+
 All tunable pipeline parameters live in `params.yaml`: `data`, `train`, `evaluate`, and `deploy` are tracked by `dvc.yaml` across all seven stages (`generate` → `clean` → `score` → `version_split` → `train` → `evaluate` → `deploy`), while `smoke_test` provides defaults for `scripts/run_e2e.py` (not tracked by DVC stages):
 
 ```bash
@@ -48,7 +50,7 @@ python3 -m scripts.versioner \
 ```
 
 ## DVC Remote Configuration
-`.dvc/config` ships a persistent `localstore` remote (`~/dvc-storage/data-centric-ml-workflow`); model checkpoints use `cache: true` and are restored with `dvc pull`. Small MVP artifacts (datasets, reports) use `cache: false` and stay in Git so tests run without credentials. To use a shared remote or move more data under DVC caching:
+This framework repository ships no `dvc.yaml`, `dvc.lock` or `.dvc/config`; each project owns them (see `docs/new-project.md`). The commands below assume a project that has a remote named `localstore`; model checkpoints use `cache: true` and are restored with `dvc pull`. Small MVP artifacts (datasets, reports) use `cache: false` and stay in Git so tests run without credentials. To use a shared remote or move more data under DVC caching:
 
 1. Install DVC with the backend extra you need (e.g., `pip install "dvc[s3,gs,ssh]"` for cloud/SSH remotes, or `pip install dvc` / `brew install dvc` for local storage).
 2. Configure a persistent remote (avoid ephemeral `/tmp` paths). See `.dvc/config` for templates, or run one of:
