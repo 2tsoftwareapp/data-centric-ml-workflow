@@ -48,6 +48,7 @@ def test_is_refusal_and_jaccard() -> None:
         "Để tối kiểm tra xong là gửi luôn, 20h có nha",
         "Ê, 50k một người, mk chốt rồi",
         "k cần mang gì đâu, t lo hết",
+        "Anh Minh chưa rõ đường nên mình đón ở cổng 19h nhé",
     ):
         assert not is_refusal(reply), reply
 

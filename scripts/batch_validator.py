@@ -87,7 +87,11 @@ def _prompt_tokens(rec: dict[str, Any]) -> frozenset[str]:
 def is_refusal(reply: str) -> bool:
     """Detect non-committal/refusal/deferral replies without flagging direct answers."""
     lowered = " ".join(unicodedata.normalize("NFC", reply).lower().split())
-    expanded = re.sub(r"\w+", lambda m: _TEENCODE.get(m[0], m[0]), lowered)
+    words = _TEENCODE
+    if strip_diacritics(lowered) != lowered:
+        # In accented text a bare "minh" is the name Minh, not the pronoun "mình".
+        words = {**_TEENCODE, "minh": "_"}
+    expanded = re.sub(r"\w+", lambda m: words.get(m[0], m[0]), lowered)
     folded = strip_diacritics(expanded)
     return any(pat.search(folded) for pat in _REFUSAL_PATTERNS)
 
