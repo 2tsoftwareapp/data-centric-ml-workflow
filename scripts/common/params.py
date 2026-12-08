@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.resources as importlib_resources
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -121,6 +122,7 @@ def load_params(path: Path | str | None = None) -> dict[str, Any]:
             bundled = importlib_resources.files("scripts.common").joinpath("default_params.yaml")
             source_label = "scripts/common/default_params.yaml"
             text = bundled.read_text(encoding="utf-8")
+    logging.getLogger(__name__).info("Loading params from %s", source_label)
     try:
         import yaml  # type: ignore[import-untyped]
     except ImportError:
