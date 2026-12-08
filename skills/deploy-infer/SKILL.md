@@ -121,8 +121,16 @@ Converted in one run from the same merged `v1.1.0-unsloth-merged` checkpoint wit
 | `Q8_0` | 1570.29 MiB (1646.6 MB) | `22884ba7…` | 0.9121 | **0.4031** | **78.37%** (`161W / 39L / 15T`, `[73.49%, 83.72%]`) | 409.3 | **570.4** | `KEEP` |
 
 - **Control artifact note**: the `Q4_K_M` control (`0d2238a7…`) was freshly quantized alongside `Q5_K_M` and `Q8_0` in the same `b5092` run (its MD5 differs from the earlier FPT-published `e1be072f…` because `convert_hf_to_gguf.py` embeds the staging directory basename `general.name = Hf_Stage` into GGUF metadata). `Q5_K_M` and `Q8_0` `.dvc` pointers are not yet pushed to FPT S3 pending credentials.
-- **Statistical caveat**: on a single seed (`42`), the 95% bootstrap CIs for `Q4_K_M` (`[63.72%, 75.12%]`) and `Q8_0` (`[73.49%, 83.72%]`) still overlap slightly, and mean quality differs by `+0.0075` / `+0.0024`. Treat `Q5_K_M` and `Q8_0` as **strong GPU-serving candidates** rather than statistically proven winners until paired turn-level testing (e.g. McNemar / paired bootstrap) and multi-seed runs confirm the gain.
-- **Default policy**: `params.yaml` (`deploy.quantization`) and the published DVC artifact **remain `Q4_K_M`** for now. For GPU serving on T4 where latency headroom is large (`494.8–570.4 ms << 1500 ms`), `Q5_K_M` is the recommended upgrade candidate (+7.91 pp win-rate, +14% size) and `Q8_0` is the max-F1 candidate. On the measured CPU-only Xeon host, even `Q4_K_M` exceeds the `1500 ms` gate (`1505–1653 ms`, `DISCARD`), so no quantization passes the CPU latency gate yet (`Q4_K_M` is simply the lowest-latency fallback).
+- **Paired 3-seed check (Issue #89)**: same MD5-identical artifacts, seeds 42/43/44 (seed 42 reproduces the table above), per-turn win score averaged over seeds (win 1, tie 0.5), paired bootstrap and exact McNemar on majority-of-seeds wins. Raw outcomes and report are in `2tsoftwareapp/vitext` `examples/vn-groupchat-mvp/eval/v1.1.0-quant-paired-89*.json`.
+
+| Comparison | Δ win-rate (paired 95% CI) | McNemar p | Result |
+| :--- | :--- | ---: | :--- |
+| `Q5_K_M` − `Q4_K_M` | +6.20 pp `[+2.56, +9.84]` | 0.024 | significant |
+| `Q8_0` − `Q4_K_M` | +8.29 pp `[+4.57, +12.09]` | 0.020 | significant |
+| `Q8_0` − `Q5_K_M` | +2.09 pp `[-0.85, +5.12]` | 0.86 | not significant |
+
+  Mean win-rate over seeds: `Q4_K_M` 71.47%, `Q5_K_M` 77.67%, `Q8_0` 79.77%; worst p95 426.7 / 519.7 / 589.6 ms. Both comparisons against `Q4_K_M` still pass with a Holm correction. The metric is the lexical/quality heuristic, not a human judgment.
+- **Default policy**: for T4 GPU serving the selected quantization is `Q5_K_M` (the smallest quant that beats `Q4_K_M` and is not significantly beaten by a larger one). `params.yaml` (`deploy.quantization`), the Modelfile and the published DVC artifact **still point at `Q4_K_M`** until the `Q5_K_M` artifact is on the DVC remote (Issue #88). On the measured CPU-only Xeon host even `Q4_K_M` exceeds the `1500 ms` gate (`1505–1653 ms`), so no quantization passes the CPU latency gate.
 
 
 ## GGUF smoke check
