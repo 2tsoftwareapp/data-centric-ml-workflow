@@ -226,6 +226,8 @@ def build_run_entry(
         "val_loss": meta_data.get("val_loss", annotations.get("val_loss")),
         "training_time_sec": meta_data.get("training_time_sec"),
         "peak_vram_gb": hw_meta.get("peak_vram_gb"),
+        "packages": meta_data.get("packages"),
+        "trainer_import_source": meta_data.get("trainer_import_source"),
     }
 
     win_rate_ci95, win_rate_ci95_source = _compute_fallback_win_rate_ci95(eval_data)

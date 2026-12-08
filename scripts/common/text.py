@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 DEFAULT_NEAR_DUP_THRESHOLD = 0.50
 
@@ -20,3 +21,10 @@ def shingles(tokens: list[str], normalized_text: str) -> frozenset[str]:
             normalized_text[i : i + 3] for i in range(len(normalized_text) - 2)
         )
     return frozenset(tokens)
+
+
+def strip_diacritics(text: str) -> str:
+    """Remove Vietnamese tone and vowel marks (``đ`` becomes ``d``)."""
+    decomposed = unicodedata.normalize("NFD", text)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return stripped.replace("đ", "d").replace("Đ", "D")

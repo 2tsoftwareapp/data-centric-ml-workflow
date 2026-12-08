@@ -141,6 +141,8 @@ class TrainMetadata:
     artifact_files: tuple[str, ...]
     code_version: str | None = None
     hardware: dict[str, Any] | None = None
+    packages: dict[str, str | None] | None = None
+    trainer_import_source: str | None = None
     merged_checkpoint_dir: str | None = None
     lora_alpha: int | None = None
     val_path: str | None = None
@@ -180,6 +182,8 @@ class TrainMetadata:
             "val_loss_history": list(self.val_loss_history),
             "created_at": self.created_at,
             "artifact_files": list(self.artifact_files),
+            "packages": self.packages,
+            "trainer_import_source": self.trainer_import_source,
         }
         if self.val_path is not None:
             payload["val_path"] = self.val_path

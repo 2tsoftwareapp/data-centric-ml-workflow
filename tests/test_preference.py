@@ -148,10 +148,14 @@ def test_import_preference_trainer_falls_back_to_trl_experimental_orpo(monkeypat
     fake_trl = types.ModuleType("trl")
     fake_trl.DPOConfig = object()  # type: ignore[attr-defined]
     fake_trl.DPOTrainer = object()  # type: ignore[attr-defined]
+    fake_trl.ORPOConfig = object()  # type: ignore[attr-defined]
+    fake_trl.ORPOTrainer = type("ORPOTrainer", (), {"__module__": "trl"})  # type: ignore[attr-defined]
     fake_exp = types.ModuleType("trl.experimental")
     fake_exp_orpo = types.ModuleType("trl.experimental.orpo")
     fake_exp_orpo.ORPOConfig = object()  # type: ignore[attr-defined]
-    fake_exp_orpo.ORPOTrainer = object()  # type: ignore[attr-defined]
+    fake_exp_orpo.ORPOTrainer = type(
+        "ORPOTrainer", (), {"__module__": "trl.experimental.orpo"}
+    )  # type: ignore[attr-defined]
 
     monkeypatch.setitem(sys.modules, "trl", fake_trl)
     monkeypatch.setitem(sys.modules, "trl.experimental", fake_exp)
@@ -161,4 +165,9 @@ def test_import_preference_trainer_falls_back_to_trl_experimental_orpo(monkeypat
     assert dpo_cfg is fake_trl.DPOConfig and dpo_tr is fake_trl.DPOTrainer
 
     orpo_cfg, orpo_tr = _import_preference_trainer("orpo")
-    assert orpo_cfg is fake_exp_orpo.ORPOConfig and orpo_tr is fake_exp_orpo.ORPOTrainer
+    assert orpo_cfg is fake_trl.ORPOConfig and orpo_tr.__module__ == "trl"
+
+    del fake_trl.ORPOConfig  # type: ignore[attr-defined]
+    del fake_trl.ORPOTrainer  # type: ignore[attr-defined]
+    orpo_cfg, orpo_tr = _import_preference_trainer("orpo")
+    assert orpo_cfg is fake_exp_orpo.ORPOConfig and orpo_tr.__module__ == "trl.experimental.orpo"

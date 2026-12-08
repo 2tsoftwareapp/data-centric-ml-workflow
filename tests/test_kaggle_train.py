@@ -179,11 +179,19 @@ def test_run_loop_dry_run_and_wrap_train_meta(tmp_path: Path) -> None:
     assert "--allow-unverified-test" in plan["evaluator_cmd"]
 
     wrapped = wrap_train_meta(
-        {"dataset_version": "1.1.0", "code_version": "abc1234", "epochs": 1},
+        {
+            "dataset_version": "1.1.0",
+            "code_version": "abc1234",
+            "epochs": 1,
+            "packages": {"trl": "1.15.0"},
+            "trainer_import_source": "trl.experimental.orpo",
+        },
         cfg,
         promotion_decision="DISCARD",
     )
     assert wrapped["checkpoint_meta"]["epochs"] == 1
+    assert wrapped["checkpoint_meta"]["packages"] == {"trl": "1.15.0"}
+    assert wrapped["checkpoint_meta"]["trainer_import_source"] == "trl.experimental.orpo"
     assert wrapped["annotations"]["kernel_slug"] == "truongdq/dcmw-train-eval"
     assert wrapped["annotations"]["kernel_version"] == "3"
     assert wrapped["annotations"]["promotion_decision"] == "DISCARD"

@@ -24,24 +24,37 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from scripts.common.text import tokenize
+from scripts.common.text import strip_diacritics, tokenize
 
 DEFAULT_REQUIRED_TONES: tuple[str, ...] = ("formal", "informal", "teencode")
 
-# Contextual regexes for Vietnamese refusal/deferral/non-committal replies.
+# Chat spellings expanded before diacritics are removed, so that e.g. "tối" (evening)
+# and "ê" (interjection) are never read as the pronouns "tôi"/"t" and "e".
+_TEENCODE: dict[str, str] = {
+    **dict.fromkeys(("mik", "mk", "m", "t", "tui"), "mình"),
+    **dict.fromkeys(("hok", "khum", "hong", "hông", "k", "ko"), "không"),
+    **dict.fromkeys(("bít", "bik"), "biết"),
+    "e": "em",
+    "dc": "được",
+    "đc": "được",
+}
+
+# Contextual regexes for Vietnamese refusal/deferral/non-committal replies, matched
+# against diacritic-free text so unaccented chat is covered too.
 # Anchored or phrasing-specific to avoid flagging direct answers such as
 # "Ai chưa biết đường thì nhắn mình nhé, 19h tập trung ở cổng".
 _REFUSAL_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\b(?:để mình|mình sẽ)\s+(?:xem lại|kiểm tra lại|kiểm tra|hỏi lại|hỏi thêm|check lại)\b"),
-    re.compile(r"\b(?:mình|em)\s+(?:chưa chắc|không chắc|chưa rõ|không rõ|không biết nữa|chưa biết nữa|chưa có thông tin)\b"),
-    re.compile(r"\b(?:chưa thể|không thể)\s+(?:xác nhận|chốt|trả lời)\b"),
-    re.compile(r"\b(?:xin lỗi|sr|sorry)[,.]?\s*(?:mình|em)?\s*(?:chưa|không)\s+(?:biết|rõ|chắc|thể|có thông tin)\b"),
-    re.compile(r"(?:^|[,.!?]\s*)(?:mình\s+)?(?:chưa chốt|chưa quyết|để sau|hẹn dịp khác|rồi báo lại sau|báo lại sau)\b"),
+    re.compile(r"\b(?:de (?:minh|em)|(?:minh|em) se)\s+(?:xem lai|kiem tra|hoi lai|hoi them|check lai)\b"),
+    re.compile(r"\b(?:minh|em)\s+(?:chua chac|khong chac|chua ro|khong ro|khong biet nua|chua biet nua|chua co thong tin)\b"),
+    re.compile(r"\b(?:chua the|khong the)\s+(?:xac nhan|chot|tra loi)\b"),
+    re.compile(r"\b(?:xin loi|sr|sorry)[,.]?\s*(?:minh|em)?\s*(?:chua|khong)\s+(?:biet|ro|chac|the|co thong tin)\b"),
+    re.compile(r"(?:^|[,.!?]\s*)(?:minh\s+)?(?:chua chot|chua quyet|de sau|hen dip khac|roi bao lai sau|bao lai sau)\b"),
 )
 
 
@@ -73,8 +86,10 @@ def _prompt_tokens(rec: dict[str, Any]) -> frozenset[str]:
 
 def is_refusal(reply: str) -> bool:
     """Detect non-committal/refusal/deferral replies without flagging direct answers."""
-    lowered = " ".join(reply.lower().split())
-    return any(pat.search(lowered) for pat in _REFUSAL_PATTERNS)
+    lowered = " ".join(unicodedata.normalize("NFC", reply).lower().split())
+    expanded = re.sub(r"\w+", lambda m: _TEENCODE.get(m[0], m[0]), lowered)
+    folded = strip_diacritics(expanded)
+    return any(pat.search(folded) for pat in _REFUSAL_PATTERNS)
 
 
 def jaccard(a: frozenset[str], b: frozenset[str]) -> float:

@@ -172,6 +172,8 @@ def test_build_run_entry_resolves_relative_paths_from_subdirectory(
                     "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
                     "seed": 42,
                     "hardware": {"gpu_name": "Tesla T4"},
+                    "packages": {"trl": "1.15.0"},
+                    "trainer_import_source": "trl.experimental.orpo",
                 }
             }
         ),
@@ -186,3 +188,5 @@ def test_build_run_entry_resolves_relative_paths_from_subdirectory(
     )
     assert entry["eval_report"] == "examples/demo/eval/v1-eval.json"
     assert entry["train_meta"] == "examples/demo/eval/v1-train-meta.json"
+    assert entry["train_metrics"]["packages"] == {"trl": "1.15.0"}
+    assert entry["train_metrics"]["trainer_import_source"] == "trl.experimental.orpo"
