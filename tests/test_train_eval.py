@@ -776,6 +776,28 @@ def test_collect_hardware_info_and_train_metadata_records_hardware(tmp_path: Pat
     assert meta.hardware["cuda_available"] is False
     saved_meta = json.loads((out_dir / "checkpoint_meta.json").read_text(encoding="utf-8"))
     assert saved_meta["hardware"] == meta.hardware
+    assert set(saved_meta["packages"]) == {"trl", "unsloth", "transformers", "peft", "torch"}
+    assert saved_meta["trainer_import_source"] is None
+
+
+def test_collect_package_versions_returns_versions_and_nulls(monkeypatch: pytest.MonkeyPatch) -> None:
+    from importlib.metadata import PackageNotFoundError
+
+    from scripts.trainer.backends import _collect_package_versions
+
+    def version(package: str) -> str:
+        if package in {"unsloth", "peft"}:
+            raise PackageNotFoundError(package)
+        return f"{package}-version"
+
+    monkeypatch.setattr("importlib.metadata.version", version)
+    assert _collect_package_versions() == {
+        "trl": "trl-version",
+        "unsloth": None,
+        "transformers": "transformers-version",
+        "peft": None,
+        "torch": "torch-version",
+    }
 
 
 def test_save_merged_dir_validation_and_requirements_train(tmp_path: Path) -> None:
@@ -1572,6 +1594,8 @@ def test_unsloth_records_val_loss_history_and_epoch_eval_strategy(
     assert len(saved["val_sha256"]) == 64
     assert saved["val_loss"] == pytest.approx(0.9876)
     assert len(saved["val_loss_history"]) == 2
+    assert saved["trainer_import_source"] == _SFTTrainer.__module__
+    assert set(saved["packages"]) == {"trl", "unsloth", "transformers", "peft", "torch"}
     assert meta.val_loss == pytest.approx(0.9876)
 
 
