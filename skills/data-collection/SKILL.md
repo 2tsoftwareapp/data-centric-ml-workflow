@@ -41,6 +41,23 @@ python3 -m scripts.generator \
 
 For the MVP grounding batch, read the `<project>/scored/ERROR_ANALYSIS.md` (error analysis) before curating examples. Use the held-out cases to identify error patterns, then write new scenarios with distinct prompts and IDs. Run the cleaner and scorer before versioning, and leave the frozen test unchanged.
 
+## External sources
+
+The skill does not fix a source. Pick any that gives data for the locked task, write the collector in the project repository, and meet this contract.
+
+**Access.** Use a route the source allows: an official API, a published dataset whose license permits training, or an export from someone who owns the conversation. Do not bypass logins, blocks, rate limits or CAPTCHAs, and do not collect where the terms forbid automated collection. If you cannot tell whether training on the data is allowed, stop and ask the project owner.
+
+**Records.** One JSONL object per reply: `id`, `context` (earlier messages), `question` (the message being answered), `reply` (what a person actually wrote), `tone`, `source`. Derive `id` from the source's own message id so a later run skips what was already collected.
+
+**Privacy.** `scripts.cleaner` masks emails, phone numbers and labelled ID or account numbers only. It does not mask personal names, `@handles`, links or addresses: remove those in the collector, before anything is written under `raw/`. Keep collected text in a private repository or storage, never in a public one.
+
+## Repeated rounds
+
+1. Collect only records not seen before.
+2. Clean and score, then gate the batch: `python3 -m scripts.batch_validator --batch <batch.jsonl> --frozen-test <test.jsonl> --source-prompts <train.jsonl>`. It needs 250 turns by default; keep collecting until the batch passes instead of lowering a gate.
+3. Version it as a new MINOR dataset with the same frozen test, then train and evaluate (`skills/version-split`, `skills/train-eval`).
+4. Record every run. Deploy only after the project owner approves the result.
+
 ## Rules
 - Never include real PII without explicit anonymization.
 - Record `source` on every generated or collected batch.
