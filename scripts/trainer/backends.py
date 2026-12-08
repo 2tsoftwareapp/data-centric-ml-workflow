@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import importlib.util
 import json
 import math
@@ -35,6 +36,19 @@ DEFAULT_SYSTEM_PROMPT = (
     "Bạn là thành viên trong một nhóm chat tiếng Việt. "
     "Hãy đọc ngữ cảnh và câu hỏi rồi trả lời ngắn gọn, đúng trọng tâm và tự nhiên."
 )
+
+TRAINING_PACKAGES = ("trl", "unsloth", "transformers", "peft", "torch")
+
+
+def _collect_package_versions() -> dict[str, str | None]:
+    """Return installed training package versions, using null for missing packages."""
+    versions: dict[str, str | None] = {}
+    for package in TRAINING_PACKAGES:
+        try:
+            versions[package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            versions[package] = None
+    return versions
 
 
 def build_system_prompt(tone: str | None = None) -> str:
@@ -633,7 +647,7 @@ def _train_unsloth(
     val_records: list[dict[str, Any]],
     replay_records: list[dict[str, Any]],
     excluded_records: Sequence[dict[str, Any]] | None = None,
-) -> tuple[int, list[str], Any, Any, dict[str, Any]]:
+) -> tuple[int, list[str], Any, Any, dict[str, Any], str]:
     has_existing_adapter = False
     actual_lora_r = config.lora_r
     actual_lora_alpha = config.effective_lora_alpha
@@ -667,6 +681,7 @@ def _train_unsloth(
     from unsloth import FastLanguageModel, is_bfloat16_supported  # type: ignore[import-not-found]
     from datasets import Dataset  # type: ignore[import-not-found]
     from trl import SFTConfig, SFTTrainer  # type: ignore[import-not-found]
+    trainer_import_source = SFTTrainer.__module__
 
     selected_replay = _select_replay_records(
         train_records=train_records,
@@ -792,7 +807,7 @@ def _train_unsloth(
             handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     artifacts = sorted(p.name for p in out_path.iterdir() if p.is_file())
-    return len(selected_replay), artifacts, model, tokenizer, train_metrics
+    return len(selected_replay), artifacts, model, tokenizer, train_metrics, trainer_import_source
 
 
 def train_model(config: TrainConfig) -> TrainMetadata:
@@ -853,6 +868,7 @@ def train_model(config: TrainConfig) -> TrainMetadata:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     unsloth_pair: tuple[Any, Any] | None = None
+    trainer_import_source: str | None = None
     train_metrics: dict[str, Any] = {
         "train_loss": None,
         "train_loss_history": (),
@@ -871,7 +887,14 @@ def train_model(config: TrainConfig) -> TrainMetadata:
         replay_used = model.replay_count
         artifacts = ["model.json", "checkpoint_meta.json"]
     elif config.backend == "unsloth":
-        replay_used, unsloth_artifacts, u_model, u_tokenizer, train_metrics = _train_unsloth(
+        (
+            replay_used,
+            unsloth_artifacts,
+            u_model,
+            u_tokenizer,
+            train_metrics,
+            trainer_import_source,
+        ) = _train_unsloth(
             config=config,
             train_records=train_records,
             val_records=val_records,
@@ -914,6 +937,8 @@ def train_model(config: TrainConfig) -> TrainMetadata:
             artifact_files=tuple(artifacts),
             code_version=code_version,
             hardware=train_hardware,
+            packages=_collect_package_versions(),
+            trainer_import_source=trainer_import_source,
             merged_checkpoint_dir=merged_dir,
             val_path=recorded_val_path,
             val_sha256=recorded_val_sha256,

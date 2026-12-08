@@ -35,6 +35,7 @@ from typing import Any
 
 from .backends import (
     _collect_hardware_info,
+    _collect_package_versions,
     _get_code_version,
     _load_jsonl,
     _sha256_file,
@@ -318,6 +319,8 @@ def train_preference(
         "created_at": datetime.now(timezone.utc).isoformat(),
         "code_version": _get_code_version(),
         "hardware": _collect_hardware_info(include_gpu=True),
+        "packages": _collect_package_versions(),
+        "trainer_import_source": TrainerCls.__module__,
         "dataset_version": resolved_version,
     }
     (out / "checkpoint_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
