@@ -39,7 +39,7 @@ The evaluator exits `0` for `KEEP` and `2` for `DISCARD`. `DISCARD` is a valid r
 Record every run, including `DISCARD`:
 
 ```bash
-python3 -m scripts.leaderboard record --run-id v1.0.0-baseline --method baseline \
+python3 -m scripts.leaderboard record --run-id v1.0.0-baseline --method baseline --hardware CPU \
   --eval-report eval/v1.0.0-eval.json --train-meta models/v1.0.0-baseline/checkpoint_meta.json \
   --code-version "<framework commit you installed>" \
   --runs-file eval/runs.jsonl --markdown-file eval/LEADERBOARD.md
