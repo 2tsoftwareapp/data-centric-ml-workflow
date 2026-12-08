@@ -116,6 +116,8 @@ python3 -m pip install -e ".[dev]"
 python3 -m pip install "git+https://github.com/2tsoftwareapp/data-centric-ml-workflow.git"
 ```
 
+GPU training uses one of two exclusive dependency sets: `requirements-train.txt` (extra `train`, trl 0.16–0.17, default) or `requirements-train-trl115.txt` (extra `train-trl115`, trl 1.15).
+
 Run the self-contained end-to-end smoke test into a fresh temporary directory:
 ```bash
 python3 -m scripts.run_e2e --work-dir /tmp/dcmw-e2e-run1

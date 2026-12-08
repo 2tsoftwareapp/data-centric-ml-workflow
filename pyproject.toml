@@ -27,6 +27,21 @@ train = [
     "bitsandbytes>=0.45.0,<0.47.0",
     "unsloth>=2025.5.9,<2025.10.12",
 ]
+# Mirror of requirements-train-trl115.txt; use instead of `train`, never together.
+train-trl115 = [
+    "torch>=2.5.0,<2.15",
+    "transformers>=4.56.2,<5.0.0",
+    "datasets>=4.7.0,<5.0.0",
+    "peft>=0.18.0,<0.23",
+    "trl>=1.15.0,<1.16.0; python_version >= '3.11' and python_version < '3.14'",
+    "accelerate>=1.4.0,<2.0.0",
+    "bitsandbytes>=0.45.0,<0.51",
+    "unsloth>=2026.10.4,<2027; python_version >= '3.11' and python_version < '3.14' and sys_platform != 'darwin'",
+]
+
+# The two training sets are mutually exclusive; without this `uv lock` / `uv run` cannot resolve.
+[tool.uv]
+conflicts = [[{ extra = "train" }, { extra = "train-trl115" }]]
 
 [tool.setuptools.packages.find]
 include = ["scripts*"]

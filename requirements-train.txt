@@ -4,6 +4,9 @@
 # Compatibility note:
 #   - `scripts/trainer/backends.py` uses `SFTConfig(max_length=...)`, which requires trl>=0.16.0.
 #   - unsloth 2025.5.9..2025.10.8 is the verified PyPI window compatible with trl 0.16–0.17 & peft 0.14–0.15.
+#     This is the default set (also the `train` extra in pyproject.toml). For trl 1.15
+#     (preference training via `trl.experimental.orpo`) use requirements-train-trl115.txt instead;
+#     the two sets cannot be merged because trl 1.15 needs datasets>=4.7.
 torch>=2.5.0,<2.7.0
 transformers>=4.49.0,<5.0.0
 datasets>=3.2.0,<4.0.0
