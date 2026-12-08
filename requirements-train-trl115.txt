@@ -1,0 +1,13 @@
+# Second supported training set: trl 1.15 (ORPO lives in `trl.experimental.orpo`).
+#   python3 -m pip install -r requirements-train-trl115.txt
+# Resolver-checked with `uv pip compile` (Python 3.12). Only trl 1.15.0 itself is confirmed
+# by a real run (Kaggle T4 ORPO, #61); the other versions of that run were not recorded.
+# trl 1.15.0 needs datasets>=4.7, and only recent unsloth releases allow it.
+torch>=2.5.0
+transformers>=4.56.2
+datasets>=4.7.0,<5.0.0
+peft>=0.18.0
+trl>=1.15.0,<1.16.0
+accelerate>=1.4.0,<2.0.0
+bitsandbytes>=0.45.0
+unsloth>=2026.1.0

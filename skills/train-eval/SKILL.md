@@ -33,6 +33,8 @@ For GPU QLoRA fine-tuning on an NVIDIA CUDA host (Colab, Kaggle, RunPod, or loca
 ```bash
 # On a fresh CUDA host:
 python3 -m pip install -r requirements-train.txt
+# Alternative set for trl 1.15 (resolver-checked; Kaggle ORPO run #61 confirms trl 1.15.0 only):
+# python3 -m pip install -r requirements-train-trl115.txt
 # On Kaggle (Python 3.13 + preinstalled PyTorch+CUDA), keep the system PyTorch to avoid
 # building xformers from source:
 # python3 -m pip install -q --no-deps unsloth unsloth_zoo
