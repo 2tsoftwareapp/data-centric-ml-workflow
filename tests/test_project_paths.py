@@ -69,3 +69,41 @@ def test_find_project_root_fallback_and_load_params_bundled_defaults(
     assert params["data"]["seed"] == 42
     assert params["data"]["versions_root"] == "versions"
     assert "vn-groupchat-mvp" not in str(params)
+
+
+def test_submodule_with_own_params_yields_to_parent_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv("DCMW_PROJECT_ROOT", raising=False)
+
+    outer = tmp_path / "vitext"
+    framework = outer / "framework"
+    leaf = framework / "scripts"
+    leaf.mkdir(parents=True)
+    (outer / ".git").mkdir()
+    (framework / ".git").write_text("gitdir: ../.git/modules/framework\n", encoding="utf-8")
+    (outer / "params.yaml").write_text("data:\n  seed: 99\n", encoding="utf-8")
+    (framework / "params.yaml").write_text("data:\n  seed: 1\n", encoding="utf-8")
+
+    monkeypatch.chdir(leaf)
+    assert load_params()["data"]["seed"] == 99
+    assert str(framework) in caplog.text
+
+    # A standalone submodule (parent has no markers) keeps its own root.
+    (outer / "params.yaml").unlink()
+    assert find_project_root(leaf) == framework.resolve()
+
+
+def test_linked_worktree_with_params_is_not_treated_as_submodule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DCMW_PROJECT_ROOT", raising=False)
+
+    outer = tmp_path / "repo"
+    worktree = outer / "wt"
+    worktree.mkdir(parents=True)
+    (outer / "params.yaml").write_text("{}\n", encoding="utf-8")
+    (worktree / "params.yaml").write_text("{}\n", encoding="utf-8")
+    (worktree / ".git").write_text("gitdir: ../.git/worktrees/wt\n", encoding="utf-8")
+
+    assert find_project_root(worktree) == worktree.resolve()
