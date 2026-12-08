@@ -202,7 +202,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python3 -m scripts.batch_validator", description=__doc__.splitlines()[0])
     p.add_argument("--batch", required=True)
     p.add_argument("--frozen-test", required=True)
-    p.add_argument("--source-prompts", default=None, help="Source train.jsonl to check prompt Jaccard against.")
+    p.add_argument(
+        "--source-prompts",
+        action="append",
+        default=None,
+        help="Earlier train/val JSONL to check prompt Jaccard against; repeat for every earlier version.",
+    )
     p.add_argument(
         "--allow-missing-source",
         action="store_true",
@@ -229,7 +234,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = validate_batch(
             _load(Path(args.batch)),
             _load(Path(args.frozen_test)),
-            source_prompts=_load(Path(args.source_prompts)) if args.source_prompts else None,
+            source_prompts=(
+                [r for src in args.source_prompts for r in _load(Path(src))] if args.source_prompts else None
+            ),
             required_tones=required_tones,
             min_turns=args.min_turns,
             tone_tolerance=args.tone_tolerance,

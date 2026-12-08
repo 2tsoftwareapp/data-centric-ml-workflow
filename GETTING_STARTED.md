@@ -4,6 +4,10 @@ Runs every stage up to an evaluated baseline on CPU. Work in an empty directory 
 
 The generator and the `context` / `question` / `reply` schema cover Vietnamese group-chat replies. For another task, replace the collect stage with your own JSONL in that schema.
 
+## 0. Settle what to train
+
+If the project has a goal of its own, follow `skills/grill/SKILL.md` first and get the brief confirmed. The commands below are the synthetic example and need no brief.
+
 ## 1. Install
 
 Needs Python 3.10 or newer; check `python3 --version` first, and if it is older call a newer one (for example `python3.12`) to create the venv.

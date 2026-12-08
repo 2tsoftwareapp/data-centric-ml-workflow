@@ -9,6 +9,8 @@ description: Define the task, success metric, data schema, and quality rules bef
 At the start of any new pipeline or when the task/metric/schema is unclear.
 
 ## Steps
+Start from the confirmed `<project>/BRIEF.md` (`skills/grill`); do not re-ask what it settles.
+
 1. Clarify the task (what the model should do).
 2. Choose primary success metric(s): accuracy, F1, loss, latency, preference win-rate, LLM-as-judge score, etc.
 3. Define data schema (fields, types, constraints).

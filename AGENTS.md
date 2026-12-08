@@ -15,8 +15,8 @@ This repo uses **pstack** (`PickleBoxer/pstack`, Lauren Tan / `@poteto`) alongsi
   - For metric-driven ML iteration (data filtering, scoring thresholds, training runs), prefer the `hillclimb` playbook combined with `principle-prove-it-works` and `principle-explain-the-number`.
   - Restore or update pstack skills via `bunx skills install` / `bunx skills update`.
 - **ML pipeline domain skills**: located in `skills/`:
-  - `skills/orchestrator/SKILL.md` — end-to-end router (`define → data-collection → data-process → quality-score → version-split → train-eval → deploy-infer`).
-  - Stage skills: `define`, `data-collection`, `data-process`, `quality-score`, `version-split`, `train-eval`, `deploy-infer`.
+  - `skills/orchestrator/SKILL.md` — end-to-end router (`grill → define → data-collection → data-process → quality-score → version-split → train-eval → deploy-infer`).
+  - Stage skills: `grill`, `define`, `data-collection`, `data-process`, `quality-score`, `version-split`, `train-eval`, `deploy-infer`.
 
 ## Core Invariants
 

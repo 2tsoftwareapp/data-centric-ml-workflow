@@ -37,6 +37,7 @@ dvc repro
 
 | Stage | Skill | Concrete command | Gate / Decision |
 | :--- | :--- | :--- | :--- |
+| 0. Grill | `skills/grill/SKILL.md` | Interview the owner, write `<project>/BRIEF.md` | Owner confirmed the brief |
 | 1. Define | `skills/define/SKILL.md` | Lock `<project>/README.md` | Schema, primary metric, and latency gate are explicit |
 | 2. Collect | `skills/data-collection/SKILL.md` | `python3 -m scripts.generator --count 750 --output <project>/raw/synthetic_vn_groupchat.jsonl --report <project>/raw/collection_report.json` | Valid schema, zero real PII, high diversity |
 | 3. Process | `skills/data-process/SKILL.md` | `python3 -m scripts.cleaner --input <project>/raw/synthetic_vn_groupchat.jsonl --output <project>/processed/cleaned_vn_groupchat.jsonl --report <project>/processed/processing_report.json` | NFC normalized, PII masked, exact + near-dups removed |

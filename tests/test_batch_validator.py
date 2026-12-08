@@ -146,3 +146,21 @@ def test_cli_exit_codes_and_source_prompts_requirement(tmp_path: Path) -> None:
     # Default floor 250 exits 2
     assert main(["--batch", str(batch), "--frozen-test", str(test), "--source-prompts", str(src)]) == 2
     assert main(["--batch", str(tmp_path / "missing.jsonl"), "--frozen-test", str(test), "--source-prompts", str(src)]) == 1
+
+
+def test_cli_checks_every_source_prompts_file(tmp_path) -> None:
+    import json
+
+    from scripts.batch_validator import main
+
+    def write(name: str, text: str) -> str:
+        path = tmp_path / name
+        path.write_text(json.dumps({"id": name, "context": text, "question": text, "reply": "ok", "tone": "informal"}) + "\n")
+        return str(path)
+
+    batch, test = write("batch", "an lau toi nay"), write("test", "hop luc chin gio")
+    old, older = write("old", "di xem phim khong"), write("older", "an lau toi nay")
+    report = tmp_path / "report.json"
+    main(["--batch", batch, "--frozen-test", test, "--source-prompts", older, "--source-prompts", old,
+          "--output", str(report)])
+    assert json.loads(report.read_text())["gates"]["jaccard_vs_source"] is False
