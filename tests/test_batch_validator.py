@@ -29,6 +29,28 @@ def test_is_refusal_and_jaccard() -> None:
     assert not is_refusal("Ai chưa biết đường thì nhắn mình nhé, 19h tập trung ở cổng")
     assert not is_refusal("Mình báo sau 5 phút là xong nha, 19h chốt")
 
+    # Unaccented and teencode deferrals
+    for reply in (
+        "De minh xem lai roi bao sau nhe",
+        "Minh chua the xac nhan lich hop hom nay duoc.",
+        "Xin loi, minh chua ro thong tin do.",
+        "Để mik xem lại rồi báo sau nhé",
+        "Mình hok chắc lắm nha",
+        "Để t xem lại đã",
+        "Khum rõ nữa, để e hỏi lại",
+        "Mình chưa bít nữa",
+    ):
+        assert is_refusal(reply), reply
+    # Unaccented / teencode direct answers
+    for reply in (
+        "Minh chot 19h nhe",
+        "Ai chua biet duong thi nhan minh nhe, 19h tap trung o cong",
+        "Để tối kiểm tra xong là gửi luôn, 20h có nha",
+        "Ê, 50k một người, mk chốt rồi",
+        "k cần mang gì đâu, t lo hết",
+    ):
+        assert not is_refusal(reply), reply
+
     assert jaccard(frozenset({"a", "b"}), frozenset({"b", "c"})) == pytest.approx(1 / 3)
     assert jaccard(frozenset(), frozenset({"a"})) == 0.0
 
