@@ -18,3 +18,5 @@ kaggle-output/
 .dvc/tmp/
 build/
 *.egg-info/
+# Blind calibration files contain frozen test turns; never commit them
+.local-audit/
