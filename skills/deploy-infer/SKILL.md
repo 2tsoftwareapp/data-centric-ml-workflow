@@ -55,7 +55,7 @@ End-to-end on a CPU-only host (Ubuntu, Intel(R) Xeon(R) Processor, 8 vCPU, 15.6 
 ```bash
 # 1. Pull the merged checkpoint + the adapter whose eval is the KEEP gate (FPT remote)
 dvc pull <project>/models/v1.1.0-unsloth-merged <project>/models/v1.1.0-unsloth
-# or, for the ready-made GGUF only:
+# or, for the ready-made GGUF only (vitext T4 default: vn-groupchat-mvp-Q5_K_M.gguf.dvc, MD5 4ea342a880a08c975d86b4d3f3549ffe):
 dvc pull <project>/deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc
 
 # 2. KEEP-gated packaging + GGUF F16 -> Q4_K_M + `ollama create` (no --force needed:
@@ -92,7 +92,7 @@ Measured (215 turns, 1 warm-up excluded, `num_predict`/`-n` 128, temperature 0.4
 
 Both rows above are CPU-only. On a Kaggle Tesla T4 (cloud GPU, 1 of 2 cards) Ollama reaches p50 304 ms / **p95 407 ms** / mean 308 ms / max 654 ms and passes the gate (`latency_report_ollama_t4.json`). Reproduce it by running `deploy/v1.1.0-unsloth/kaggle_t4_bench.py` as a cell in a Kaggle notebook with accelerator GPU T4, Internet on and the private dataset `truongdq/dcmw-v1-1-0-unsloth-gguf` attached (kernel `truongdq/dcmw-ollama-t4-bench`). If a "Save & Run All" run stays queued, run the cell in an interactive session; the report is then only in the cell output and `/kaggle/working`, not in a saved Kaggle version. A cold model load has taken over 80 s, longer than the benchmark's 30 s request timeout, so the script preloads the model; with the benchmark's own warm-up, two requests are unmeasured.
 
-GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`). Manual quality sample (24 turns, 3 tones): `<project>/deploy/v1.1.0-unsloth/quality_sample.md`.
+GGUF `Q4_K_M` is 986 MB (DVC: `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q4_K_M.gguf.dvc`; `vitext` T4 default is now `deploy/v1.1.0-unsloth/vn-groupchat-mvp-Q5_K_M.gguf.dvc`, 1072.93 MiB / 1125.05 MB, MD5 `4ea342a880a08c975d86b4d3f3549ffe`). Manual quality sample (24 turns, 3 tones): `<project>/deploy/v1.1.0-unsloth/quality_sample.md`.
 
 `--backend ollama` / `--backend llama-cli` and `scripts.evaluator --infer-backend ollama` pass a fixed sampling seed (default 42), `temperature` 0.4 and `num_predict` 128. The seed is recorded in `latency_report.json`.
 
@@ -114,16 +114,16 @@ Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the sa
 
 Converted in one run from the same merged `v1.1.0-unsloth-merged` checkpoint with `llama.cpp b5092` (`d3bd719`) and evaluated via Ollama `0.40.21` (100% GPU on Kaggle Tesla T4, 215 frozen test turns, seed 42, preload + warm-up; Kaggle kernel `truongdq/dcmw-63-quant-bench-v2`, full JSON recorded in private project repo `2tsoftwareapp/vitext` at `examples/vn-groupchat-mvp/eval/v1.1.0-quant-comparison-63.json`):
 
-| Quantization | Size (MiB / MB) | #63/#89 Control MD5 (32-char) | Published DVC MD5 (FPT S3) | Quality | Token-F1 | Win-rate vs TF-IDF (95% CI) | p50 (ms) | p95 (ms) | Promotion |
+| Quantization | Size (MiB / MB, evaluated artifact) | Kaggle #63/#89 eval MD5 | Published DVC MD5 (FPT S3) | Quality | Token-F1 | Win-rate vs TF-IDF (95% CI) | p50 (ms) | p95 (ms) | Promotion |
 | :--- | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
 | `Q4_K_M` (legacy) | 940.37 MiB (986.05 MB) | `0d2238a7f9e7bb89298132c0a4cad488` | `e1be072ff9b6447c39aa8e2874350e7b` | 0.9097 | 0.3933 | 69.30% (`143W / 60L / 12T`, `[63.72%, 75.12%]`) | 314.6 | 431.2 | `KEEP` |
-| `Q5_K_M` (**default**) | 1,072.93 MiB (1,125.05 MB) | `4ea342a880a08c975d86b4d3f3549ffe` | `2dc597fd1216997ef40007a48de4a843` | **0.9172** | 0.3955 | **77.21%** (`159W / 42L / 14T`) | 353.5 | **494.8** | `KEEP` |
-| `Q8_0` | 1,570.29 MiB (1,646.57 MB) | `22884ba7a864c89f335153c8499657fb` | `22884ba7a864c89f335153c8499657fb` | 0.9121 | **0.4031** | **78.37%** (`161W / 39L / 15T`, `[73.49%, 83.72%]`) | 409.3 | **570.4** | `KEEP` |
+| `Q5_K_M` (**default**) | 1072.93 MiB (1125.05 MB) | `4ea342a880a08c975d86b4d3f3549ffe` | `4ea342a880a08c975d86b4d3f3549ffe` | **0.9172** | 0.3955 | **77.21%** (`159W / 42L / 14T`) | 353.5 | **494.8** | `KEEP` |
+| `Q8_0` | 1570.29 MiB (1646.57 MB) | `22884ba7a864c89f335153c8499657fb` | `22884ba7a864c89f335153c8499657fb` | 0.9121 | **0.4031** | **78.37%** (`161W / 39L / 15T`, `[73.49%, 83.72%]`) | 409.3 | **570.4** | `KEEP` |
 
 - **Artifact & MD5 provenance (Issues #63, #88, #89)**:
-  - `Q4_K_M` control (`0d2238a7f9e7bb89298132c0a4cad488`) was freshly quantized alongside `Q5_K_M` and `Q8_0` in the same Kaggle `b5092` run; its MD5 differs from the earlier FPT-published `Q4_K_M` (`e1be072ff9b6447c39aa8e2874350e7b`) because `convert_hf_to_gguf.py` embeds the staging directory basename (`general.name = Hf_Stage`) into GGUF metadata.
-  - `Q5_K_M` (`2dc597fd1216997ef40007a48de4a843`, `1,125,049,632 B`) and `Q8_0` (`22884ba7a864c89f335153c8499657fb`, `1,646,572,320 B`) `.dvc` pointers are now pushed to FPT S3 (`s3://dcmw-dvc/data-centric-ml-workflow/dvc`), verified by a clean `dvc pull` matching all 32 MD5 characters, and committed in `2tsoftwareapp/vitext` (`84253ab`). `Q8_0` is byte-identical to the Kaggle `#63`/`#89` build; `Q5_K_M` has identical byte size (`1,125,049,632 B`) with minor ARM64 NEON vs x86_64 AVX2 K-quant rounding from rebuilding on Apple Silicon M4.
-- **Paired 3-seed check (Issue #89)**: same MD5-identical artifacts, seeds 42/43/44 (seed 42 reproduces the table above), per-turn win score averaged over seeds (win 1, tie 0.5), paired bootstrap and exact McNemar on majority-of-seeds wins. Raw outcomes and report are in `2tsoftwareapp/vitext` `examples/vn-groupchat-mvp/eval/v1.1.0-quant-paired-89*.json`.
+  - The size column reports the evaluated `#63`/`#89` artifacts (`Q4_K_M` control `986,047,776 B`, `Q5_K_M` `1,125,049,632 B`, `Q8_0` `1,646,572,320 B`). The earlier FPT-published `Q4_K_M` (`e1be072ff9b6447c39aa8e2874350e7b`) is `986,047,808 B` and differs from the `#63` control (`0d2238a7f9e7bb89298132c0a4cad488`) because `convert_hf_to_gguf.py` embeds the staging directory basename (`general.name = Hf_Stage`) into GGUF metadata.
+  - Both published `Q5_K_M` (`4ea342a880a08c975d86b4d3f3549ffe`, `1,125,049,632 B`) and `Q8_0` (`22884ba7a864c89f335153c8499657fb`, `1,646,572,320 B`) `.dvc` pointers are pushed to FPT S3 (`s3://dcmw-dvc/data-centric-ml-workflow/dvc`), verified by a clean `dvc pull` matching all 32 MD5 characters, and are **byte-identical** to the Kaggle `#63`/`#89` evaluated artifacts.
+- **Paired 3-seed check (Issue #89)**: same MD5-identical artifacts (`0d2238a7…` / `4ea342a8…` / `22884ba7…`), seeds 42/43/44 (seed 42 reproduces the table above), per-turn win score averaged over seeds (win 1, tie 0.5), paired bootstrap and exact McNemar on majority-of-seeds wins. Raw outcomes and report are in `2tsoftwareapp/vitext` `examples/vn-groupchat-mvp/eval/v1.1.0-quant-paired-89*.json`.
 
 | Comparison | Δ win-rate (paired 95% CI) | McNemar p | Result |
 | :--- | :--- | ---: | :--- |
