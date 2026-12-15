@@ -114,13 +114,15 @@ Measured GGUF eval (215 turns, seed 42, one unmeasured warm-up, Ollama on the sa
 
 Converted in one run from the same merged `v1.1.0-unsloth-merged` checkpoint with `llama.cpp b5092` (`d3bd719`) and evaluated via Ollama `0.40.21` (100% GPU on Kaggle Tesla T4, 215 frozen test turns, seed 42, preload + warm-up; Kaggle kernel `truongdq/dcmw-63-quant-bench-v2`, full JSON recorded in private project repo `2tsoftwareapp/vitext` at `examples/vn-groupchat-mvp/eval/v1.1.0-quant-comparison-63.json`):
 
-| Quantization | Size (MiB / MB) | MD5 | Quality | Token-F1 | Win-rate vs TF-IDF (95% CI) | p50 (ms) | p95 (ms) | Promotion |
-| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| `Q4_K_M` (control) | 940.37 MiB (986.0 MB) | `0d2238a7…` | 0.9097 | 0.3933 | 69.30% (`143W / 60L / 12T`, `[63.72%, 75.12%]`) | 314.6 | 431.2 | `KEEP` |
-| `Q5_K_M` | 1072.93 MiB (1125.0 MB) | `4ea342a8…` | **0.9172** | 0.3955 | **77.21%** (`159W / 42L / 14T`) | 353.5 | **494.8** | `KEEP` |
-| `Q8_0` | 1570.29 MiB (1646.6 MB) | `22884ba7…` | 0.9121 | **0.4031** | **78.37%** (`161W / 39L / 15T`, `[73.49%, 83.72%]`) | 409.3 | **570.4** | `KEEP` |
+| Quantization | Size (MiB / MB) | #63/#89 Control MD5 (32-char) | Published DVC MD5 (FPT S3) | Quality | Token-F1 | Win-rate vs TF-IDF (95% CI) | p50 (ms) | p95 (ms) | Promotion |
+| :--- | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
+| `Q4_K_M` (legacy) | 940.37 MiB (986.05 MB) | `0d2238a7f9e7bb89298132c0a4cad488` | `e1be072ff9b6447c39aa8e2874350e7b` | 0.9097 | 0.3933 | 69.30% (`143W / 60L / 12T`, `[63.72%, 75.12%]`) | 314.6 | 431.2 | `KEEP` |
+| `Q5_K_M` (**default**) | 1,072.93 MiB (1,125.05 MB) | `4ea342a880a08c975d86b4d3f3549ffe` | `2dc597fd1216997ef40007a48de4a843` | **0.9172** | 0.3955 | **77.21%** (`159W / 42L / 14T`) | 353.5 | **494.8** | `KEEP` |
+| `Q8_0` | 1,570.29 MiB (1,646.57 MB) | `22884ba7a864c89f335153c8499657fb` | `22884ba7a864c89f335153c8499657fb` | 0.9121 | **0.4031** | **78.37%** (`161W / 39L / 15T`, `[73.49%, 83.72%]`) | 409.3 | **570.4** | `KEEP` |
 
-- **Control artifact note**: the `Q4_K_M` control (`0d2238a7…`) was freshly quantized alongside `Q5_K_M` and `Q8_0` in the same `b5092` run (its MD5 differs from the earlier FPT-published `e1be072f…` because `convert_hf_to_gguf.py` embeds the staging directory basename `general.name = Hf_Stage` into GGUF metadata). `Q5_K_M` and `Q8_0` `.dvc` pointers are not yet pushed to FPT S3 pending credentials.
+- **Artifact & MD5 provenance (Issues #63, #88, #89)**:
+  - `Q4_K_M` control (`0d2238a7f9e7bb89298132c0a4cad488`) was freshly quantized alongside `Q5_K_M` and `Q8_0` in the same Kaggle `b5092` run; its MD5 differs from the earlier FPT-published `Q4_K_M` (`e1be072ff9b6447c39aa8e2874350e7b`) because `convert_hf_to_gguf.py` embeds the staging directory basename (`general.name = Hf_Stage`) into GGUF metadata.
+  - `Q5_K_M` (`2dc597fd1216997ef40007a48de4a843`, `1,125,049,632 B`) and `Q8_0` (`22884ba7a864c89f335153c8499657fb`, `1,646,572,320 B`) `.dvc` pointers are now pushed to FPT S3 (`s3://dcmw-dvc/data-centric-ml-workflow/dvc`), verified by a clean `dvc pull` matching all 32 MD5 characters, and committed in `2tsoftwareapp/vitext` (`84253ab`). `Q8_0` is byte-identical to the Kaggle `#63`/`#89` build; `Q5_K_M` has identical byte size (`1,125,049,632 B`) with minor ARM64 NEON vs x86_64 AVX2 K-quant rounding from rebuilding on Apple Silicon M4.
 - **Paired 3-seed check (Issue #89)**: same MD5-identical artifacts, seeds 42/43/44 (seed 42 reproduces the table above), per-turn win score averaged over seeds (win 1, tie 0.5), paired bootstrap and exact McNemar on majority-of-seeds wins. Raw outcomes and report are in `2tsoftwareapp/vitext` `examples/vn-groupchat-mvp/eval/v1.1.0-quant-paired-89*.json`.
 
 | Comparison | Δ win-rate (paired 95% CI) | McNemar p | Result |
@@ -130,7 +132,7 @@ Converted in one run from the same merged `v1.1.0-unsloth-merged` checkpoint wit
 | `Q8_0` − `Q5_K_M` | +2.09 pp `[-0.85, +5.12]` | 0.86 | not significant |
 
   Mean win-rate over seeds: `Q4_K_M` 71.47%, `Q5_K_M` 77.67%, `Q8_0` 79.77%; worst p95 426.7 / 519.7 / 589.6 ms. Both comparisons against `Q4_K_M` still pass with a Holm correction. The metric is the lexical/quality heuristic, not a human judgment.
-- **Default policy**: for T4 GPU serving the selected quantization is `Q5_K_M` (the smallest quant that beats `Q4_K_M` and is not significantly beaten by a larger one; this tie-break was chosen after seeing the results). `params.yaml` (`deploy.quantization`), the Modelfile and the published DVC artifact **still point at `Q4_K_M`** until the `Q5_K_M` artifact is on the DVC remote (Issue #88). On the measured CPU-only Xeon host even `Q4_K_M` exceeds the `1500 ms` gate (`1505–1653 ms`), so no quantization passes the CPU latency gate.
+- **Default policy**: for T4 GPU serving in `2tsoftwareapp/vitext`, the default quantization is now **`Q5_K_M`** (the smallest quant that beats `Q4_K_M` and is not significantly beaten by a larger one; `vitext/params.yaml` `deploy.quantization`, `Modelfile`, `MODEL_CARD.md`, `deploy_manifest.json`, `build_provenance.json`, `dvc.lock`, and `LEADERBOARD.md` all point to `Q5_K_M` as of Issue #88). The framework's neutral default in `scripts/common/default_params.yaml` stays `Q4_K_M`. On the measured CPU-only Xeon host even `Q4_K_M` exceeds the `1500 ms` gate (`1505–1653 ms`), so no quantization passes the CPU latency gate.
 
 
 ## GGUF smoke check
